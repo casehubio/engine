@@ -23,6 +23,7 @@ import io.casehub.worker.api.WorkerFunction;
 import io.serverlessworkflow.api.WorkflowFormat;
 import io.serverlessworkflow.api.WorkflowReader;
 import io.serverlessworkflow.api.types.Workflow;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * {@link WorkerFunctionProvider} for Serverless Workflow workers.
@@ -31,19 +32,10 @@ import io.serverlessworkflow.api.types.Workflow;
  * node, a default document is injected (DSL 1.0.0, generated namespace/name/version) — same pattern
  * as the deleted {@code WorkerMarshaller.Deserializer}.
  */
-@jakarta.enterprise.context.ApplicationScoped
+@ApplicationScoped
 public class FlowWorkerFunctionProvider implements WorkerFunctionProvider {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
-  private CallableDispatchRegistry callableDispatchRegistry;
-
-  @jakarta.inject.Inject
-  void setCallableDispatchRegistry(
-      jakarta.enterprise.inject.Instance<CallableDispatchRegistry> registry) {
-    if (registry.isResolvable()) {
-      this.callableDispatchRegistry = registry.get();
-    }
-  }
 
   @Override
   public boolean handles(final JsonNode rawWorkerNode) {
@@ -63,24 +55,17 @@ public class FlowWorkerFunctionProvider implements WorkerFunctionProvider {
       copyIfPresent(rawWorkerNode, workflowFields, "timeout");
 
       if (!workflowFields.has("document")) {
-        String workerName =
-            rawWorkerNode.has("_workerName")
-                ? rawWorkerNode.get("_workerName").asText()
-                : "generated";
         workflowFields
             .putObject("document")
             .put("dsl", "1.0.0")
-            .put("name", workerName)
-            .put("namespace", "casehub")
+            .put("name", "generated")
+            .put("namespace", "generated")
             .put("version", "1.0.0");
       }
 
       final Workflow workflow =
           WorkflowReader.readWorkflowFromString(
               MAPPER.writeValueAsString(workflowFields), WorkflowFormat.YAML);
-      if (callableDispatchRegistry != null) {
-        FlowDefinitionValidator.validate(workflow, callableDispatchRegistry);
-      }
       return new FlowWorkerFunction(workflow);
     } catch (final Exception e) {
       throw new IllegalArgumentException("Failed to parse workflow definition from YAML", e);
