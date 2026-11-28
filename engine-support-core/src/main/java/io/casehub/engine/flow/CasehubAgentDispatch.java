@@ -89,33 +89,28 @@ public class CasehubAgentDispatch {
   CompletableFuture<Map<String, Object>> dispatch(
       String workflowInstanceId, Map<String, Object> args) {
 
-    String agentId = (String) args.get("agentId");
-    if (agentId == null) {
-      throw new IllegalArgumentException(
-          "casehub:agent step is missing required 'agentId' argument");
-    }
-
-    String inputProjection = (String) args.get("inputProjection");
-    String outputProjection = (String) args.get("outputProjection");
-    String model = (String) args.get("model");
-
-    FlowExecution execution = flowExecutionRegistry.get(workflowInstanceId);
-    CaseInstance instance = caseInstanceCache.get(execution.caseId());
-    String tenancyId = instance.tenancyId;
-
     return CompletableFuture.supplyAsync(
         () -> {
+          String agentId = (String) args.get("agentId");
+          if (agentId == null) {
+            throw new IllegalArgumentException(
+                "casehub:agent step is missing required 'agentId' argument");
+          }
+
+          String inputProjection = (String) args.get("inputProjection");
+          String outputProjection = (String) args.get("outputProjection");
+          String model = (String) args.get("model");
+
+          FlowExecution execution = flowExecutionRegistry.get(workflowInstanceId);
+          CaseInstance instance = caseInstanceCache.get(execution.caseId());
+          String tenancyId = instance.tenancyId;
           AgentDescriptor descriptor =
               agentRegistry
                   .findById(agentId, tenancyId)
                   .orElseThrow(
                       () ->
                           new IllegalStateException(
-                              "Agent not found: "
-                                  + agentId
-                                  + " (tenancyId="
-                                  + tenancyId
-                                  + ")"));
+                              "Agent not found: " + agentId + " (tenancyId=" + tenancyId + ")"));
 
           SystemPromptRenderer.RenderedPrompt rendered =
               systemPromptRenderer.render(
@@ -147,9 +142,7 @@ public class CasehubAgentDispatch {
           JsonNode contextNode = instance.getContextSnapshot();
           @SuppressWarnings("unchecked")
           Map<String, Object> input =
-              contextNode != null
-                  ? OBJECT_MAPPER.convertValue(contextNode, Map.class)
-                  : Map.of();
+              contextNode != null ? OBJECT_MAPPER.convertValue(contextNode, Map.class) : Map.of();
 
           LOG.debugf(
               "Dispatching casehub:agent agentId=%s model=%s caseId=%s",
