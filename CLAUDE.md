@@ -49,7 +49,7 @@ Architecture, module structure, SPI details, and implementation conventions are 
 
 | Topic | Document | Section |
 |-------|----------|---------|
-| Architecture & design decisions | `wksp/ARC42STORIES.md` | §4 Solution Strategy, §10 Decisions |
+| Architecture & design decisions | `.notes/ARC42STORIES.md` | §4 Solution Strategy, §10 Decisions |
 | Module structure & framework split | `docs/guides/contributor-guide.md` | §Module Structure |
 | SPI landscape & placement rules | `docs/guides/contributor-guide.md` | §SPI Architecture |
 | Routing pipeline | `docs/guides/contributor-guide.md` | §Routing Architecture |
@@ -65,7 +65,7 @@ Architecture, module structure, SPI details, and implementation conventions are 
 | Platform discovery index | remote: [INDEX.md](https://raw.githubusercontent.com/casehubio/parent/main/docs/INDEX.md) | — |
 | Protocol index | remote: [FOUNDATION-INDEX.md](https://raw.githubusercontent.com/casehubio/garden/main/docs/protocols/casehub/FOUNDATION-INDEX.md) | — |
 
-Convention: `proj/` in workspace reaches the project repo; `wksp/` in the project repo reaches the workspace.
+Workspace state (queue, plans, work notes) lives in `.notes/` — a git worktree on an orphan `notes` branch, independent of code branches.
 
 Update the relevant guide in the same session when implementation changes modules, SPIs, or public APIs. Do not defer — drift compounds.
 
@@ -79,9 +79,9 @@ TESTCONTAINERS_RYUK_DISABLED=true mvn clean test               # full test suite
 TESTCONTAINERS_RYUK_DISABLED=true mvn clean test -pl planning  # single module
 ```
 
-Quarkus version: `3.32.2` (`version.quarkus.platform` in root `pom.xml`). All ecosystem projects must match — bump together.
+Quarkus version: `3.39.3` (`quarkus.platform.version` from `casehub-parent`). All ecosystem projects must match — bump together.
 
-Cross-project versions in root `pom.xml`: `version.io.casehub` (`0.2-SNAPSHOT`), `version.io.casehub.ledger` (`0.2-SNAPSHOT`).
+Cross-project versions in root `pom.xml`: `version.io.casehub` (`0.4-SNAPSHOT` via `casehub.version` from parent), `version.io.casehub.ledger` (`0.4-SNAPSHOT`).
 
 GitHub Packages: `<repositories>` with `id=github` at `https://maven.pkg.github.com/casehubio/*`. CI uses `server-id: github` + `GITHUB_TOKEN`.
 
@@ -102,7 +102,7 @@ Hand-written exceptions: `YamlAgentDescriptor` (inner records pattern), `JsonNod
 This project has no installed instances to migrate. Do not add:
 
 - Flyway or Liquibase dependencies
-- SQL migration files in the generic `db/migration/` path. Exception: `casehub-engine-ledger` ships V2000/V2001 at `db/engine-ledger/migration/` (scoped per PP-20260525-607b33)
+- SQL migration files in the generic `db/migration/` path. Exception: `casehub-engine-ledger` ships V2000 at `db/engine-ledger/migration/` (scoped per PP-20260525-607b33)
 - `quarkus.flyway.*` or `quarkus.liquibase.*` properties
 - JDBC-only dependencies (`quarkus-jdbc-postgresql`, `quarkus-agroal`) unless required for a non-migration reason
 
