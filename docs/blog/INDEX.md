@@ -6,3 +6,4 @@
 | [2026-08-18-mdp01-the-store-that-forgot-to-persist.md](2026-08-18-mdp01-the-store-that-forgot-to-persist.md) | 2026-08-18 | SSE execution-state endpoint and the persistence gap behind ExecutionSnapshotStore |
 | [2026-11-08-mdp01-the-enum-value-that-was-three-things.md](2026-11-08-mdp01-the-enum-value-that-was-three-things.md) | 2026-11-08 | GRADUATED was three concerns in one enum value — topology structure, transition policy, and coordinator behavior. The fix separates them into orthogonal types. |
 | [2026-11-24-mdp01-the-last-fifteen-lines.md](2026-11-24-mdp01-the-last-fifteen-lines.md) | 2026-11-24 | AgentTaskTarget event handler wiring — fifteen-line fix, three silent failures, end-to-end integration test |
+| [2026-11-29-mdp02-simulating-what-the-tests-never-saw.md](2026-11-29-mdp02-simulating-what-the-tests-never-saw.md) | 2026-11-29 | Restart harness SPIs, JPA/H2 test profile, and the CDI discovery gap in EngineResetService |
