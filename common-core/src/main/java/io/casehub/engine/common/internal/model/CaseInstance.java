@@ -220,4 +220,40 @@ public class CaseInstance {
   public void setCreatedAt(Instant createdAt) {
     this.createdAt = createdAt;
   }
+
+  /**
+   * Returns a detached deep copy. Mutable collections and the context snapshot are copied;
+   * immutable references (CaseContext, PropagationContext, CaseMetaModel, PendingActionGate) are
+   * shared — they are set-replaced, never mutated in place.
+   */
+  public CaseInstance deepCopy() {
+    CaseInstance copy = new CaseInstance();
+    copy.id = this.id;
+    copy.tenancyId = this.tenancyId;
+    copy.setCaseMetaModel(this.caseMetaModel);
+    copy.setUuid(this.uuid);
+    copy.setVersion(this.version);
+    copy.setCaseContext(this.caseContext);
+    copy.setPropagationContext(this.propagationContext);
+    copy.setWaitingForWorkId(this.waitingForWorkId);
+    copy.setParentPlanItemId(this.parentPlanItemId);
+    copy.setParentCaseId(this.parentCaseId);
+    copy.setActorId(this.actorId);
+    copy.setState(this.state);
+    copy.setPendingActionGate(this.pendingActionGate);
+    copy.setCreatedAt(this.createdAt);
+    if (this.contextSnapshot != null) {
+      copy.setContextSnapshot(this.contextSnapshot.deepCopy());
+    }
+    if (this.labels != null) {
+      copy.setLabels(new java.util.HashSet<>(this.labels));
+    }
+    if (this.types != null) {
+      copy.setTypes(new java.util.HashSet<>(this.types));
+    }
+    if (this.exchangeHeaders != null) {
+      copy.setExchangeHeaders(new java.util.HashMap<>(this.exchangeHeaders));
+    }
+    return copy;
+  }
 }

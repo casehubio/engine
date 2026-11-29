@@ -147,4 +147,15 @@ public class CaseQueueEntry {
   public void setCreatedAt(Instant createdAt) {
     this.createdAt = createdAt;
   }
+
+  public CaseQueueEntry deepCopy() {
+    CaseQueueEntry copy =
+        new CaseQueueEntry(id, caseId, tenancyId, viewId, viewName, status, createdAt);
+    copy.setAssignedTo(assignedTo);
+    copy.setClaimedAt(claimedAt);
+    copy.setEscalatedAt(escalatedAt);
+    copy.setPreviousViewId(previousViewId);
+    copy.setPreviousViewName(previousViewName);
+    return copy;
+  }
 }

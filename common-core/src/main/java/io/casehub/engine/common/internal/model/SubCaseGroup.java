@@ -115,4 +115,19 @@ public class SubCaseGroup {
   public void setBindingName(String v) {
     bindingName = v;
   }
+
+  public SubCaseGroup deepCopy() {
+    SubCaseGroup copy = new SubCaseGroup();
+    copy.setParentCaseId(parentCaseId);
+    copy.setGroupId(groupId);
+    copy.setInstanceCount(instanceCount);
+    copy.setRequiredCount(requiredCount);
+    copy.setCompletedCount(completedCount);
+    copy.setRejectedCount(rejectedCount);
+    copy.setPolicyTriggered(policyTriggered);
+    copy.setOnThresholdReached(onThresholdReached);
+    copy.addAllChildCaseIds(childCaseIds);
+    copy.setBindingName(bindingName);
+    return copy;
+  }
 }
