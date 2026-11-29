@@ -22,11 +22,22 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 
 @ApplicationScoped
-public class PendingWorkRegistryStartup {
+public class PendingWorkRegistryStartup
+    implements io.casehub.engine.common.spi.StartupRecoveryParticipant {
 
   @Inject PendingWorkRegistry registry;
 
   void onStart(@Observes @Priority(30) StartupEvent ev) {
+    registry.onStart();
+  }
+
+  @Override
+  public int priority() {
+    return 30;
+  }
+
+  @Override
+  public void recover() {
     registry.onStart();
   }
 }

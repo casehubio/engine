@@ -28,7 +28,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 @ApplicationScoped
-public class WorkerRecoveryCoordinator {
+public class WorkerRecoveryCoordinator
+    implements io.casehub.engine.common.spi.StartupRecoveryParticipant {
 
   private static final Logger LOG = Logger.getLogger(WorkerRecoveryCoordinator.class);
 
@@ -72,5 +73,15 @@ public class WorkerRecoveryCoordinator {
 
   public RecoveryStatus getRecoveryStatus() {
     return status;
+  }
+
+  @Override
+  public int priority() {
+    return 22;
+  }
+
+  @Override
+  public void recover() {
+    triggerRecovery();
   }
 }
