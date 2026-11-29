@@ -46,19 +46,21 @@ public class InMemorySubCaseGroupRepository implements SubCaseGroupRepository {
       String tenancyId,
       String bindingName) {
     String k = key(parentCaseId, groupId);
-    return groups.computeIfAbsent(
-        k,
-        __ -> {
-          SubCaseGroup ng = new SubCaseGroup();
-          ng.setParentCaseId(parentCaseId);
-          ng.setGroupId(groupId);
-          ng.setInstanceCount(totalInGroup);
-          ng.setRequiredCount(requiredCount);
-          ng.setOnThresholdReached(
-              onThresholdReached != null ? onThresholdReached : OnThresholdReached.KEEP);
-          ng.setBindingName(bindingName);
-          return ng;
-        });
+    return groups
+        .computeIfAbsent(
+            k,
+            __ -> {
+              SubCaseGroup ng = new SubCaseGroup();
+              ng.setParentCaseId(parentCaseId);
+              ng.setGroupId(groupId);
+              ng.setInstanceCount(totalInGroup);
+              ng.setRequiredCount(requiredCount);
+              ng.setOnThresholdReached(
+                  onThresholdReached != null ? onThresholdReached : OnThresholdReached.KEEP);
+              ng.setBindingName(bindingName);
+              return ng;
+            })
+        .deepCopy();
   }
 
   @Override
@@ -73,7 +75,7 @@ public class InMemorySubCaseGroupRepository implements SubCaseGroupRepository {
       g.addChildCaseId(childCaseId);
     }
     childIndex.put(childCaseId, k);
-    return g;
+    return g.deepCopy();
   }
 
   @Override
@@ -86,7 +88,7 @@ public class InMemorySubCaseGroupRepository implements SubCaseGroupRepository {
     synchronized (g) {
       g.setCompletedCount(g.getCompletedCount() + 1);
     }
-    return g;
+    return g.deepCopy();
   }
 
   @Override
@@ -99,7 +101,7 @@ public class InMemorySubCaseGroupRepository implements SubCaseGroupRepository {
     synchronized (g) {
       g.setRejectedCount(g.getRejectedCount() + 1);
     }
-    return g;
+    return g.deepCopy();
   }
 
   @Override
@@ -119,11 +121,14 @@ public class InMemorySubCaseGroupRepository implements SubCaseGroupRepository {
     if (k == null) {
       return Optional.empty();
     }
-    return Optional.ofNullable(groups.get(k));
+    return Optional.ofNullable(groups.get(k)).map(SubCaseGroup::deepCopy);
   }
 
   @Override
   public List<SubCaseGroup> findAllByParentCaseId(UUID parentCaseId, String tenancyId) {
-    return groups.values().stream().filter(g -> g.getParentCaseId().equals(parentCaseId)).toList();
+    return groups.values().stream()
+        .filter(g -> g.getParentCaseId().equals(parentCaseId))
+        .map(SubCaseGroup::deepCopy)
+        .toList();
   }
 }

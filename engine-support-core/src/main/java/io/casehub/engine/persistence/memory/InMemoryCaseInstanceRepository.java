@@ -64,7 +64,7 @@ public class InMemoryCaseInstanceRepository
         recoveryStrategy.onContextChanged(instance, instance.getCaseContext());
       }
       instance.tenancyId = tenancyId;
-      store.put(instance.getUuid(), instance);
+      store.put(instance.getUuid(), instance.deepCopy());
       return instance;
     } finally {
       rwLock.writeLock().unlock();
@@ -80,7 +80,7 @@ public class InMemoryCaseInstanceRepository
         throw new IllegalStateException(
             "CaseInstance not found or wrong tenant: " + instance.getUuid());
       }
-      store.put(instance.getUuid(), instance);
+      store.put(instance.getUuid(), instance.deepCopy());
       return instance;
     } finally {
       rwLock.writeLock().unlock();
@@ -95,7 +95,7 @@ public class InMemoryCaseInstanceRepository
       if (instance != null && !tenancyId.equals(instance.tenancyId)) {
         return java.util.Optional.empty();
       }
-      return java.util.Optional.ofNullable(instance);
+      return java.util.Optional.ofNullable(instance != null ? instance.deepCopy() : null);
     } finally {
       rwLock.readLock().unlock();
     }
@@ -105,7 +105,8 @@ public class InMemoryCaseInstanceRepository
   public java.util.Optional<CaseInstance> findByUuid(UUID uuid) {
     rwLock.readLock().lock();
     try {
-      return java.util.Optional.ofNullable(store.get(uuid));
+      CaseInstance ci = store.get(uuid);
+      return java.util.Optional.ofNullable(ci != null ? ci.deepCopy() : null);
     } finally {
       rwLock.readLock().unlock();
     }
@@ -133,6 +134,7 @@ public class InMemoryCaseInstanceRepository
     try {
       return store.values().stream()
           .filter(ci -> tenancyId.equals(ci.tenancyId) && ci.getState() == status)
+          .map(CaseInstance::deepCopy)
           .toList();
     } finally {
       rwLock.readLock().unlock();
@@ -143,7 +145,10 @@ public class InMemoryCaseInstanceRepository
   public List<CaseInstance> findAll(String tenancyId) {
     rwLock.readLock().lock();
     try {
-      return store.values().stream().filter(ci -> tenancyId.equals(ci.tenancyId)).toList();
+      return store.values().stream()
+          .filter(ci -> tenancyId.equals(ci.tenancyId))
+          .map(CaseInstance::deepCopy)
+          .toList();
     } finally {
       rwLock.readLock().unlock();
     }
@@ -161,6 +166,7 @@ public class InMemoryCaseInstanceRepository
                       && ci.getCaseMetaModel() != null
                       && namespace.equals(ci.getCaseMetaModel().getNamespace())
                       && name.equals(ci.getCaseMetaModel().getName()))
+          .map(CaseInstance::deepCopy)
           .toList();
     } finally {
       rwLock.readLock().unlock();
@@ -206,6 +212,7 @@ public class InMemoryCaseInstanceRepository
               })
           .skip((long) query.page() * query.size())
           .limit(query.size())
+          .map(CaseInstance::deepCopy)
           .toList();
     } finally {
       rwLock.readLock().unlock();

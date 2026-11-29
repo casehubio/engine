@@ -30,7 +30,7 @@ public class InMemoryCaseQueueEntryStore implements CaseQueueEntryStore {
 
   @Override
   public CaseQueueEntry save(CaseQueueEntry entry) {
-    store.put(entry.getId(), entry);
+    store.put(entry.getId(), entry.deepCopy());
     return entry;
   }
 
@@ -38,23 +38,32 @@ public class InMemoryCaseQueueEntryStore implements CaseQueueEntryStore {
   public CaseQueueEntry upsertByCaseAndView(CaseQueueEntry entry) {
     Optional<CaseQueueEntry> existing = findByCaseAndView(entry.getCaseId(), entry.getViewId());
     if (existing.isPresent()) {
-      CaseQueueEntry ex = existing.get();
-      ex.setViewName(entry.getViewName());
-      ex.setTenancyId(entry.getTenancyId());
-      return ex;
+      // Update the stored copy directly, then return a detached copy
+      CaseQueueEntry stored =
+          store.values().stream()
+              .filter(
+                  e ->
+                      e.getCaseId().equals(entry.getCaseId())
+                          && e.getViewId().equals(entry.getViewId()))
+              .findFirst()
+              .orElseThrow();
+      stored.setViewName(entry.getViewName());
+      stored.setTenancyId(entry.getTenancyId());
+      return stored.deepCopy();
     }
     return save(entry);
   }
 
   @Override
   public Optional<CaseQueueEntry> findById(UUID id) {
-    return Optional.ofNullable(store.get(id));
+    return Optional.ofNullable(store.get(id)).map(CaseQueueEntry::deepCopy);
   }
 
   @Override
   public Optional<CaseQueueEntry> findByCaseAndView(UUID caseId, UUID viewId) {
     return store.values().stream()
         .filter(e -> e.getCaseId().equals(caseId) && e.getViewId().equals(viewId))
+        .map(CaseQueueEntry::deepCopy)
         .findFirst();
   }
 
@@ -62,12 +71,16 @@ public class InMemoryCaseQueueEntryStore implements CaseQueueEntryStore {
   public List<CaseQueueEntry> findByView(UUID viewId, String tenancyId) {
     return store.values().stream()
         .filter(e -> e.getViewId().equals(viewId) && tenancyId.equals(e.getTenancyId()))
+        .map(CaseQueueEntry::deepCopy)
         .toList();
   }
 
   @Override
   public List<CaseQueueEntry> findByCaseId(UUID caseId) {
-    return store.values().stream().filter(e -> e.getCaseId().equals(caseId)).toList();
+    return store.values().stream()
+        .filter(e -> e.getCaseId().equals(caseId))
+        .map(CaseQueueEntry::deepCopy)
+        .toList();
   }
 
   @Override
@@ -96,6 +109,6 @@ public class InMemoryCaseQueueEntryStore implements CaseQueueEntryStore {
     entry.setStatus(QueueEntryStatus.CLAIMED);
     entry.setAssignedTo(userId);
     entry.setClaimedAt(Instant.now());
-    return Optional.of(entry);
+    return Optional.of(entry.deepCopy());
   }
 }

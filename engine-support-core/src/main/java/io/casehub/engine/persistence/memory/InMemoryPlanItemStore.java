@@ -102,6 +102,7 @@ public class InMemoryPlanItemStore
   public List<PlanItemRecord> findByCaseId(UUID caseId, String tenancyId) {
     return records.values().stream()
         .filter(r -> caseId.equals(r.caseId()) && tenancyId.equals(r.tenancyId()))
+        .map(InMemoryPlanItemStore::copyRecord)
         .collect(Collectors.toList());
   }
 
@@ -113,6 +114,7 @@ public class InMemoryPlanItemStore
                 caseId.equals(r.caseId())
                     && tenancyId.equals(r.tenancyId())
                     && r.status() == TaskStatus.DELEGATED)
+        .map(InMemoryPlanItemStore::copyRecord)
         .collect(Collectors.toList());
   }
 
@@ -120,6 +122,7 @@ public class InMemoryPlanItemStore
   public List<PlanItemRecord> findDelegatedCrossTenant(UUID caseId) {
     return records.values().stream()
         .filter(r -> caseId.equals(r.caseId()) && r.status() == TaskStatus.DELEGATED)
+        .map(InMemoryPlanItemStore::copyRecord)
         .collect(Collectors.toList());
   }
 
@@ -127,7 +130,35 @@ public class InMemoryPlanItemStore
   public List<PlanItemRecord> findAllDelegated() {
     return records.values().stream()
         .filter(r -> r.status() == TaskStatus.DELEGATED)
+        .map(InMemoryPlanItemStore::copyRecord)
         .collect(Collectors.toList());
+  }
+
+  private static PlanItemRecord copyRecord(PlanItemRecord r) {
+    if (r.activationContext() == null) return r;
+    return new PlanItemRecord(
+        r.caseId(),
+        r.planItemId(),
+        r.bindingName(),
+        r.status(),
+        r.createdAt(),
+        r.completedAt(),
+        r.targetType(),
+        r.outputMappingExpression(),
+        r.tenancyId(),
+        r.description(),
+        r.executorName(),
+        r.executorDescription(),
+        r.planItemType(),
+        r.planningStrategy(),
+        r.completionSemantics(),
+        r.dispatchMode(),
+        r.repeatable(),
+        r.parentCompoundId(),
+        r.lifecycleScope(),
+        r.activationContext().deepCopy(),
+        r.variantId(),
+        r.capabilityName());
   }
 
   @Override

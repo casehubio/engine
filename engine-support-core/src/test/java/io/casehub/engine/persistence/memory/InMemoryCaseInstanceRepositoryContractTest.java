@@ -15,8 +15,14 @@
  */
 package io.casehub.engine.persistence.memory;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.casehub.api.model.CaseStatus;
+import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.CaseInstanceRepositoryContractTest;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
 class InMemoryCaseInstanceRepositoryContractTest extends CaseInstanceRepositoryContractTest {
 
@@ -31,5 +37,30 @@ class InMemoryCaseInstanceRepositoryContractTest extends CaseInstanceRepositoryC
   @Override
   protected String tenancyId() {
     return "test-tenant";
+  }
+
+  @Test
+  void findByUuid_returnsDetachedCopy() {
+    CaseInstance saved = saveInstance();
+    CaseInstance a = repo.findByUuid(saved.getUuid(), tenancyId()).orElseThrow();
+    CaseInstance b = repo.findByUuid(saved.getUuid(), tenancyId()).orElseThrow();
+    assertThat(a).isNotSameAs(b);
+  }
+
+  @Test
+  void mutatingReturnedInstance_doesNotAffectStore() {
+    CaseInstance saved = saveInstance();
+    CaseInstance fetched = repo.findByUuid(saved.getUuid(), tenancyId()).orElseThrow();
+    fetched.setActorId("mutated");
+    CaseInstance fresh = repo.findByUuid(saved.getUuid(), tenancyId()).orElseThrow();
+    assertThat(fresh.getActorId()).isNotEqualTo("mutated");
+  }
+
+  private CaseInstance saveInstance() {
+    CaseInstance ci = new CaseInstance();
+    ci.setUuid(UUID.randomUUID());
+    ci.setState(CaseStatus.RUNNING);
+    ci.setActorId("original-actor");
+    return repo.save(ci, tenancyId());
   }
 }
