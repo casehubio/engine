@@ -15,14 +15,31 @@
  */
 package io.casehub.testing;
 
+import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.persistence.memory.InMemoryEventLogRepository;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
+import jakarta.inject.Inject;
 
 /** Auto-selected in-memory {@link EventLogRepository} for {@code @QuarkusTest}. */
 @Alternative
 @Priority(1)
 @ApplicationScoped
-public class TestEventLogRepository extends InMemoryEventLogRepository {}
+public class TestEventLogRepository extends InMemoryEventLogRepository {
+
+  @Inject FailureInjector failureInjector;
+
+  @Override
+  public void append(EventLog eventLog, String tenancyId) {
+    failureInjector.checkOrThrow(FailurePoints.EVENT_LOG_SAVE);
+    super.append(eventLog, tenancyId);
+  }
+
+  @Override
+  public Long appendAndReturnId(EventLog eventLog, String tenancyId) {
+    failureInjector.checkOrThrow(FailurePoints.EVENT_LOG_SAVE);
+    return super.appendAndReturnId(eventLog, tenancyId);
+  }
+}

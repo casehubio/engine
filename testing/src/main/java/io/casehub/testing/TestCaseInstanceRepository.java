@@ -15,6 +15,8 @@
  */
 package io.casehub.testing;
 
+import io.casehub.engine.common.internal.history.EventLog;
+import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy;
 import io.casehub.engine.persistence.memory.InMemoryCaseInstanceRepository;
@@ -22,17 +24,21 @@ import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
 
 /** Auto-selected in-memory {@link CaseInstanceRepository} for {@code @QuarkusTest}. */
 @Alternative
 @Priority(1)
 @ApplicationScoped
 public class TestCaseInstanceRepository extends InMemoryCaseInstanceRepository {
+
+  @Inject FailureInjector failureInjector;
+
   protected TestCaseInstanceRepository() {
     super(null);
   }
 
-  @jakarta.inject.Inject
+  @Inject
   public TestCaseInstanceRepository(
       io.casehub.engine.common.spi.EventLogRepository eventLogRepository,
       Instance<CaseContextRecoveryStrategy> recoveryStrategy) {
@@ -40,5 +46,24 @@ public class TestCaseInstanceRepository extends InMemoryCaseInstanceRepository {
     if (recoveryStrategy.isResolvable()) {
       setRecoveryStrategy(recoveryStrategy.get());
     }
+  }
+
+  @Override
+  public CaseInstance save(CaseInstance instance, String tenancyId) {
+    failureInjector.checkOrThrow(FailurePoints.CASE_REPO_SAVE);
+    return super.save(instance, tenancyId);
+  }
+
+  @Override
+  public CaseInstance update(CaseInstance instance, String tenancyId) {
+    failureInjector.checkOrThrow(FailurePoints.CASE_REPO_UPDATE);
+    return super.update(instance, tenancyId);
+  }
+
+  @Override
+  public void updateStateAndAppendEvent(
+      CaseInstance instance, EventLog eventLog, String tenancyId) {
+    failureInjector.checkOrThrow(FailurePoints.CASE_REPO_UPDATE_STATE);
+    super.updateStateAndAppendEvent(instance, eventLog, tenancyId);
   }
 }
