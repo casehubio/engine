@@ -34,6 +34,6 @@ public class NoOpAgentSelector implements AgentSelector {
     }
     AgentMatch best = candidates.get(0);
     return new AgentSelection.Selected(
-        best.descriptor(), best.resolvedCapability(), 1.0, "first-match (no-op)");
+        best.descriptor(), best.resolvedCapability(), 1.0, 1.0, "first-match (no-op)");
   }
 }

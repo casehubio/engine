@@ -357,7 +357,7 @@ class AgentWorkerFunctionHandlerTest {
     io.casehub.eidos.api.AgentSelector selector =
         (candidates, context) ->
             new io.casehub.eidos.api.AgentSelection.Selected(
-                candidates.get(0).descriptor(), null, 0.9, "trust");
+                candidates.get(0).descriptor(), null, 0.9, 0.9, "trust");
 
     AgentProvider agentProvider = stubAgentProvider("{\"risk\": \"low\"}");
 
@@ -690,7 +690,7 @@ class AgentWorkerFunctionHandlerTest {
     io.casehub.eidos.api.AgentSelector selector =
         (candidates, context) ->
             new io.casehub.eidos.api.AgentSelection.Selected(
-                candidates.get(0).descriptor(), null, 1.0, "ok");
+                candidates.get(0).descriptor(), null, 1.0, 1.0, "ok");
 
     AgentProvider capturingProvider = stubAgentProvider("{\"transformed\": true}");
 
@@ -825,7 +825,7 @@ class AgentWorkerFunctionHandlerTest {
     io.casehub.eidos.api.AgentSelector selector =
         (candidates, context) ->
             new io.casehub.eidos.api.AgentSelection.Selected(
-                candidates.get(0).descriptor(), null, 1.0, "ok");
+                candidates.get(0).descriptor(), null, 1.0, 1.0, "ok");
 
     var capturedConfig = new java.util.concurrent.atomic.AtomicReference<AgentSessionConfig>();
     AgentProvider capturingProvider =
@@ -908,7 +908,7 @@ class AgentWorkerFunctionHandlerTest {
     io.casehub.eidos.api.AgentSelector selector =
         (candidates, context) ->
             new io.casehub.eidos.api.AgentSelection.Selected(
-                candidates.get(0).descriptor(), null, 1.0, "ok");
+                candidates.get(0).descriptor(), null, 1.0, 1.0, "ok");
 
     var capturedConfig = new java.util.concurrent.atomic.AtomicReference<AgentSessionConfig>();
     AgentProvider capturingProvider =

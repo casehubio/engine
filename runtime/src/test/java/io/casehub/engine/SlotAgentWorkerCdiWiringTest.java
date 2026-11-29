@@ -239,7 +239,7 @@ public class SlotAgentWorkerCdiWiringTest {
         return new AgentSelection.NoneQualified("No candidates");
       }
       return new AgentSelection.Selected(
-          candidates.get(0).descriptor(), candidates.get(0).resolvedCapability(), 1.0, "stub");
+          candidates.get(0).descriptor(), candidates.get(0).resolvedCapability(), 1.0, 1.0, "stub");
     }
   }
 }
