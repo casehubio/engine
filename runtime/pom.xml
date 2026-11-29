@@ -197,6 +197,13 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- JPA persistence for restart harness tests. -->
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-engine-persistence-hibernate</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <!-- H2 datasource for the default (persistence-memory) test profile. -->
         <dependency>
             <groupId>io.quarkus</groupId>
