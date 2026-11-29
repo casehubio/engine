@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 @ApplicationScoped
-public class CaseRecoveryStateRegistry {
+public class CaseRecoveryStateRegistry implements io.casehub.engine.common.spi.Resettable {
 
   private final ConcurrentHashMap<UUID, CaseRecoveryState> states = new ConcurrentHashMap<>();
 
@@ -35,5 +35,10 @@ public class CaseRecoveryStateRegistry {
 
   public void evict(UUID caseId) {
     states.remove(caseId);
+  }
+
+  @Override
+  public void reset() {
+    states.clear();
   }
 }

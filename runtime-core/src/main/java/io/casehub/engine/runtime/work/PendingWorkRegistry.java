@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jboss.logging.Logger;
 
-public class PendingWorkRegistry {
+public class PendingWorkRegistry implements io.casehub.engine.common.spi.Resettable {
 
   private static final Logger LOG = Logger.getLogger(PendingWorkRegistry.class);
 
@@ -88,6 +88,16 @@ public class PendingWorkRegistry {
     try {
       List<CompletableFuture<WorkResult>> futures = pending.get(correlationKey);
       return futures != null && !futures.isEmpty();
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  @Override
+  public void reset() {
+    lock.lock();
+    try {
+      pending.clear();
     } finally {
       lock.unlock();
     }
