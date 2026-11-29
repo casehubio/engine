@@ -16,21 +16,37 @@
 package io.casehub.engine.runtime.restart;
 
 import io.quarkus.test.junit.QuarkusTestProfile;
+import java.util.HashMap;
 import java.util.Map;
 
 public class JpaRestartTestProfile implements QuarkusTestProfile {
 
   @Override
+  public String getConfigProfile() {
+    return "restart";
+  }
+
+  @Override
   public Map<String, String> getConfigOverrides() {
-    return Map.of(
-        "quarkus.datasource.db-kind", "h2",
-        "quarkus.datasource.jdbc.url", "jdbc:h2:mem:restart-test;DB_CLOSE_DELAY=-1",
-        "quarkus.hibernate-orm.database.generation", "drop-and-create",
+    var config = new HashMap<String, String>();
+    config.put(
         "quarkus.arc.exclude-types",
-            "io.casehub.testing.TestCaseInstanceRepository,"
-                + "io.casehub.testing.TestCaseMetaModelRepository,"
-                + "io.casehub.testing.TestEventLogRepository,"
-                + "io.casehub.testing.TestSubCaseGroupRepository,"
-                + "io.casehub.persistence.jpa.PersistenceProducers");
+        // Global excludes from application.properties (must be preserved)
+        "io.casehub.work.core.strategy.RoundRobinStrategy,"
+            + "io.casehub.ledger.service.CaseLedgerEventCapture,"
+            + "io.casehub.ledger.service.WorkerDecisionEventCapture,"
+            + "io.casehub.ledger.quarkus.LedgerBeans,"
+            + "io.casehub.ledger.quarkus.WorkerDecisionEventCaptureAdapter,"
+            + "io.casehub.ledger.quarkus.CaseLedgerEventCaptureAdapter,"
+            + "io.casehub.ledger.quarkus.TrustRoutingPreferenceRegistrarAdapter,"
+            + "io.casehub.engine.actorstate.ActorStateResource,"
+            // JPA restart test: exclude testing alternatives so JPA repos win
+            + "io.casehub.testing.TestCaseInstanceRepository,"
+            + "io.casehub.testing.TestCaseMetaModelRepository,"
+            + "io.casehub.testing.TestEventLogRepository,"
+            + "io.casehub.testing.TestSubCaseGroupRepository,"
+            // Exclude PostgreSQL-specific producers; H2PersistenceProducers replaces them
+            + "io.casehub.persistence.jpa.PersistenceProducers");
+    return config;
   }
 }

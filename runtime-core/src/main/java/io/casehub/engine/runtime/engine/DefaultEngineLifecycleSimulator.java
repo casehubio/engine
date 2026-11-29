@@ -30,12 +30,16 @@ public class DefaultEngineLifecycleSimulator implements EngineLifecycleSimulator
   private static final Logger LOG = Logger.getLogger(DefaultEngineLifecycleSimulator.class);
 
   private final EngineResetService resetService;
+  private final io.casehub.engine.common.spi.cache.CaseInstanceCache caseInstanceCache;
   private final List<StartupRecoveryParticipant> participants;
 
   @Inject
   public DefaultEngineLifecycleSimulator(
-      EngineResetService resetService, Instance<StartupRecoveryParticipant> participants) {
+      EngineResetService resetService,
+      io.casehub.engine.common.spi.cache.CaseInstanceCache caseInstanceCache,
+      Instance<StartupRecoveryParticipant> participants) {
     this.resetService = resetService;
+    this.caseInstanceCache = caseInstanceCache;
     this.participants =
         participants.stream()
             .sorted(Comparator.comparingInt(StartupRecoveryParticipant::priority))
@@ -45,6 +49,7 @@ public class DefaultEngineLifecycleSimulator implements EngineLifecycleSimulator
   DefaultEngineLifecycleSimulator(
       EngineResetService resetService, List<StartupRecoveryParticipant> participants) {
     this.resetService = resetService;
+    this.caseInstanceCache = null;
     this.participants =
         participants.stream()
             .sorted(Comparator.comparingInt(StartupRecoveryParticipant::priority))
@@ -55,6 +60,9 @@ public class DefaultEngineLifecycleSimulator implements EngineLifecycleSimulator
   public void simulateRestart() {
     LOG.info("Simulating restart — clearing in-memory state");
     resetService.reset();
+    if (caseInstanceCache != null) {
+      caseInstanceCache.clear();
+    }
 
     LOG.infof("Running %d recovery participants", participants.size());
     for (StartupRecoveryParticipant p : participants) {
