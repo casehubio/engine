@@ -37,6 +37,7 @@ import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.api.spi.routing.AgentRoutingContext;
 import io.casehub.api.spi.routing.CandidateSetContext;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
+import io.casehub.engine.common.internal.event.CaseMutation;
 import io.casehub.engine.common.internal.event.CaseStatusChanged;
 import io.casehub.engine.common.internal.event.OutcomeDisposition;
 import io.casehub.engine.common.internal.event.WorkerOutcomeResolvedEvent;
@@ -48,6 +49,7 @@ import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.common.spi.ActionGateScheduleRequest;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
+import io.casehub.engine.common.spi.CaseMutationSubmitter;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
 import io.casehub.engine.common.spi.event.WorkerDecisionEvent;
@@ -75,10 +77,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
-/**
- * Applies worker output to the case context, persists the completion event, and notifies listeners
- * that the context has changed.
- */
 public class WorkflowExecutionCompletedHandler {
 
   private static final ObjectMapper OBJECT_MAPPER = EngineMappers.defaultMapper();
@@ -116,6 +114,7 @@ public class WorkflowExecutionCompletedHandler {
   private final Optional<io.casehub.api.spi.routing.RoutingOutcomeRecorder> outcomeRecorder;
   private final Optional<io.casehub.engine.common.spi.ActionGateScheduler> actionGateScheduler;
   private final List<io.casehub.api.spi.StepOutcomeObserver> stepOutcomeObservers;
+  private final CaseMutationSubmitter caseMutationSubmitter;
 
   public WorkflowExecutionCompletedHandler(
       EventDispatcher eventDispatcher,
@@ -146,7 +145,8 @@ public class WorkflowExecutionCompletedHandler {
       SelectionContextStore selectionContextStore,
       Optional<io.casehub.api.spi.routing.RoutingOutcomeRecorder> outcomeRecorder,
       Optional<io.casehub.engine.common.spi.ActionGateScheduler> actionGateScheduler,
-      List<io.casehub.api.spi.StepOutcomeObserver> stepOutcomeObservers) {
+      List<io.casehub.api.spi.StepOutcomeObserver> stepOutcomeObservers,
+      CaseMutationSubmitter caseMutationSubmitter) {
     this.eventDispatcher = eventDispatcher;
     this.lifecycleEventConsumer = lifecycleEventConsumer;
     this.workerDecisionEventConsumer = workerDecisionEventConsumer;
@@ -176,6 +176,7 @@ public class WorkflowExecutionCompletedHandler {
     this.outcomeRecorder = outcomeRecorder;
     this.actionGateScheduler = actionGateScheduler;
     this.stepOutcomeObservers = stepOutcomeObservers;
+    this.caseMutationSubmitter = caseMutationSubmitter;
   }
 
   private static Long extractDurationMs(WorkflowExecutionCompleted event) {
@@ -190,97 +191,140 @@ public class WorkflowExecutionCompletedHandler {
   }
 
   public void handle(WorkflowExecutionCompleted event) {
-    try {
-      final String traceId = traceIdProvider.currentTraceId().orElse(null);
-      final CaseInstance caseInstance = event.caseInstance();
-      final Worker worker = event.worker();
+    final CaseInstance eventCaseInstance = event.caseInstance();
+    final Worker worker = event.worker();
 
-      if (event.workerCredentialToken() != null) {
-        try {
-          workerGrantOrchestrator.revokeForWorker(
-              event.workerCredentialToken(), worker.name(), caseInstance.getUuid(), true);
-        } catch (Exception ex) {
-          LOG.warnf(
-              ex,
-              "Worker credential revocation failed for case=%s worker=%s",
-              caseInstance.getUuid(),
-              worker.name());
-        }
+    if (event.workerCredentialToken() != null) {
+      try {
+        workerGrantOrchestrator.revokeForWorker(
+            event.workerCredentialToken(), worker.name(), eventCaseInstance.getUuid(), true);
+      } catch (Exception ex) {
+        LOG.warnf(
+            ex,
+            "Worker credential revocation failed for case=%s worker=%s",
+            eventCaseInstance.getUuid(),
+            worker.name());
       }
+    }
 
-      // Reasoning storage — outcome-independent, before the outcome fork.
-      if (event.reasoning() != null) {
-        String capTag = extractCapabilityTag(caseInstance, worker, event.bindingName());
+    if (event.reasoning() != null) {
+      try {
+        String capTag = extractCapabilityTag(eventCaseInstance, worker, event.bindingName());
         agentExperienceRecorder.storeReasoning(
-            caseInstance,
+            eventCaseInstance,
             worker.name(),
             capTag,
             event.outcome(),
             event.reasoning(),
             event.bindingName());
+      } catch (Exception ex) {
+        LOG.warnf(
+            ex,
+            "Reasoning storage failed for case=%s worker=%s",
+            eventCaseInstance.getUuid(),
+            worker.name());
       }
+    }
 
-      // Outcome fork: non-success outcomes route to the semantic failure path.
-      // Completed is treated like Success — it signals lifecycle scope completion.
-      if (!(event.outcome() instanceof WorkerOutcome.Success)
-          && !(event.outcome() instanceof WorkerOutcome.Completed)) {
-        if (event.signalId() != null) {
-          settlementTracker.recordCompletion(event.signalId());
-        }
-        quiescenceTracker.onWorkerCompleted(event.caseInstance().getUuid());
-        handleSemanticFailure(event, traceId);
-        return;
+    if (!(event.outcome() instanceof WorkerOutcome.Success)
+        && !(event.outcome() instanceof WorkerOutcome.Completed)) {
+      if (event.signalId() != null) {
+        settlementTracker.recordCompletion(event.signalId());
       }
+      quiescenceTracker.onWorkerCompleted(eventCaseInstance.getUuid());
+      handleSemanticFailure(event, traceIdProvider.currentTraceId().orElse(null));
+      return;
+    }
 
-      // Gate fork: if the worker declared a PlannedAction, classify before applying output.
-      final PlannedAction topLevelAction =
-          event.outcome() instanceof WorkerOutcome.Success s ? s.plannedAction() : null;
-      if (topLevelAction != null) {
-        if (event.signalId() != null) {
-          settlementTracker.recordCompletion(event.signalId());
-        }
-        quiescenceTracker.onWorkerCompleted(event.caseInstance().getUuid());
-        handleWithPlannedAction(event, topLevelAction, traceId);
-        return;
+    final PlannedAction topLevelAction =
+        event.outcome() instanceof WorkerOutcome.Success s ? s.plannedAction() : null;
+    if (topLevelAction != null) {
+      if (event.signalId() != null) {
+        settlementTracker.recordCompletion(event.signalId());
       }
+      quiescenceTracker.onWorkerCompleted(eventCaseInstance.getUuid());
+      handleWithPlannedAction(event, topLevelAction, traceIdProvider.currentTraceId().orElse(null));
+      return;
+    }
 
-      final Map<String, Object> rawOutput = event.output() == null ? Map.of() : event.output();
-      final String bindingName = event.bindingName();
-      final Instant now = Instant.now();
+    caseMutationSubmitter.submit(
+        new CaseMutation.Completion(
+            eventCaseInstance.getUuid(),
+            eventCaseInstance.tenancyId,
+            event.attemptId(),
+            event.bindingName(),
+            caseInstance -> handleSuccessCore(event, caseInstance)));
+  }
 
-      final Map<String, Object> effectiveOutput;
-      if (worker.function() instanceof io.casehub.worker.api.ExchangeAwareFunction<?, ?>) {
-        effectiveOutput = applyExchangeProjection(caseInstance, rawOutput, bindingName);
-      } else {
-        effectiveOutput = rawOutput;
-      }
+  private void handleSuccessCore(WorkflowExecutionCompleted event, CaseInstance caseInstance) {
+    final String traceId = traceIdProvider.currentTraceId().orElse(null);
+    final Worker worker = event.worker();
+    final Map<String, Object> rawOutput = event.output() == null ? Map.of() : event.output();
+    final String bindingName = event.bindingName();
+    final Instant now = Instant.now();
 
-      Map<String, Object> workingLayerBefore =
-          OBJECT_MAPPER.convertValue(
-              caseInstance.getCaseContext().layer(ContextLayer.WORKING).asJsonNode(), MAP_TYPE);
-      JsonNode contextBefore = caseInstance.getCaseContext().snapshot().asJsonNode();
-      JsonNode diff = contextOutputApplier.apply(caseInstance, effectiveOutput, bindingName);
-      if (caseInstance.getCaseContext() instanceof MutableCaseContext mctx) {
-        EpisodicLayerUpdater.recordWorkerCompletion(mctx, worker.name(), "COMPLETED");
-      }
+    final Map<String, Object> effectiveOutput;
+    if (worker.function() instanceof io.casehub.worker.api.ExchangeAwareFunction<?, ?>) {
+      effectiveOutput = applyExchangeProjection(caseInstance, rawOutput, bindingName);
+    } else {
+      effectiveOutput = rawOutput;
+    }
+
+    Map<String, Object> workingLayerBefore =
+        OBJECT_MAPPER.convertValue(
+            caseInstance.getCaseContext().layer(ContextLayer.WORKING).asJsonNode(), MAP_TYPE);
+    JsonNode contextBefore = caseInstance.getCaseContext().snapshot().asJsonNode();
+    JsonNode diff = contextOutputApplier.apply(caseInstance, effectiveOutput, bindingName);
+    if (caseInstance.getCaseContext() instanceof MutableCaseContext mctx) {
+      EpisodicLayerUpdater.recordWorkerCompletion(mctx, worker.name(), "COMPLETED");
+    }
+
+    // --- Observers: each in individual try-catch ---
+    try {
       recordSuccessOutcome(caseInstance, worker.name(), bindingName, now);
+    } catch (Exception ex) {
+      LOG.warnf(ex, "Observer failed: recordSuccessOutcome for case=%s", caseInstance.getUuid());
+    }
+
+    try {
       agentGoalCompletionMarker.markGoalsCompleted(caseInstance, worker.name());
+    } catch (Exception ex) {
+      LOG.warnf(
+          ex, "Observer failed: agentGoalCompletionMarker for case=%s", caseInstance.getUuid());
+    }
+
+    try {
       goalOutcomeRecorder.record(
           caseInstance,
           worker.name(),
           extractCapabilityTag(caseInstance, worker, bindingName),
           event.outcome());
+    } catch (Exception ex) {
+      LOG.warnf(ex, "Observer failed: goalOutcomeRecorder for case=%s", caseInstance.getUuid());
+    }
+
+    try {
       goalRevisionEvaluator.record(
           caseInstance,
           worker.name(),
           extractCapabilityTag(caseInstance, worker, bindingName),
           event.outcome());
+    } catch (Exception ex) {
+      LOG.warnf(ex, "Observer failed: goalRevisionEvaluator for case=%s", caseInstance.getUuid());
+    }
+
+    try {
       fireOutcomeRecorder(
           caseInstance,
           worker,
           bindingName,
           io.casehub.api.spi.routing.RoutingOutcome.SUCCESS,
           contextBefore);
+    } catch (Exception ex) {
+      LOG.warnf(ex, "Observer failed: outcomeRecorder for case=%s", caseInstance.getUuid());
+    }
+
+    try {
       fireStepOutcomeObserver(
           caseInstance,
           worker,
@@ -288,44 +332,65 @@ public class WorkflowExecutionCompletedHandler {
           io.casehub.api.spi.routing.RoutingOutcome.SUCCESS,
           workingLayerBefore,
           extractDurationMs(event));
+    } catch (Exception ex) {
+      LOG.warnf(ex, "Observer failed: stepOutcomeObserver for case=%s", caseInstance.getUuid());
+    }
+
+    try {
       personalitySignalRecorder.record(
           caseInstance,
           worker.name(),
           extractCapabilityTag(caseInstance, worker, bindingName),
           event.outcome());
+    } catch (Exception ex) {
+      LOG.warnf(
+          ex, "Observer failed: personalitySignalRecorder for case=%s", caseInstance.getUuid());
+    }
+
+    try {
       agentExperienceRecorder.record(
           caseInstance,
           worker.name(),
           extractCapabilityTag(caseInstance, worker, bindingName),
           event.outcome(),
           bindingName);
+    } catch (Exception ex) {
+      LOG.warnf(ex, "Observer failed: agentExperienceRecorder for case=%s", caseInstance.getUuid());
+    }
+
+    try {
       behavioralComplianceRecorder.record(
           caseInstance,
           worker.name(),
           extractCapabilityTag(caseInstance, worker, bindingName),
           event.outcome(),
           extractDurationMs(event));
+    } catch (Exception ex) {
+      LOG.warnf(
+          ex, "Observer failed: behavioralComplianceRecorder for case=%s", caseInstance.getUuid());
+    }
 
-      // Settlement recorded AFTER output application
-      if (event.signalId() != null) {
-        settlementTracker.recordCompletion(event.signalId());
-      }
+    // --- Core: settlement AFTER output application ---
+    if (event.signalId() != null) {
+      settlementTracker.recordCompletion(event.signalId());
+    }
 
-      EventLog eventLog =
-          buildEventLog(
-              caseInstance,
-              worker,
-              rawOutput,
-              event.idempotency(),
-              now,
-              diff,
-              event.protocolMetadata(),
-              event.reasoning());
+    EventLog eventLog =
+        buildEventLog(
+            caseInstance,
+            worker,
+            rawOutput,
+            event.idempotency(),
+            now,
+            diff,
+            event.protocolMetadata(),
+            event.reasoning());
 
-      // Expectation validation — synchronous, before CONTEXT_CHANGED
+    // Expectation validation — observer, before event log enrichment
+    ExpectationValidationResult validationResult = null;
+    try {
       final CaseDefinition definition =
           caseDefinitionRegistry.getCaseDefinition(caseInstance.getCaseMetaModel());
-      ExpectationValidationResult validationResult = null;
       if (definition != null) {
         validationResult =
             expectationValidator.validate(caseInstance, definition, bindingName, null);
@@ -333,21 +398,32 @@ public class WorkflowExecutionCompletedHandler {
       if (validationResult != null) {
         enrichMetadataWithValidation(eventLog, validationResult);
       }
+    } catch (Exception ex) {
+      LOG.warnf(ex, "Observer failed: expectationValidator for case=%s", caseInstance.getUuid());
+    }
 
-      eventLogRepository.append(eventLog, caseInstance.tenancyId);
+    // --- Core: event log persistence ---
+    eventLogRepository.append(eventLog, caseInstance.tenancyId);
 
-      caseResumptionService.resumeIfWaiting(
-          caseInstance,
-          event.idempotency(),
-          worker.name(),
-          rawOutput,
-          CaseHubEventType.WORK_COMPLETED);
+    // --- Core: resumption ---
+    caseResumptionService.resumeIfWaiting(
+        caseInstance,
+        event.idempotency(),
+        worker.name(),
+        rawOutput,
+        CaseHubEventType.WORK_COMPLETED);
 
+    // --- Observers: notifications ---
+    try {
       workerStatusListener.onWorkerCompleted(
           worker.name(),
           WorkResult.completed(
               event.idempotency(), rawOutput, worker.name(), caseInstance.getUuid()));
+    } catch (Exception ex) {
+      LOG.warnf(ex, "Observer failed: workerStatusListener for case=%s", caseInstance.getUuid());
+    }
 
+    try {
       lifecycleEventConsumer.accept(
           CaseLifecycleEvent.of(
               caseInstance,
@@ -356,6 +432,11 @@ public class WorkflowExecutionCompletedHandler {
               "system",
               "SYSTEM",
               traceId));
+    } catch (Exception ex) {
+      LOG.warnf(ex, "Observer failed: lifecycleEventConsumer for case=%s", caseInstance.getUuid());
+    }
+
+    try {
       workerDecisionEventConsumer.accept(
           new WorkerDecisionEvent(
               caseInstance.getUuid(),
@@ -365,34 +446,66 @@ public class WorkflowExecutionCompletedHandler {
               traceId,
               selectionContextStore.remove(caseInstance.getUuid(), worker.name()),
               event.reasoning()));
+    } catch (Exception ex) {
+      LOG.warnf(
+          ex, "Observer failed: workerDecisionEventConsumer for case=%s", caseInstance.getUuid());
+    }
 
-      // Fire violation event asynchronously if threshold exceeded
-      if (validationResult != null
-          && definition != null
-          && definition.getMonitoringConfig() != null
-          && validationResult.divergenceRatio()
-              > definition.getMonitoringConfig().perCompletionThreshold()) {
-        eventDispatcher.dispatch(
-            new io.casehub.engine.common.internal.event.ExpectationViolationEvent(
-                caseInstance.getUuid(),
-                caseInstance.tenancyId,
-                validationResult.compoundId(),
-                bindingName,
-                worker.name(),
-                validationResult.divergenceRatio(),
-                validationResult.violations()));
+    // Expectation violation event — observer
+    final ExpectationValidationResult finalValidation = validationResult;
+    try {
+      if (finalValidation != null) {
+        final CaseDefinition definition =
+            caseDefinitionRegistry.getCaseDefinition(caseInstance.getCaseMetaModel());
+        if (definition != null
+            && definition.getMonitoringConfig() != null
+            && finalValidation.divergenceRatio()
+                > definition.getMonitoringConfig().perCompletionThreshold()) {
+          eventDispatcher.dispatch(
+              new io.casehub.engine.common.internal.event.ExpectationViolationEvent(
+                  caseInstance.getUuid(),
+                  caseInstance.tenancyId,
+                  finalValidation.compoundId(),
+                  bindingName,
+                  worker.name(),
+                  finalValidation.divergenceRatio(),
+                  finalValidation.violations()));
+        }
       }
+    } catch (Exception ex) {
+      LOG.warnf(
+          ex, "Observer failed: expectation violation event for case=%s", caseInstance.getUuid());
+    }
 
+    // --- Observers: tracking ---
+    try {
       quiescenceTracker.onContextChangePublished(caseInstance.getUuid());
+    } catch (Exception ex) {
+      LOG.warnf(
+          ex,
+          "Observer failed: quiescenceTracker.onContextChangePublished for case=%s",
+          caseInstance.getUuid());
+    }
+
+    try {
       quiescenceTracker.onWorkerCompleted(caseInstance.getUuid());
+    } catch (Exception ex) {
+      LOG.warnf(
+          ex,
+          "Observer failed: quiescenceTracker.onWorkerCompleted for case=%s",
+          caseInstance.getUuid());
+    }
+
+    // --- Observer: context change dispatch ---
+    try {
       eventDispatcher.dispatch(
           new CaseContextChangedEvent(
               caseInstance, caseInstance.getCaseContext().snapshot(), ContextLayer.WORKING));
-    } catch (Exception e) {
-      LOG.errorf(
-          e,
-          "Failed to handle WorkflowExecutionCompleted for caseId=%s",
-          event.caseInstance().getUuid());
+    } catch (Exception ex) {
+      LOG.warnf(
+          ex,
+          "Observer failed: CaseContextChangedEvent dispatch for case=%s",
+          caseInstance.getUuid());
     }
   }
 
@@ -404,7 +517,6 @@ public class WorkflowExecutionCompletedHandler {
     final Worker worker = event.worker();
     final String bindingName = event.bindingName();
 
-    // v1 concurrent-gate constraint: only one pending gate per case.
     if (caseInstance.getPendingActionGate() != null) {
       LOG.errorf(
           "Concurrent gate not supported in v1: caseId=%s worker=%s already has a pending gate"
@@ -434,7 +546,8 @@ public class WorkflowExecutionCompletedHandler {
     } catch (Exception t) {
       LOG.errorf(
           t,
-          "ActionRiskClassifier threw for action type='%s' caseId=%s — applying fail-safe GateRequired",
+          "ActionRiskClassifier threw for action type='%s' caseId=%s"
+              + " — applying fail-safe GateRequired",
           plannedAction.actionType(),
           caseInstance.getUuid());
       decision =
@@ -673,7 +786,6 @@ public class WorkflowExecutionCompletedHandler {
 
     final String capabilityName = extractCapabilityTag(caseInstance, worker, bindingName);
 
-    // Expectation validation on failure path — failed workers produce no effects (ratio 1.0)
     final CaseDefinition failureDefinition =
         caseDefinitionRegistry.getCaseDefinition(caseInstance.getCaseMetaModel());
     if (failureDefinition != null) {
@@ -766,7 +878,8 @@ public class WorkflowExecutionCompletedHandler {
       } catch (Exception t) {
         LOG.warnf(
             t,
-            "CandidateSetStrategy evaluation failed for caseId=%s — proceeding with empty candidate groups",
+            "CandidateSetStrategy evaluation failed for caseId=%s"
+                + " — proceeding with empty candidate groups",
             caseInstance.getUuid());
         resolvedGroups = Set.of();
       }
@@ -992,10 +1105,6 @@ public class WorkflowExecutionCompletedHandler {
     caseInstance.getCaseContext().set("_diagnostics", outcomesMap);
   }
 
-  /**
-   * Returns the binding with the specified name. Returns null if the definition is absent or no
-   * binding matches.
-   */
   private Binding findBindingByName(final CaseInstance caseInstance, final String bindingName) {
     final CaseDefinition definition =
         caseDefinitionRegistry.getCaseDefinition(caseInstance.getCaseMetaModel());
@@ -1008,11 +1117,6 @@ public class WorkflowExecutionCompletedHandler {
         .orElse(null);
   }
 
-  /**
-   * Returns the first binding with a {@link CapabilityTarget} whose capability name matches one of
-   * the worker's declared capabilities. Returns null if the definition is absent or no binding
-   * matches.
-   */
   private Binding findMatchingCapabilityBinding(
       final CaseInstance caseInstance, final Worker worker) {
     final CaseDefinition definition =

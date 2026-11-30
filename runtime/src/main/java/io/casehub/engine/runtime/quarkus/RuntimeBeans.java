@@ -857,7 +857,8 @@ public class RuntimeBeans {
           SelectionContextStore selectionContextStore,
           Instance<io.casehub.api.spi.routing.RoutingOutcomeRecorder> outcomeRecorder,
           Instance<io.casehub.engine.common.spi.ActionGateScheduler> actionGateScheduler,
-          Instance<io.casehub.api.spi.StepOutcomeObserver> stepOutcomeObserver) {
+          Instance<io.casehub.api.spi.StepOutcomeObserver> stepOutcomeObserver,
+          CaseEvaluationSerializer caseMutationSubmitter) {
     return new io.casehub.engine.runtime.engine.handler.WorkflowExecutionCompletedHandler(
         eventDispatcher,
         event ->
@@ -907,7 +908,8 @@ public class RuntimeBeans {
         actionGateScheduler.isResolvable()
             ? java.util.Optional.of(actionGateScheduler.get())
             : java.util.Optional.empty(),
-        StreamSupport.stream(stepOutcomeObserver.spliterator(), false).toList());
+        StreamSupport.stream(stepOutcomeObserver.spliterator(), false).toList(),
+        caseMutationSubmitter);
   }
 
   @Produces
