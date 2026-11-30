@@ -28,6 +28,7 @@ import io.casehub.engine.plan.goap.GoapAction;
 import io.casehub.engine.plan.goap.GoapPlanner;
 import io.casehub.engine.plan.goap.GoapWorldState;
 import io.casehub.engine.plan.goap.PlannerConfig;
+import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+@ApplicationScoped
 public class EngineGoalPlanner implements GoalPlanner {
 
   private final BackwardChainingGoalPlanner fallback = new BackwardChainingGoalPlanner();
