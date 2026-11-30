@@ -43,7 +43,6 @@ import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
-import io.casehub.engine.common.spi.recovery.CompoundLockRegistry;
 import io.casehub.engine.common.spi.recovery.RecoveryCoordinator;
 import io.casehub.engine.common.spi.recovery.WorkerExecutionRecoveryService;
 import io.casehub.engine.common.spi.scheduler.JobScheduler;
@@ -409,21 +408,17 @@ public class RuntimeBeans {
 
   @Produces
   @ApplicationScoped
-  CaseStatusChangedHandler caseStatusChangedHandler(
-      EventDispatcher eventDispatcher,
-      CaseInstanceRepository caseInstanceRepository,
-      SchedulerService schedulerService,
-      Event<CaseLifecycleEvent> lifecycleEvents,
-      CaseChannelProvider caseChannelProvider,
-      LedgerTraceIdProvider traceIdProvider,
-      Instance<CaseOutcomeObserver> outcomeObservers,
+  io.casehub.engine.runtime.engine.TerminalCleanupCoordinator terminalCleanupCoordinator(
       CaseCompletionTracker caseCompletionTracker,
-      ScopedWorkerRegistry scopedWorkerRegistry,
-      ContextOutputApplier contextOutputApplier,
+      CaseChannelProvider caseChannelProvider,
       WorkerGrantOrchestrator workerGrantOrchestrator,
+      EventDispatcher eventDispatcher,
+      SchedulerService schedulerService,
+      ScopedWorkerRegistry scopedWorkerRegistry,
       DataChannelRegistry dataChannelRegistry,
+      ContextOutputApplier contextOutputApplier,
       CaseRecoveryStateRegistry recoveryStateRegistry,
-      CompoundLockRegistry compoundLockRegistry,
+      io.casehub.engine.common.spi.recovery.CompoundLockRegistry compoundLockRegistry,
       io.casehub.engine.common.internal.observation.ObservationRegistry observationRegistry,
       io.casehub.engine.common.internal.observation.ContextHistoryBuffer contextHistoryBuffer,
       io.casehub.engine.common.internal.signal.SignalRegistry signalRegistry,
@@ -435,26 +430,18 @@ public class RuntimeBeans {
       Instance<io.casehub.engine.runtime.stigmergy.TeamDetector> teamDetector,
       Instance<io.casehub.engine.runtime.stigmergy.SwarmProgressTracker> swarmProgressTracker,
       Instance<io.casehub.engine.runtime.stigmergy.SwarmProvisioner> swarmProvisioner,
-      io.casehub.engine.runtime.improvement.EvolutionTimerBackstop evolutionTimerBackstop) {
-    return new CaseStatusChangedHandler(
-        eventDispatcher,
-        caseInstanceRepository,
-        schedulerService,
-        event -> {
-          try {
-            lifecycleEvents.fireAsync(event).toCompletableFuture().join();
-          } catch (Exception t) {
-            LOG.warnf(t, "CaseLifecycleEvent observer failed for CaseStatusChanged");
-          }
-        },
-        caseChannelProvider,
-        traceIdProvider,
-        StreamSupport.stream(outcomeObservers.spliterator(), false).toList(),
+      io.casehub.engine.runtime.improvement.EvolutionTimerBackstop evolutionTimerBackstop,
+      QuiescenceTracker quiescenceTracker,
+      SignalSettlementTracker settlementTracker) {
+    return new io.casehub.engine.runtime.engine.TerminalCleanupCoordinator(
         caseCompletionTracker,
-        scopedWorkerRegistry,
-        contextOutputApplier,
+        caseChannelProvider,
         workerGrantOrchestrator,
+        eventDispatcher,
+        schedulerService,
+        scopedWorkerRegistry,
         dataChannelRegistry,
+        contextOutputApplier,
         recoveryStateRegistry,
         compoundLockRegistry,
         observationRegistry,
@@ -478,7 +465,33 @@ public class RuntimeBeans {
         swarmProvisioner.isResolvable()
             ? java.util.Optional.of(swarmProvisioner.get())
             : java.util.Optional.empty(),
-        evolutionTimerBackstop);
+        evolutionTimerBackstop,
+        quiescenceTracker,
+        settlementTracker);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CaseStatusChangedHandler caseStatusChangedHandler(
+      EventDispatcher eventDispatcher,
+      CaseInstanceRepository caseInstanceRepository,
+      Event<CaseLifecycleEvent> lifecycleEvents,
+      LedgerTraceIdProvider traceIdProvider,
+      Instance<CaseOutcomeObserver> outcomeObservers,
+      io.casehub.engine.runtime.engine.TerminalCleanupCoordinator terminalCleanupCoordinator) {
+    return new CaseStatusChangedHandler(
+        eventDispatcher,
+        caseInstanceRepository,
+        event -> {
+          try {
+            lifecycleEvents.fireAsync(event).toCompletableFuture().join();
+          } catch (Exception t) {
+            LOG.warnf(t, "CaseLifecycleEvent observer failed for CaseStatusChanged");
+          }
+        },
+        traceIdProvider,
+        StreamSupport.stream(outcomeObservers.spliterator(), false).toList(),
+        terminalCleanupCoordinator);
   }
 
   @Produces

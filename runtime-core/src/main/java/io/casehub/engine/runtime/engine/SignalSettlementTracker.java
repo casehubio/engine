@@ -78,6 +78,17 @@ public class SignalSettlementTracker {
     states.remove(signalId);
   }
 
+  public void completePendingWithError(UUID caseId) {
+    states.forEach(
+        (signalId, state) -> {
+          if (caseId.equals(state.caseId)) {
+            state.future.completeExceptionally(
+                new io.casehub.engine.common.internal.model.CaseTerminatedException(caseId, null));
+            states.remove(signalId);
+          }
+        });
+  }
+
   private void tryResolve(UUID signalId, SettlementState state) {
     if (state.fullyDispatched.get() && state.completed.get() >= state.expected.get()) {
       state.future.complete(null);

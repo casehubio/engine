@@ -18,32 +18,22 @@ package io.casehub.engine.runtime.engine.handler;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.casehub.api.context.CaseContext;
 import io.casehub.api.context.ContextLayer;
-import io.casehub.api.context.MutableCaseContext;
 import io.casehub.api.model.CaseStatus;
 import io.casehub.api.model.event.CaseHubEventType;
 import io.casehub.api.model.event.EventStreamType;
-import io.casehub.api.spi.CaseChannelProvider;
 import io.casehub.api.spi.CaseOutcomeEvent;
 import io.casehub.api.spi.CaseOutcomeObserver;
 import io.casehub.api.spi.event.CaseCompletedEvent;
 import io.casehub.api.spi.event.CaseFaultedEvent;
 import io.casehub.api.spi.event.EventDispatcher;
-import io.casehub.engine.common.internal.event.ActionGateCancelledEvent;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
 import io.casehub.engine.common.internal.event.CaseStatusChanged;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
-import io.casehub.engine.common.internal.model.CaseTerminatedException;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
-import io.casehub.engine.common.spi.recovery.CompoundLockRegistry;
-import io.casehub.engine.runtime.acl.WorkerGrantOrchestrator;
-import io.casehub.engine.runtime.engine.CaseCompletionTracker;
-import io.casehub.engine.runtime.recovery.CaseRecoveryStateRegistry;
-import io.casehub.engine.runtime.scheduler.SchedulerService;
 import io.casehub.ledger.api.spi.LedgerTraceIdProvider;
 import java.time.Instant;
 import java.util.List;
@@ -59,95 +49,25 @@ public class CaseStatusChangedHandler {
 
   private final EventDispatcher eventDispatcher;
   private final CaseInstanceRepository caseInstanceRepository;
-  private final SchedulerService schedulerService;
   private final Consumer<CaseLifecycleEvent> lifecycleEventConsumer;
-  private final CaseChannelProvider caseChannelProvider;
   private final LedgerTraceIdProvider traceIdProvider;
   private final List<CaseOutcomeObserver> outcomeObservers;
-  private final CaseCompletionTracker caseCompletionTracker;
-  private final io.casehub.engine.common.internal.worker.scope.ScopedWorkerRegistry
-      scopedWorkerRegistry;
-  private final ContextOutputApplier contextOutputApplier;
-  private final WorkerGrantOrchestrator workerGrantOrchestrator;
-  private final io.casehub.engine.common.internal.channel.DataChannelRegistry dataChannelRegistry;
-  private final CaseRecoveryStateRegistry recoveryStateRegistry;
-  private final CompoundLockRegistry compoundLockRegistry;
-  private final io.casehub.engine.common.internal.observation.ObservationRegistry
-      observationRegistry;
-  private final io.casehub.engine.common.internal.observation.ContextHistoryBuffer
-      contextHistoryBuffer;
-  private final io.casehub.engine.common.internal.signal.SignalRegistry signalRegistry;
-  private final io.casehub.engine.common.internal.observation.RuleRegistry ruleRegistry;
-  private final io.casehub.engine.common.internal.convergence.ActivityTracker activityTracker;
-  private final io.casehub.engine.runtime.convergence.ConvergenceDetector convergenceDetector;
-  private final java.util.Optional<io.casehub.engine.runtime.stigmergy.StigmergyCoordinator>
-      stigmergyCoordinator;
-  private final java.util.Optional<io.casehub.engine.runtime.stigmergy.RoleTracker>
-      roleTrackerInstance;
-  private final java.util.Optional<io.casehub.engine.runtime.stigmergy.TeamDetector>
-      teamDetectorInstance;
-  private final java.util.Optional<io.casehub.engine.runtime.stigmergy.SwarmProgressTracker>
-      swarmProgressTrackerInstance;
-  private final java.util.Optional<io.casehub.engine.runtime.stigmergy.SwarmProvisioner>
-      swarmProvisionerInstance;
-  private final io.casehub.engine.runtime.improvement.EvolutionTimerBackstop evolutionTimerBackstop;
+  private final io.casehub.engine.runtime.engine.TerminalCleanupCoordinator
+      terminalCleanupCoordinator;
 
   public CaseStatusChangedHandler(
       EventDispatcher eventDispatcher,
       CaseInstanceRepository caseInstanceRepository,
-      SchedulerService schedulerService,
       Consumer<CaseLifecycleEvent> lifecycleEventConsumer,
-      CaseChannelProvider caseChannelProvider,
       LedgerTraceIdProvider traceIdProvider,
       List<CaseOutcomeObserver> outcomeObservers,
-      CaseCompletionTracker caseCompletionTracker,
-      io.casehub.engine.common.internal.worker.scope.ScopedWorkerRegistry scopedWorkerRegistry,
-      ContextOutputApplier contextOutputApplier,
-      WorkerGrantOrchestrator workerGrantOrchestrator,
-      io.casehub.engine.common.internal.channel.DataChannelRegistry dataChannelRegistry,
-      CaseRecoveryStateRegistry recoveryStateRegistry,
-      CompoundLockRegistry compoundLockRegistry,
-      io.casehub.engine.common.internal.observation.ObservationRegistry observationRegistry,
-      io.casehub.engine.common.internal.observation.ContextHistoryBuffer contextHistoryBuffer,
-      io.casehub.engine.common.internal.signal.SignalRegistry signalRegistry,
-      io.casehub.engine.common.internal.observation.RuleRegistry ruleRegistry,
-      io.casehub.engine.common.internal.convergence.ActivityTracker activityTracker,
-      io.casehub.engine.runtime.convergence.ConvergenceDetector convergenceDetector,
-      java.util.Optional<io.casehub.engine.runtime.stigmergy.StigmergyCoordinator>
-          stigmergyCoordinator,
-      java.util.Optional<io.casehub.engine.runtime.stigmergy.RoleTracker> roleTrackerInstance,
-      java.util.Optional<io.casehub.engine.runtime.stigmergy.TeamDetector> teamDetectorInstance,
-      java.util.Optional<io.casehub.engine.runtime.stigmergy.SwarmProgressTracker>
-          swarmProgressTrackerInstance,
-      java.util.Optional<io.casehub.engine.runtime.stigmergy.SwarmProvisioner>
-          swarmProvisionerInstance,
-      io.casehub.engine.runtime.improvement.EvolutionTimerBackstop evolutionTimerBackstop) {
+      io.casehub.engine.runtime.engine.TerminalCleanupCoordinator terminalCleanupCoordinator) {
     this.eventDispatcher = eventDispatcher;
     this.caseInstanceRepository = caseInstanceRepository;
-    this.schedulerService = schedulerService;
     this.lifecycleEventConsumer = lifecycleEventConsumer;
-    this.caseChannelProvider = caseChannelProvider;
     this.traceIdProvider = traceIdProvider;
     this.outcomeObservers = outcomeObservers;
-    this.caseCompletionTracker = caseCompletionTracker;
-    this.scopedWorkerRegistry = scopedWorkerRegistry;
-    this.contextOutputApplier = contextOutputApplier;
-    this.workerGrantOrchestrator = workerGrantOrchestrator;
-    this.dataChannelRegistry = dataChannelRegistry;
-    this.recoveryStateRegistry = recoveryStateRegistry;
-    this.compoundLockRegistry = compoundLockRegistry;
-    this.observationRegistry = observationRegistry;
-    this.contextHistoryBuffer = contextHistoryBuffer;
-    this.signalRegistry = signalRegistry;
-    this.ruleRegistry = ruleRegistry;
-    this.activityTracker = activityTracker;
-    this.convergenceDetector = convergenceDetector;
-    this.stigmergyCoordinator = stigmergyCoordinator;
-    this.roleTrackerInstance = roleTrackerInstance;
-    this.teamDetectorInstance = teamDetectorInstance;
-    this.swarmProgressTrackerInstance = swarmProgressTrackerInstance;
-    this.swarmProvisionerInstance = swarmProvisionerInstance;
-    this.evolutionTimerBackstop = evolutionTimerBackstop;
+    this.terminalCleanupCoordinator = terminalCleanupCoordinator;
   }
 
   public void handle(CaseStatusChanged event) {
@@ -191,55 +111,7 @@ public class CaseStatusChangedHandler {
         caseInstance, eventLog, caseInstance.tenancyId);
 
     if (newState.isTerminal()) {
-      CaseContext contextSnapshot = caseInstance.getCaseContext().snapshot();
-      if (newState == CaseStatus.COMPLETED) {
-        caseCompletionTracker.complete(caseInstance.getUuid(), contextSnapshot);
-      } else {
-        caseCompletionTracker.completeExceptionally(
-            caseInstance.getUuid(), new CaseTerminatedException(caseInstance.getUuid(), newState));
-      }
-      caseChannelProvider
-          .listChannels(caseInstance.getUuid())
-          .forEach(caseChannelProvider::closeChannel);
-      workerGrantOrchestrator.revokeForCase(caseInstance.getUuid());
-      if (caseInstance.getPendingActionGate() != null) {
-        eventDispatcher.dispatch(
-            new ActionGateCancelledEvent(
-                caseInstance.getUuid(),
-                caseInstance.tenancyId,
-                caseInstance.getPendingActionGate().gateId()));
-      }
-      schedulerService.cancelAllTriggers(caseInstance.getUuid());
-      scopedWorkerRegistry.terminateByCase(caseInstance.getUuid());
-      dataChannelRegistry.closeByCase(caseInstance.getUuid());
-      contextOutputApplier.evict(caseInstance.getUuid());
-      recoveryStateRegistry.evict(caseInstance.getUuid());
-      compoundLockRegistry.cleanForCase(caseInstance.getUuid());
-      observationRegistry.unregisterByCase(caseInstance.getUuid());
-      contextHistoryBuffer.evict(caseInstance.getUuid());
-      signalRegistry.evictByCase(caseInstance.getUuid());
-      ruleRegistry.evictByCase(caseInstance.getUuid());
-      activityTracker.evictByCase(caseInstance.getUuid());
-      convergenceDetector.evictByCase(caseInstance.getUuid());
-      evolutionTimerBackstop.unregister(caseInstance.getUuid());
-      if (stigmergyCoordinator.isPresent()) {
-        stigmergyCoordinator.get().evictByCase(caseInstance.getUuid());
-      }
-      if (roleTrackerInstance.isPresent()) {
-        roleTrackerInstance.get().evictByCase(caseInstance.getUuid());
-      }
-      if (teamDetectorInstance.isPresent()) {
-        teamDetectorInstance.get().evictByCase(caseInstance.getUuid());
-      }
-      if (swarmProgressTrackerInstance.isPresent()) {
-        swarmProgressTrackerInstance.get().evictByCase(caseInstance.getUuid());
-      }
-      if (swarmProvisionerInstance.isPresent()) {
-        swarmProvisionerInstance.get().evictByCase(caseInstance.getUuid());
-      }
-      if (caseInstance.getCaseContext() instanceof MutableCaseContext mctx) {
-        mctx.close();
-      }
+      terminalCleanupCoordinator.cleanup(caseInstance.getUuid(), caseInstance, newState);
     }
     if (newState.isTerminal()) {
       fireOutcomeObservers(
