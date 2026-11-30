@@ -281,6 +281,7 @@ public class CaseEvaluationSerializer
       io.casehub.engine.common.internal.model.CaseInstance caseInstance,
       String tenancyId,
       Exception cause) {
+    String oldStatus = caseInstance.getState().name();
     caseInstance.trySetTerminalState(io.casehub.api.model.CaseStatus.FAULTED);
     gate.lastKnownStatus = io.casehub.api.model.CaseStatus.FAULTED;
 
@@ -316,9 +317,7 @@ public class CaseEvaluationSerializer
       try {
         eventDispatcher.dispatch(
             new io.casehub.engine.common.internal.event.CaseStatusChanged(
-                caseInstance,
-                caseInstance.getState().name(),
-                io.casehub.api.model.CaseStatus.FAULTED.name()));
+                caseInstance, oldStatus, io.casehub.api.model.CaseStatus.FAULTED.name()));
       } catch (Exception e) {
         LOG.warnf(
             e,
