@@ -1455,4 +1455,15 @@ public class RuntimeBeans {
         traceBuffer,
         tickEvaluatedEvent::fireAsync);
   }
+
+  @Produces
+  @ApplicationScoped
+  io.casehub.engine.runtime.engine.recovery.CaseRecoveryParticipant caseRecoveryParticipant(
+      io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository crossTenantRepository,
+      io.casehub.engine.runtime.engine.loader.CaseInstanceLoader loader,
+      EventLogRepository eventLogRepository,
+      CaseEvaluationSerializer caseMutationSubmitter) {
+    return new io.casehub.engine.runtime.engine.recovery.CaseRecoveryParticipant(
+        crossTenantRepository, loader, eventLogRepository, caseMutationSubmitter);
+  }
 }
