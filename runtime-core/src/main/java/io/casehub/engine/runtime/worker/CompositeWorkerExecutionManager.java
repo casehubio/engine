@@ -169,4 +169,23 @@ public class CompositeWorkerExecutionManager implements WorkerExecutionManager {
     }
     return Collections.unmodifiableList(all);
   }
+
+  @Override
+  public boolean cancel(UUID caseId, String bindingName, UUID attemptId) {
+    boolean cancelled = false;
+    for (WorkerExecutionManager backend : backends) {
+      try {
+        if (backend.cancel(caseId, bindingName, attemptId)) {
+          cancelled = true;
+        }
+      } catch (Exception e) {
+        LOG.warnf(
+            e,
+            "Backend %s cancel failed for caseId=%s",
+            backend.getClass().getSimpleName(),
+            caseId);
+      }
+    }
+    return cancelled;
+  }
 }

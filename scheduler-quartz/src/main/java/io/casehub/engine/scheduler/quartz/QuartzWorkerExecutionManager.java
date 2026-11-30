@@ -188,6 +188,32 @@ public class QuartzWorkerExecutionManager implements WorkerExecutionManager {
     }
   }
 
+  @Override
+  public boolean cancel(UUID caseId, String bindingName, UUID attemptId) {
+    try {
+      String group = caseId.toString();
+      Set<JobKey> keys = scheduler.getJobKeys(GroupMatcher.groupEquals(group));
+      boolean cancelled = false;
+      for (JobKey key : keys) {
+        try {
+          scheduler.interrupt(key);
+        } catch (Exception ignored) {
+          // Job may not support interrupt
+        }
+        if (scheduler.deleteJob(key)) {
+          cancelled = true;
+        }
+      }
+      if (cancelled) {
+        LOG.infof("Cancelled worker execution jobs for caseId=%s", caseId);
+      }
+      return cancelled;
+    } catch (SchedulerException e) {
+      LOG.warnf(e, "Failed to cancel worker execution for caseId=%s", caseId);
+      return false;
+    }
+  }
+
   private void scheduleQuartzJob(
       Long eventLogId,
       CaseInstance instance,

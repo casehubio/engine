@@ -16,6 +16,7 @@
 package io.casehub.engine.scheduler.dbscheduler;
 
 import com.github.kagkarlsson.scheduler.Scheduler;
+import com.github.kagkarlsson.scheduler.task.TaskInstanceId;
 import com.github.kagkarlsson.scheduler.task.helper.OneTimeTask;
 import io.casehub.engine.common.internal.executor.WorkerFunctionHandler;
 import io.casehub.engine.common.internal.executor.WorkerTaskData;
@@ -49,6 +50,8 @@ public class DbSchedulerWorkerExecutionManager implements WorkerExecutionManager
   private static final Logger LOG = Logger.getLogger(DbSchedulerWorkerExecutionManager.class);
 
   private final ConcurrentHashMap<String, CopyOnWriteArraySet<UUID>> activeWork =
+      new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, CopyOnWriteArraySet<String>> scheduledInstanceIds =
       new ConcurrentHashMap<>();
 
   @Inject DbSchedulerLifecycle lifecycle;
@@ -111,6 +114,9 @@ public class DbSchedulerWorkerExecutionManager implements WorkerExecutionManager
     ScheduledJobData jobData = ScheduledJobData.forWorkerExecution(taskData);
 
     scheduler.schedule(task.instance(instanceId, jobData), Instant.now());
+    scheduledInstanceIds
+        .computeIfAbsent(instance.getUuid(), k -> new CopyOnWriteArraySet<>())
+        .add(instanceId);
     LOG.debugf("Submitted worker execution: worker=%s case=%s", worker.name(), instance.getUuid());
   }
 
@@ -153,6 +159,30 @@ public class DbSchedulerWorkerExecutionManager implements WorkerExecutionManager
   public List<UUID> getActiveCaseIds(String workerId) {
     CopyOnWriteArraySet<UUID> cases = activeWork.get(workerId);
     return cases != null ? List.copyOf(cases) : List.of();
+  }
+
+  @Override
+  public boolean cancel(UUID caseId, String bindingName, UUID attemptId) {
+    CopyOnWriteArraySet<String> instanceIds = scheduledInstanceIds.remove(caseId);
+    if (instanceIds == null || instanceIds.isEmpty()) {
+      return false;
+    }
+    Scheduler scheduler = lifecycle.getScheduler();
+    boolean cancelled = false;
+    for (String instanceId : instanceIds) {
+      try {
+        scheduler.cancel(TaskInstanceId.of(DbSchedulerLifecycle.TASK_WORKER_EXECUTION, instanceId));
+        cancelled = true;
+      } catch (Exception e) {
+        LOG.debugf(
+            "Could not cancel db-scheduler instance %s for caseId=%s: %s",
+            instanceId, caseId, e.getMessage());
+      }
+    }
+    if (cancelled) {
+      LOG.infof("Cancelled db-scheduler worker execution for caseId=%s", caseId);
+    }
+    return cancelled;
   }
 
   void trackStart(String workerId, UUID caseId) {
