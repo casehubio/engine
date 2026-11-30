@@ -15,8 +15,10 @@
  */
 package io.casehub.engine.planning.quarkus;
 
+import io.casehub.engine.common.internal.event.CaseStatusChanged;
 import io.casehub.engine.planning.event.BlackboardEventBusAddresses;
 import io.casehub.engine.planning.event.SubCaseExecutionCompleted;
+import io.casehub.engine.planning.handler.CaseEvictionHandler;
 import io.casehub.engine.runtime.quarkus.VertxEventDispatcher;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -27,9 +29,14 @@ import jakarta.inject.Inject;
 public class PlanningEventRegistrar {
 
   @Inject VertxEventDispatcher dispatcher;
+  @Inject CaseEvictionHandler caseEvictionHandler;
 
   void onStart(@Observes StartupEvent event) {
     dispatcher.register(
         SubCaseExecutionCompleted.class, BlackboardEventBusAddresses.SUBCASE_EXECUTION_COMPLETED);
+
+    // CaseEvictionHandler consumes CASE_STATUS_CHANGED — registered as direct dispatch
+    // because it's a lightweight in-memory eviction, called from a virtual thread.
+    dispatcher.registerDirect(CaseStatusChanged.class, caseEvictionHandler::onCaseStatusChanged);
   }
 }
