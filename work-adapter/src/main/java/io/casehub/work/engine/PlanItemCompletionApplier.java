@@ -33,6 +33,7 @@ import io.casehub.engine.common.internal.jq.ValidationResult;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
+import io.casehub.engine.common.spi.PlanItemStore;
 import io.casehub.engine.common.spi.event.PlanItemObsoleteEvent;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.PlanItem;
@@ -60,6 +61,7 @@ public class PlanItemCompletionApplier {
   private final io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver;
   private final Consumer<PlanItemStateChangedEvent> planItemStateChangedPublisher;
   private final Consumer<PlanItemObsoleteEvent> planItemObsoletePublisher;
+  private final PlanItemStore planItemStore;
 
   public PlanItemCompletionApplier(
       BlackboardRegistry registry,
@@ -69,7 +71,8 @@ public class PlanItemCompletionApplier {
       JQEvaluator jqEvaluator,
       io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver,
       Consumer<PlanItemStateChangedEvent> planItemStateChangedPublisher,
-      Consumer<PlanItemObsoleteEvent> planItemObsoletePublisher) {
+      Consumer<PlanItemObsoleteEvent> planItemObsoletePublisher,
+      PlanItemStore planItemStore) {
     this.registry = registry;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
     this.caseInstanceRepository = caseInstanceRepository;
@@ -78,6 +81,7 @@ public class PlanItemCompletionApplier {
     this.bridgeResolver = bridgeResolver;
     this.planItemStateChangedPublisher = planItemStateChangedPublisher;
     this.planItemObsoletePublisher = planItemObsoletePublisher;
+    this.planItemStore = planItemStore;
   }
 
   @Transactional
@@ -125,6 +129,7 @@ public class PlanItemCompletionApplier {
     if (!applyStatus(item, status)) {
       return;
     }
+    planItemStore.updateStatus(planItemId, item.getStatus(), instance.tenancyId);
 
     if (status == WorkItemStatus.ESCALATED) {
       writeEscalationSignal(instance, item, ref);

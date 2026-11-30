@@ -155,7 +155,8 @@ public class EngineAdapterBeans {
       JQEvaluator jqEvaluator,
       BridgeResolver bridgeResolver,
       Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
-      Event<PlanItemObsoleteEvent> planItemObsoleteEvents) {
+      Event<PlanItemObsoleteEvent> planItemObsoleteEvents,
+      PlanItemStore planItemStore) {
     return new PlanItemCompletionApplier(
         registry,
         caseDefinitionRegistry,
@@ -164,7 +165,8 @@ public class EngineAdapterBeans {
         jqEvaluator,
         bridgeResolver,
         planItemStateChangedEvents::fireAsync,
-        planItemObsoleteEvents::fireAsync);
+        planItemObsoleteEvents::fireAsync,
+        planItemStore);
   }
 
   @Produces

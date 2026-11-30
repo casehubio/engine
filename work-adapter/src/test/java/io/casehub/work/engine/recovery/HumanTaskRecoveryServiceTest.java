@@ -26,7 +26,6 @@ import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.PlanItemStore;
 import io.casehub.engine.persistence.memory.InMemoryPlanItemStore;
-import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.engine.runtime.context.CaseContextImpl;
 import io.casehub.engine.runtime.quarkus.VertxEventDispatcher;
@@ -116,10 +115,7 @@ class HumanTaskRecoveryServiceTest {
 
     recoveryService.init();
 
-    PlanItem item = registry.get(caseId).flatMap(plan -> plan.getPlanItem(planItemId)).orElse(null);
-    assertThat(item).isNotNull();
-    assertThat(item.getStatus()).isEqualTo(TaskStatus.COMPLETED);
-
+    assertThat(lookupStatus()).isEqualTo(TaskStatus.COMPLETED);
     await().atMost(Duration.ofSeconds(2)).untilTrue(contextChangedFired);
   }
 
@@ -127,51 +123,43 @@ class HumanTaskRecoveryServiceTest {
   void onStart_transitionsPlanItemToRejectedWhenWorkItemIsRejected() {
     createWorkItem(callerRef, WorkItemStatus.REJECTED);
     recoveryService.init();
-
-    PlanItem item = registry.get(caseId).flatMap(plan -> plan.getPlanItem(planItemId)).orElse(null);
-    assertThat(item).isNotNull();
-    assertThat(item.getStatus()).isEqualTo(TaskStatus.REJECTED);
+    assertThat(lookupStatus()).isEqualTo(TaskStatus.REJECTED);
   }
 
   @Test
   void onStart_transitionsPlanItemToFaultedWhenWorkItemIsExpired() {
     createWorkItem(callerRef, WorkItemStatus.EXPIRED);
     recoveryService.init();
-
-    PlanItem item = registry.get(caseId).flatMap(plan -> plan.getPlanItem(planItemId)).orElse(null);
-    assertThat(item).isNotNull();
-    assertThat(item.getStatus()).isEqualTo(TaskStatus.FAULTED);
+    assertThat(lookupStatus()).isEqualTo(TaskStatus.FAULTED);
   }
 
   @Test
   void onStart_skipsWhenWorkItemIsStillInFlight() {
     createWorkItem(callerRef, WorkItemStatus.IN_PROGRESS);
     recoveryService.init();
-
-    PlanItem item = registry.get(caseId).flatMap(plan -> plan.getPlanItem(planItemId)).orElse(null);
-    assertThat(item).isNotNull();
-    assertThat(item.getStatus()).isEqualTo(TaskStatus.DELEGATED);
+    assertThat(lookupStatus()).isEqualTo(TaskStatus.DELEGATED);
   }
 
   @Test
   void onStart_skipsWhenNoMatchingWorkItemFound() {
     recoveryService.init();
-
-    PlanItem item = registry.get(caseId).flatMap(plan -> plan.getPlanItem(planItemId)).orElse(null);
-    assertThat(item).isNotNull();
-    assertThat(item.getStatus()).isEqualTo(TaskStatus.DELEGATED);
+    assertThat(lookupStatus()).isEqualTo(TaskStatus.DELEGATED);
   }
 
   @Test
   void onStart_isIdempotent_whenPlanItemAlreadyTerminal() {
     createWorkItem(callerRef, WorkItemStatus.COMPLETED);
-
     recoveryService.init();
     recoveryService.init();
+    assertThat(lookupStatus()).isEqualTo(TaskStatus.COMPLETED);
+  }
 
-    PlanItem item = registry.get(caseId).flatMap(plan -> plan.getPlanItem(planItemId)).orElse(null);
-    assertThat(item).isNotNull();
-    assertThat(item.getStatus()).isEqualTo(TaskStatus.COMPLETED);
+  private TaskStatus lookupStatus() {
+    return planItemStore.findByCaseId(caseId, "test-tenant").stream()
+        .filter(r -> r.planItemId().equals(planItemId))
+        .findFirst()
+        .map(io.casehub.engine.common.internal.model.PlanItemRecord::status)
+        .orElseThrow();
   }
 
   private WorkItem createWorkItem(String ref, WorkItemStatus status) {
