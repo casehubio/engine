@@ -67,4 +67,8 @@ public interface CaseInstanceRepository {
   default long count(CaseInstanceQuery query, String tenancyId) {
     return 0;
   }
+
+  default void updateContextSnapshot(CaseInstance instance, String tenancyId) {
+    update(instance, tenancyId);
+  }
 }

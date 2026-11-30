@@ -222,6 +222,17 @@ public class CaseEvaluationSerializer
         settlementTracker.markFullyDispatched(e.signalId());
       }
 
+      if (caseInstanceRepository != null) {
+        try {
+          caseInstanceRepository.updateContextSnapshot(caseInstance, mutation.tenancyId());
+        } catch (Exception snapshotEx) {
+          LOG.warnf(
+              snapshotEx,
+              "Context snapshot persistence failed for caseId=%s — in-memory state is current",
+              caseId);
+        }
+      }
+
       return buildSuccessResult(mutation);
     } catch (io.casehub.engine.common.internal.model.CaseTerminatedException e) {
       LOG.infof("Terminal race for caseId=%s: %s", caseId, e.getMessage());
