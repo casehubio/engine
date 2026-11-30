@@ -26,7 +26,6 @@ import io.casehub.api.model.MilestoneLifecycleStatus;
 import io.casehub.api.model.SlaStatus;
 import io.casehub.api.model.event.CaseHubEventType;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
-import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.EventLogRepository;
@@ -56,7 +55,7 @@ class MilestoneLifecycleTest {
   @Inject CaseInstanceCache caseInstanceCache;
   @Inject WorkerExecutionRecoveryService recoveryService;
   @Inject EventLogRepository eventLogRepository;
-  @Inject io.vertx.mutiny.core.eventbus.EventBus eventBus;
+  @Inject io.casehub.api.spi.event.EventDispatcher eventDispatcher;
 
   @Test
   void milestoneLifecycle_pendingToActiveToCompleted() {
@@ -240,7 +239,7 @@ class MilestoneLifecycleTest {
     CaseContextChangedEvent event =
         new CaseContextChangedEvent(
             instance, instance.getCaseContext().snapshot(), ContextLayer.WORKING);
-    eventBus.publish(EventBusAddresses.CONTEXT_CHANGED, event);
+    eventDispatcher.dispatch(event);
   }
 
   @SuppressWarnings("unchecked")

@@ -286,20 +286,12 @@ class ActionGateResolutionTest {
   @ApplicationScoped
   static class GateCodecStubs {
 
-    static final List<ActionGateApprovedEvent> capturedApproved = new CopyOnWriteArrayList<>();
     static final List<ActionGateRejectedEvent> capturedRejected = new CopyOnWriteArrayList<>();
-
-    @ConsumeEvent(EventBusAddresses.ACTION_GATE_APPROVED)
-    void onApproved(final ActionGateApprovedEvent e) {
-      capturedApproved.add(e);
-    }
 
     @ConsumeEvent(EventBusAddresses.ACTION_GATE_REJECTED)
     void onRejected(final ActionGateRejectedEvent e) {
       capturedRejected.add(e);
     }
-
-    // ActionGateScheduleRequest is now dispatched via ActionGateScheduler SPI, not event bus
   }
 
   // --- Helpers ---
