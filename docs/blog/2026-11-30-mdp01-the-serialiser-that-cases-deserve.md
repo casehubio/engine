@@ -61,12 +61,16 @@ A shared `CaseInstanceMapper` consolidates four divergent `fromEntity()` methods
 
 ## What's landed so far
 
-The design went through nine decisions and two formal reviews (decision review + spec review, six rounds total). The implementation plan has 15 tasks across five batches. Two batches are done:
+The design went through nine decisions and two formal reviews (decision review + spec review, six rounds total). The implementation plan has 15 tasks across five batches. Four batches are done or in progress:
 
 **Foundation** — the sealed `CaseMutation` and `MutationResult` interfaces, `CaseMutationSubmitter` SPI, `CaseNotFoundException`, `CaseInstanceCache.remove()`, `WorkerExecutionManager.cancel()`, `CaseHubEventType.WORKER_COMPLETION_STALE`, and the `WorkflowExecutionCompleted.attemptId` breaking change with all callers migrated.
 
 **Loader** — `CaseInstanceMapper` extracting four divergent mapping paths into one shared mapper, PropagationContext entity column, and `CaseInstanceLoader` with cache-first loading and full rehydration.
 
-Three batches remain: the serialiser widening itself (the most complex piece — the core concurrency model change), handler migrations (nine handlers moving from catch-and-log to submit-through-serialiser), and recovery (scheduler cancel implementations, `CaseRecoveryParticipant` for startup, context snapshot durability).
+**Serialiser** — `TerminalCleanupCoordinator` extracted from `CaseStatusChangedHandler`, consolidating 22 terminal cleanup operations behind individual try-catch boundaries. The handler dropped from 26 injected dependencies to 6. Then `CaseEvaluationSerializer` itself — now implementing `CaseMutationSubmitter` with the full pre-validation pipeline (attempt staleness, CAS assertion, terminal rejection), the error taxonomy (`CaseTerminatedException` → discard, everything else → fault), and `faultCase()` running inside the serial context. The legacy `submit(UUID, Runnable, UUID)` path coexists with the new `submit(CaseMutation)` — both share the same gate and drain loop, so no mutation can bypass serialisation regardless of which API the caller uses.
 
-The serialiser batch is next. It's the piece where the architecture becomes real — where `CaseEvaluationSerializer` gains the pre-validation rules, the error taxonomy, the `faultCase()` privileged method, and the `TerminalCleanupCoordinator` extraction from `CaseStatusChangedHandler`. Everything built so far is preparation for that change.
+**Handlers (in progress)** — `CaseContextChangedEventHandler` migrated to `CaseMutation.Evaluation` with settlement tracking moved into the serialiser. `WorkerScheduleEventHandler` now generates a UUID `attemptId` per dispatch, stores it in EventLog metadata, and registers it with the serialiser for stale-completion detection. Two handlers migrated, two remaining: `WorkflowExecutionCompletedHandler` (the most complex migration — 200-line restructuring) and the remaining terminal/timeout handlers.
+
+One batch remains after the handler migrations: recovery (scheduler cancel implementations, `CaseRecoveryParticipant` for startup, context snapshot durability).
+
+![Mutation flow through the widened serialiser](images/2026-11-30-mutation-flow.svg)
