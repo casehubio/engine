@@ -228,6 +228,8 @@
 
 ### `WATCH_PATTERN_REMOVED` (`io.casehub.api.model.event.CaseHubEventType`)
 
+### `WORKER_COMPLETION_STALE` (`io.casehub.api.model.event.CaseHubEventType`)
+
 ### `WORKER_EXECUTION_COMPLETED` (`io.casehub.api.model.event.CaseHubEventType`)
 
 ### `WORKER_EXECUTION_FAILED` (`io.casehub.api.model.event.CaseHubEventType`)
