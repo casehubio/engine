@@ -392,7 +392,8 @@ public class WorkerExecutionOrchestrator {
             null,
             null,
             protocolMetadata,
-            workerResult.reasoning()));
+            workerResult.reasoning(),
+            null));
   }
 
   private static List<RetrievedExperience> deserializeExperiences(EventLog eventLog) {

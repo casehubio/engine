@@ -146,7 +146,8 @@ public class EngineAwareAgentSelector implements AgentSelector {
         yield new AgentSelection.Selected(
             mapping.match().descriptor(),
             mapping.match().resolvedCapability(),
-            trustScore, 0.0,
+            trustScore,
+            0.0,
             assignment.reason() != null ? assignment.reason() : "engine selected");
       }
       case RoutingResult.Unresolvable u ->

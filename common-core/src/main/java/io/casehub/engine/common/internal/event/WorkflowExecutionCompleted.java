@@ -52,7 +52,8 @@ public record WorkflowExecutionCompleted(
     String workerCredentialToken,
     io.casehub.api.model.ExecutorRef executorRef,
     Map<String, Object> protocolMetadata,
-    String reasoning) {
+    String reasoning,
+    UUID attemptId) {
 
   /** Convenience constructor for non-awaiting worker completions (no protocol metadata). */
   public WorkflowExecutionCompleted(
@@ -73,6 +74,7 @@ public record WorkflowExecutionCompleted(
         null,
         null,
         Map.of(),
+        null,
         null);
   }
 
@@ -96,6 +98,7 @@ public record WorkflowExecutionCompleted(
         null,
         null,
         Map.of(),
+        null,
         null);
   }
 
@@ -120,6 +123,7 @@ public record WorkflowExecutionCompleted(
         null,
         null,
         protocolMetadata,
+        null,
         null);
   }
 
@@ -141,6 +145,7 @@ public record WorkflowExecutionCompleted(
         null,
         null,
         Map.of(),
+        null,
         null);
   }
 }

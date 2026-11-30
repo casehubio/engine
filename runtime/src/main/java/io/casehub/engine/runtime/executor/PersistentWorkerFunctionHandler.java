@@ -189,6 +189,7 @@ public class PersistentWorkerFunctionHandler implements WorkerFunctionHandler {
             null,
             null,
             Map.of(),
-            reasoning));
+            reasoning,
+            null));
   }
 }
