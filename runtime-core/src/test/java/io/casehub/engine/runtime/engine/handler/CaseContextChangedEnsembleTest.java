@@ -176,11 +176,16 @@ class CaseContextChangedEnsembleTest {
         .thenReturn(new CapabilityHealth.CapabilityStatus.Ready());
     Mockito.doAnswer(
             inv -> {
-              ((Runnable) inv.getArgument(1)).run();
-              return java.util.Set.of();
+              io.casehub.engine.common.internal.event.CaseMutation mutation = inv.getArgument(0);
+              if (mutation
+                  instanceof io.casehub.engine.common.internal.event.CaseMutation.Evaluation eval) {
+                eval.evaluator().accept(caseInstance);
+              }
+              return new io.casehub.engine.common.internal.event.MutationResult.EvaluationResult(
+                  java.util.Set.of());
             })
         .when(evaluationSerializer)
-        .submit(any(), any(), any());
+        .submit(any(io.casehub.engine.common.internal.event.CaseMutation.class));
     when(agentRoutingStrategy.select(any(), any()))
         .thenReturn(RoutingResult.assigned("agent-1", "test"));
     when(loopControl.select(any(), any())).thenReturn(List.of(binding));
