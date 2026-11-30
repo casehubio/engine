@@ -117,7 +117,9 @@ public class ResilienceBeans {
   CaseTimeoutEnforcer caseTimeoutEnforcer(
       CaseInstanceCache cache,
       EventDispatcher eventDispatcher,
-      CaseInstanceRepository caseInstanceRepository) {
-    return new CaseTimeoutEnforcer(cache, eventDispatcher, caseInstanceRepository);
+      CaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.CaseMutationSubmitter caseMutationSubmitter) {
+    return new CaseTimeoutEnforcer(
+        cache, eventDispatcher, caseInstanceRepository, caseMutationSubmitter);
   }
 }

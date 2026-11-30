@@ -20,13 +20,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import io.casehub.api.context.PropagationContext;
 import io.casehub.api.model.CaseStatus;
 import io.casehub.api.spi.event.EventDispatcher;
+import io.casehub.engine.common.internal.event.CaseMutation;
 import io.casehub.engine.common.internal.event.CaseStatusChanged;
+import io.casehub.engine.common.internal.event.MutationResult;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
+import io.casehub.engine.common.spi.CaseMutationSubmitter;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.runtime.engine.cache.CaseInstanceCacheImpl;
 import java.time.Duration;
@@ -36,6 +40,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /**
  * Pure unit tests — no Quarkus, no CDI. Timeout detection is driven by {@link
@@ -48,6 +53,7 @@ class CaseTimeoutEnforcerTest {
   private List<Object> dispatched;
   private EventDispatcher eventDispatcher;
   private CaseInstanceRepository repository;
+  private CaseMutationSubmitter submitter;
   private CaseTimeoutEnforcer enforcer;
 
   @BeforeEach
@@ -56,8 +62,20 @@ class CaseTimeoutEnforcerTest {
     dispatched = new ArrayList<>();
     eventDispatcher = dispatched::add;
     repository = mock(CaseInstanceRepository.class);
+    submitter = mock(CaseMutationSubmitter.class);
 
-    enforcer = new CaseTimeoutEnforcer(cache, eventDispatcher, repository);
+    when(submitter.submit(any()))
+        .thenAnswer(
+            invocation -> {
+              CaseMutation.Timeout timeout = invocation.getArgument(0);
+              CaseInstance instance = cache.get(timeout.caseId());
+              if (instance != null) {
+                timeout.handler().accept(instance);
+              }
+              return new MutationResult.TimeoutResult(true);
+            });
+
+    enforcer = new CaseTimeoutEnforcer(cache, eventDispatcher, repository, submitter);
   }
 
   // ---- Helpers ---------------------------------------------------------------
@@ -106,7 +124,7 @@ class CaseTimeoutEnforcerTest {
     enforcer.scanForTimeouts();
 
     assertThat(instance.getState()).isEqualTo(CaseStatus.RUNNING);
-    verify(repository, never()).updateStateAndAppendEvent(any(), any(), any());
+    verify(submitter, never()).submit(any());
   }
 
   // ---- Timeout cases --------------------------------------------------------
@@ -145,6 +163,22 @@ class CaseTimeoutEnforcerTest {
     verify(repository).updateStateAndAppendEvent(any(), any(), any());
   }
 
+  @Test
+  void timedOutCase_submitsTimeoutMutation() {
+    CaseInstance instance = runningInstance();
+    instance.setPropagationContext(exhaustedContext());
+    cache.put(instance);
+
+    enforcer.scanForTimeouts();
+
+    ArgumentCaptor<CaseMutation> captor = ArgumentCaptor.forClass(CaseMutation.class);
+    verify(submitter).submit(captor.capture());
+    assertThat(captor.getValue()).isInstanceOf(CaseMutation.Timeout.class);
+    CaseMutation.Timeout timeout = (CaseMutation.Timeout) captor.getValue();
+    assertThat(timeout.caseId()).isEqualTo(instance.getUuid());
+    assertThat(timeout.tenancyId()).isEqualTo(instance.tenancyId);
+  }
+
   // ---- Non-RUNNING cases are ignored ----------------------------------------
 
   @Test
@@ -169,6 +203,18 @@ class CaseTimeoutEnforcerTest {
     enforcer.scanForTimeouts();
 
     assertThat(instance.getState()).isEqualTo(CaseStatus.WAITING);
+  }
+
+  @Test
+  void faultedCase_doesNotSubmitMutation() {
+    CaseInstance instance = runningInstance();
+    instance.setPropagationContext(exhaustedContext());
+    instance.setState(CaseStatus.FAULTED);
+    cache.put(instance);
+
+    enforcer.scanForTimeouts();
+
+    verify(submitter, never()).submit(any());
   }
 
   // ---- Multiple cases -------------------------------------------------------

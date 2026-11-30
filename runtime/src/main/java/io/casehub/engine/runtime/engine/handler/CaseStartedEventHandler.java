@@ -27,6 +27,7 @@ import io.casehub.api.spi.CaseChannelProvider;
 import io.casehub.api.spi.routing.ExperienceAnalyser;
 import io.casehub.api.spi.routing.RetrievedExperience;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
+import io.casehub.engine.common.internal.event.CaseMutation;
 import io.casehub.engine.common.internal.event.CaseStartedEvent;
 import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.history.EventLog;
@@ -34,6 +35,7 @@ import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
+import io.casehub.engine.common.spi.CaseMutationSubmitter;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
 import io.casehub.engine.runtime.context.WritableLayerImpl;
@@ -80,15 +82,16 @@ public class CaseStartedEventHandler {
   @Inject
   jakarta.enterprise.inject.Instance<io.casehub.engine.common.spi.GoalDecomposer> goalDecomposer;
 
+  @Inject CaseMutationSubmitter caseMutationSubmitter;
+
   private static double computeOutcomeConsistency(List<RetrievedExperience> experiences) {
     return ExperienceAnalyser.outcomeConsistency(experiences);
   }
 
   public void onCaseStarted(CaseStartedEvent event) {
-    try {
-      final String traceId = traceIdProvider.currentTraceId().orElse(null);
-      final CaseInstance instance = event.instance();
+    final CaseInstance instance = event.instance();
 
+    try {
       EventLog eventLog = new EventLog();
       eventLog.setCaseId(instance.getUuid());
       eventLog.setEventType(CaseHubEventType.CASE_STARTED);
@@ -99,66 +102,94 @@ public class CaseStartedEventHandler {
           OBJECT_MAPPER.createObjectNode().put("status", instance.getState().name()));
 
       caseChannelProvider.openChannel(instance.getUuid(), "coordination");
-
       eventLogRepository.append(eventLog, instance.tenancyId);
-      schedulerService.registerScheduledTriggers(instance);
+    } catch (Exception e) {
+      LOG.errorf(
+          e,
+          "Pre-mutation initialisation failed for caseId=%s — submitting StatusChange anyway",
+          instance.getUuid());
+    }
 
-      instance.setState(CaseStatus.RUNNING);
-      caseInstanceRepository.update(instance, instance.tenancyId);
+    caseMutationSubmitter.submit(
+        new CaseMutation.StatusChange(
+            instance.getUuid(),
+            instance.tenancyId,
+            CaseStatus.STARTING,
+            CaseStatus.RUNNING,
+            null,
+            ci -> handleStartTransition(event, ci)));
+  }
 
-      EventLog runningLog = new EventLog();
-      runningLog.setCaseId(instance.getUuid());
-      runningLog.setEventType(CaseHubEventType.CASE_STATUS_CHANGED);
-      runningLog.setStreamType(EventStreamType.CASE);
-      runningLog.setTimestamp(Instant.now());
-      runningLog.setMetadata(
-          OBJECT_MAPPER
-              .createObjectNode()
-              .put("oldStatus", CaseStatus.STARTING.name())
-              .put("newStatus", CaseStatus.RUNNING.name()));
-      eventLogRepository.append(runningLog, instance.tenancyId);
+  private void handleStartTransition(CaseStartedEvent event, CaseInstance ci) {
+    final String traceId = traceIdProvider.currentTraceId().orElse(null);
 
-      injectCbrExperiences(instance);
+    ci.setState(CaseStatus.RUNNING);
+    caseInstanceRepository.update(ci, ci.tenancyId);
 
-      if (goalDecomposer.isResolvable()) {
-        try {
-          var metaModel = instance.getCaseMetaModel();
-          if (metaModel != null) {
-            var definition = caseDefinitionRegistry.getCaseDefinition(metaModel);
-            goalDecomposer
-                .get()
-                .decompose(
-                    instance,
-                    definition,
-                    (io.casehub.api.context.MutableCaseContext) instance.getCaseContext());
-          }
-        } catch (Exception e) {
-          LOG.warnf(
-              e,
-              "Goal decomposition failed for caseId=%s — case continues without plan",
-              instance.getUuid());
+    EventLog runningLog = new EventLog();
+    runningLog.setCaseId(ci.getUuid());
+    runningLog.setEventType(CaseHubEventType.CASE_STATUS_CHANGED);
+    runningLog.setStreamType(EventStreamType.CASE);
+    runningLog.setTimestamp(Instant.now());
+    runningLog.setMetadata(
+        OBJECT_MAPPER
+            .createObjectNode()
+            .put("oldStatus", CaseStatus.STARTING.name())
+            .put("newStatus", CaseStatus.RUNNING.name()));
+    eventLogRepository.append(runningLog, ci.tenancyId);
+
+    schedulerService.registerScheduledTriggers(ci);
+
+    // --- Observers: each in individual try-catch ---
+    try {
+      injectCbrExperiences(ci);
+    } catch (Exception e) {
+      LOG.warnf(e, "Observer failed: CBR experience injection for caseId=%s", ci.getUuid());
+    }
+
+    if (goalDecomposer.isResolvable()) {
+      try {
+        var metaModel = ci.getCaseMetaModel();
+        if (metaModel != null) {
+          var definition = caseDefinitionRegistry.getCaseDefinition(metaModel);
+          goalDecomposer
+              .get()
+              .decompose(
+                  ci, definition, (io.casehub.api.context.MutableCaseContext) ci.getCaseContext());
         }
+      } catch (Exception e) {
+        LOG.warnf(e, "Observer failed: goal decomposition for caseId=%s", ci.getUuid());
       }
+    }
 
+    try {
       lifecycleEvents
-          .fireAsync(
-              CaseLifecycleEvent.of(instance, "StartCase", "CaseStarted", null, "System", traceId))
+          .fireAsync(CaseLifecycleEvent.of(ci, "StartCase", "CaseStarted", null, "System", traceId))
           .whenComplete(
               (v, t) -> {
                 if (t != null) {
                   LOG.warnf(
                       t,
                       "CaseLifecycleEvent observer failed for caseId=%s event=CaseStarted",
-                      instance.getUuid());
+                      ci.getUuid());
                 }
               });
+    } catch (Exception e) {
+      LOG.warnf(e, "Observer failed: lifecycle event for caseId=%s", ci.getUuid());
+    }
 
-      quiescenceTracker.onContextChangePublished(instance.getUuid());
+    try {
+      quiescenceTracker.onContextChangePublished(ci.getUuid());
+    } catch (Exception e) {
+      LOG.warnf(e, "Observer failed: quiescenceTracker for caseId=%s", ci.getUuid());
+    }
+
+    try {
       eventBus.publish(
           EventBusAddresses.CONTEXT_CHANGED,
-          new CaseContextChangedEvent(instance, instance.getCaseContext().snapshot(), null));
+          new CaseContextChangedEvent(ci, ci.getCaseContext().snapshot(), null));
     } catch (Exception e) {
-      LOG.errorf(e, "Failed to process CASE_STARTED for caseId=%s", event.instance().getUuid());
+      LOG.warnf(e, "Observer failed: context changed dispatch for caseId=%s", ci.getUuid());
     }
   }
 

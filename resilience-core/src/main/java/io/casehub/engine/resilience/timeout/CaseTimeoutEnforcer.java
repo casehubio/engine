@@ -20,10 +20,12 @@ import io.casehub.api.model.CaseStatus;
 import io.casehub.api.model.event.CaseHubEventType;
 import io.casehub.api.model.event.EventStreamType;
 import io.casehub.api.spi.event.EventDispatcher;
+import io.casehub.engine.common.internal.event.CaseMutation;
 import io.casehub.engine.common.internal.event.CaseStatusChanged;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
+import io.casehub.engine.common.spi.CaseMutationSubmitter;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import java.time.Instant;
 import java.util.UUID;
@@ -38,10 +40,8 @@ import org.jboss.logging.Logger;
  * (e.g. restored from persistence before this feature was introduced) are skipped — no budget means
  * no timeout.
  *
- * <p>Cases that exceed the budget are transitioned to {@link CaseStatus#FAULTED}. A {@link
- * EventBusAddresses#CASE_STATUS_CHANGED} event is published, which causes {@code
- * CaseStatusChangedHandler} to persist the final state and emit {@link
- * EventBusAddresses#CASE_FAULTED}.
+ * <p>Cases that exceed the budget submit a {@link CaseMutation.Timeout} through the serialiser. The
+ * serialiser validates the case is not already terminal before executing the timeout handler.
  */
 public class CaseTimeoutEnforcer {
 
@@ -52,14 +52,17 @@ public class CaseTimeoutEnforcer {
   private final CaseInstanceCache cache;
   private final EventDispatcher eventDispatcher;
   private final CaseInstanceRepository caseInstanceRepository;
+  private final CaseMutationSubmitter caseMutationSubmitter;
 
   public CaseTimeoutEnforcer(
       CaseInstanceCache cache,
       EventDispatcher eventDispatcher,
-      CaseInstanceRepository caseInstanceRepository) {
+      CaseInstanceRepository caseInstanceRepository,
+      CaseMutationSubmitter caseMutationSubmitter) {
     this.cache = cache;
     this.eventDispatcher = eventDispatcher;
     this.caseInstanceRepository = caseInstanceRepository;
+    this.caseMutationSubmitter = caseMutationSubmitter;
   }
 
   /**
@@ -70,7 +73,6 @@ public class CaseTimeoutEnforcer {
    * casehub.resilience.timeout.check-interval}.
    */
   public void scanForTimeouts() {
-    Instant now = Instant.now();
     for (CaseInstance instance : cache.getAll()) {
       if (instance.getState() != CaseStatus.RUNNING) {
         continue;
@@ -83,26 +85,27 @@ public class CaseTimeoutEnforcer {
       UUID caseId = instance.getUuid();
       LOG.warnf("Case %s budget exhausted — transitioning to FAULTED", caseId);
 
-      String oldStatus = instance.getState().name();
-      instance.setState(CaseStatus.FAULTED);
-
-      EventLog eventLog = new EventLog();
-      eventLog.setEventType(CaseHubEventType.CASE_FAULTED);
-      eventLog.setCaseId(caseId);
-      eventLog.setStreamType(EventStreamType.CASE);
-      eventLog.setTimestamp(now);
-      eventLog.setMetadata(OBJECT_MAPPER.createObjectNode().put("reason", "timeout"));
-
-      try {
-        caseInstanceRepository.updateStateAndAppendEvent(instance, eventLog, instance.tenancyId);
-        eventDispatcher.dispatch(
-            new CaseStatusChanged(instance, oldStatus, CaseStatus.FAULTED.name()));
-      } catch (Exception error) {
-        LOG.errorf(
-            error,
-            "Failed to persist FAULTED state for case %s — state is already mutated in cache",
-            caseId);
-      }
+      caseMutationSubmitter.submit(
+          new CaseMutation.Timeout(
+              caseId, instance.tenancyId, null, null, caseInstance -> handleTimeout(caseInstance)));
     }
+  }
+
+  private void handleTimeout(CaseInstance caseInstance) {
+    Instant now = Instant.now();
+    String oldStatus = caseInstance.getState().name();
+    caseInstance.setState(CaseStatus.FAULTED);
+
+    EventLog eventLog = new EventLog();
+    eventLog.setEventType(CaseHubEventType.CASE_FAULTED);
+    eventLog.setCaseId(caseInstance.getUuid());
+    eventLog.setStreamType(EventStreamType.CASE);
+    eventLog.setTimestamp(now);
+    eventLog.setMetadata(OBJECT_MAPPER.createObjectNode().put("reason", "timeout"));
+
+    caseInstanceRepository.updateStateAndAppendEvent(
+        caseInstance, eventLog, caseInstance.tenancyId);
+    eventDispatcher.dispatch(
+        new CaseStatusChanged(caseInstance, oldStatus, CaseStatus.FAULTED.name()));
   }
 }
