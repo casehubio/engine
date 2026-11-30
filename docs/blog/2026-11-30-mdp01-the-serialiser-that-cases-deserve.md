@@ -59,9 +59,9 @@ The audit found at least four code paths that build a `CaseInstance` from the re
 
 A shared `CaseInstanceMapper` consolidates four divergent `fromEntity()` methods into one. PropagationContext gets a new column on the entity. Context durability uses snapshot-per-mutation — every context-mutating operation updates the persisted snapshot in the same transaction as the event log append. After restart, the snapshot is the truth. No replay needed.
 
-## What's landed so far
+## What's landed
 
-The design went through nine decisions and two formal reviews (decision review + spec review, six rounds total). The implementation plan has 15 tasks across five batches. Four batches are done or in progress:
+The design went through nine decisions and two formal reviews (decision review + spec review, six rounds total). The implementation plan had 15 tasks across five batches — all complete.
 
 **Foundation** — the sealed `CaseMutation` and `MutationResult` interfaces, `CaseMutationSubmitter` SPI, `CaseNotFoundException`, `CaseInstanceCache.remove()`, `WorkerExecutionManager.cancel()`, `CaseHubEventType.WORKER_COMPLETION_STALE`, and the `WorkflowExecutionCompleted.attemptId` breaking change with all callers migrated.
 
@@ -69,8 +69,8 @@ The design went through nine decisions and two formal reviews (decision review +
 
 **Serialiser** — `TerminalCleanupCoordinator` extracted from `CaseStatusChangedHandler`, consolidating 22 terminal cleanup operations behind individual try-catch boundaries. The handler dropped from 26 injected dependencies to 6. Then `CaseEvaluationSerializer` itself — now implementing `CaseMutationSubmitter` with the full pre-validation pipeline (attempt staleness, CAS assertion, terminal rejection), the error taxonomy (`CaseTerminatedException` → discard, everything else → fault), and `faultCase()` running inside the serial context. The legacy `submit(UUID, Runnable, UUID)` path coexists with the new `submit(CaseMutation)` — both share the same gate and drain loop, so no mutation can bypass serialisation regardless of which API the caller uses.
 
-**Handlers (in progress)** — `CaseContextChangedEventHandler` migrated to `CaseMutation.Evaluation` with settlement tracking moved into the serialiser. `WorkerScheduleEventHandler` now generates a UUID `attemptId` per dispatch, stores it in EventLog metadata, and registers it with the serialiser for stale-completion detection. Two handlers migrated, two remaining: `WorkflowExecutionCompletedHandler` (the most complex migration — 200-line restructuring) and the remaining terminal/timeout handlers.
+**Handlers** — every handler now submits through the serialiser. `WorkflowExecutionCompletedHandler` was the largest migration — the 200-line `handle()` method restructured into a core path (context output, event log, resumption) that faults on failure, and an observer section (personality signals, experience recording, compliance, goal tracking) where each call gets its own try-catch. `CaseStartedEventHandler` submits `StatusChange(STARTING, RUNNING)` — if the transition fails, the case faults instead of sitting in STARTING forever. `CaseTimeoutEnforcer` submits `Timeout` through the serialiser, so the pre-validation rejects timeouts for already-terminal cases. `CaseStatusChangedHandler` became observer-only after the cleanup extraction — it fires lifecycle events and outcome observers but submits no mutations.
 
-One batch remains after the handler migrations: recovery (scheduler cancel implementations, `CaseRecoveryParticipant` for startup, context snapshot durability).
+**Recovery** — `cancel()` implemented on all three `WorkerExecutionManager` backends: Quartz iterates the case's job group and deletes each job, db-scheduler tracks instance IDs at submit time and cancels by ID, the composite delegates to all backends. `CaseRecoveryParticipant` runs at startup priority 50 — scans the database for non-terminal cases, reconstructs the serialiser's attempt map from `WORKER_SCHEDULED` EventLog metadata, and kicks evaluation to resume processing. Context snapshots are durable: the serialiser persists the case context after every successful mutation handler, so worker output survives restart without EventLog replay.
 
 ![Mutation flow through the widened serialiser](images/2026-11-30-mutation-flow.svg)
