@@ -254,16 +254,16 @@ public class CaseContextChangedEventHandler {
 
     quiescenceTracker.onEvaluationStarting(caseInstance.getUuid());
     quiescenceTracker.onContextChangeConsumed(caseInstance.getUuid());
-    Set<UUID> settledSignals =
-        evaluationSerializer.submit(
-            caseInstance.getUuid(), () -> evaluateAndDispatch(event), event.signalId());
-    for (UUID settled : settledSignals) {
-      settlementTracker.markFullyDispatched(settled);
-    }
+    evaluationSerializer.submit(
+        new io.casehub.engine.common.internal.event.CaseMutation.Evaluation(
+            caseInstance.getUuid(),
+            caseInstance.tenancyId,
+            ci -> evaluateAndDispatch(event, ci),
+            event.signalId()));
   }
 
-  private void evaluateAndDispatch(final CaseContextChangedEvent event) {
-    final CaseInstance caseInstance = event.instance();
+  private void evaluateAndDispatch(
+      final CaseContextChangedEvent event, final CaseInstance caseInstance) {
     final CaseContext contextSnapshot = event.contextSnapshot();
     final String changedLayer = event.changedLayer();
 
