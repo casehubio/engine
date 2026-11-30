@@ -16,7 +16,6 @@
 package io.casehub.persistence.jpa;
 
 import io.casehub.engine.common.internal.model.CaseInstance;
-import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -58,29 +57,6 @@ public class JpaCrossTenantCaseInstanceRepository implements CrossTenantCaseInst
   }
 
   private CaseInstance fromEntity(CaseInstanceEntity entity) {
-    CaseInstance instance = new CaseInstance();
-    instance.id = entity.id;
-    instance.tenancyId = entity.tenancyId;
-    instance.setUuid(entity.uuid);
-    instance.setState(entity.state);
-    instance.setParentCaseId(entity.parentCaseId);
-    instance.setParentPlanItemId(entity.parentPlanItemId);
-    instance.setWaitingForWorkId(entity.waitingForWorkId);
-    instance.setCreatedAt(entity.createdAt);
-    if (entity.caseMetaModel != null) {
-      CaseMetaModel m = new CaseMetaModel();
-      m.id = entity.caseMetaModel.id;
-      m.tenancyId = entity.caseMetaModel.tenancyId;
-      m.setName(entity.caseMetaModel.name);
-      m.setNamespace(entity.caseMetaModel.namespace);
-      m.setVersion(entity.caseMetaModel.version);
-      m.setTitle(entity.caseMetaModel.title);
-      m.setDsl(entity.caseMetaModel.dsl);
-      m.setDefinition(entity.caseMetaModel.definition);
-      m.setCreatedAt(entity.caseMetaModel.createdAt);
-      instance.setCaseMetaModel(m);
-    }
-    instance.setContextSnapshot(entity.contextSnapshot);
-    return instance;
+    return CaseInstanceMapper.toModel(entity);
   }
 }

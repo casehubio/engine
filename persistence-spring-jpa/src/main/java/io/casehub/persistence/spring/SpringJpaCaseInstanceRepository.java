@@ -18,10 +18,10 @@ package io.casehub.persistence.spring;
 import io.casehub.api.model.CaseStatus;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
-import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.query.CaseInstanceQuery;
 import io.casehub.persistence.jpa.CaseInstanceEntity;
+import io.casehub.persistence.jpa.CaseInstanceMapper;
 import io.casehub.persistence.jpa.CaseMetaModelEntity;
 import io.casehub.persistence.jpa.EventLogEntity;
 import io.casehub.persistence.jpa.TenantContextManager;
@@ -270,40 +270,6 @@ class SpringJpaCaseInstanceRepository implements CaseInstanceRepository {
   }
 
   private CaseInstance fromEntity(CaseInstanceEntity entity) {
-    CaseInstance instance = new CaseInstance();
-    instance.id = entity.id;
-    instance.tenancyId = entity.tenancyId;
-    instance.setUuid(entity.uuid);
-    instance.setState(entity.state);
-    instance.setParentCaseId(entity.parentCaseId);
-    instance.setParentPlanItemId(entity.parentPlanItemId);
-    instance.setWaitingForWorkId(entity.waitingForWorkId);
-    instance.setActorId(entity.actorId);
-    instance.setCreatedAt(entity.createdAt);
-    if (entity.caseMetaModel != null) {
-      instance.setCaseMetaModel(fromMetaEntity(entity.caseMetaModel));
-    }
-    instance.setLabels(new LinkedHashSet<>(entity.labels));
-    instance.setTypes(new LinkedHashSet<>(entity.types));
-    if (entity.exchangeHeaders != null) {
-      instance.setExchangeHeaders(new java.util.LinkedHashMap<>(entity.exchangeHeaders));
-    }
-    instance.setPendingActionGate(PendingActionGateMapper.fromJson(entity.pendingActionGate));
-    instance.setContextSnapshot(entity.contextSnapshot);
-    return instance;
-  }
-
-  private CaseMetaModel fromMetaEntity(CaseMetaModelEntity entity) {
-    CaseMetaModel m = new CaseMetaModel();
-    m.id = entity.id;
-    m.tenancyId = entity.tenancyId;
-    m.setName(entity.name);
-    m.setNamespace(entity.namespace);
-    m.setVersion(entity.version);
-    m.setTitle(entity.title);
-    m.setDsl(entity.dsl);
-    m.setDefinition(entity.definition);
-    m.setCreatedAt(entity.createdAt);
-    return m;
+    return CaseInstanceMapper.toModel(entity);
   }
 }

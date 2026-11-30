@@ -23,10 +23,6 @@ import io.casehub.worker.api.PlannedAction;
 import java.util.Map;
 import org.jboss.logging.Logger;
 
-/**
- * Serializes/deserializes {@link PendingActionGate} to/from JSON for the {@code
- * pending_action_gate} jsonb column. Handles {@code Class<?>} by storing as FQCN string.
- */
 final class PendingActionGateMapper {
 
   private static final Logger LOG = Logger.getLogger(PendingActionGateMapper.class);
