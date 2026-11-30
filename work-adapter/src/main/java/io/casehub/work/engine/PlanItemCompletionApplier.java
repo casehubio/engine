@@ -22,8 +22,6 @@ import io.casehub.api.context.ContextLayer;
 import io.casehub.api.model.Binding;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.ConflictResolver;
-import io.casehub.api.model.AgentTaskTarget;
-import io.casehub.api.model.HumanTaskTarget;
 import io.casehub.api.model.JudgmentTarget;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.api.model.evaluator.JQExpressionEvaluator;
@@ -211,10 +209,6 @@ public class PlanItemCompletionApplier {
     io.casehub.platform.api.expression.ExpressionEvaluator outputMapping = null;
     if (item.getTarget() instanceof JudgmentTarget jt) {
       outputMapping = jt.outputMapping();
-    } else if (item.getTarget() instanceof HumanTaskTarget ht) {
-      outputMapping = ht.outputMapping();
-    } else if (item.getTarget() instanceof AgentTaskTarget at) {
-      outputMapping = at.outputMapping();
     }
     if (outputMapping == null) {
       return;

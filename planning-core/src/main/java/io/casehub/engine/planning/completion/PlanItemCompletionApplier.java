@@ -230,17 +230,13 @@ public class PlanItemCompletionApplier {
     if (instance.getCaseContext() == null || item.getTarget() == null) {
       return;
     }
-    ExpressionEvaluator evaluator = null;
-    if (item.getTarget() instanceof io.casehub.api.model.JudgmentTarget jt) {
-      evaluator = jt.outputMapping();
-    } else if (item.getTarget() instanceof io.casehub.api.model.HumanTaskTarget ht) {
-      evaluator = ht.outputMapping();
-    } else if (item.getTarget() instanceof io.casehub.api.model.AgentTaskTarget at) {
-      evaluator = at.outputMapping();
-    }
-    if (evaluator == null) {
+    if (!(item.getTarget() instanceof io.casehub.api.model.JudgmentTarget jt)) {
       return;
     }
+    if (jt.outputMapping() == null) {
+      return;
+    }
+    ExpressionEvaluator evaluator = jt.outputMapping();
     if (!(evaluator instanceof JQExpressionEvaluator jq)) {
       LOG.warnf(
           "Unsupported outputMapping evaluator type '%s' for PlanItem %s — skipping",
