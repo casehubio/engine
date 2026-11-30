@@ -3,6 +3,7 @@
 **Issue:** casehubio/engine#1386 (parent: #1379 Phase 2)
 **Date:** 2026-11-30
 **Scope:** Items 2.1+2.2+2.3 (single-node correctness) + 3.1–3.4 (restart survival)
+**Scope note:** Issue #1386 tracks Phase 2 items 2.1+2.2+2.3. Items 3.1–3.4 (Phase 3 restart survival) are included because the loader and recovery participant depend on the serialiser design — the components constrain each other and must be designed together. Issue #1386 will be updated to reflect the combined scope, or a sibling issue created for 3.1–3.4.
 **Explicitly deferred:** Outbox-style durable event log, multi-node coordination
 
 ---
@@ -29,7 +30,7 @@ The design introduces four interlocking mechanisms:
 
 ### 2.1 Widened per-case serialiser (D1, D2, D9)
 
-`CaseEvaluationSerializer` becomes the sole gateway for ALL per-case mutations. Every handler submits typed `CaseMutation` records (sealed interface: Evaluation, Completion, StatusChange, Timeout, SignalApply, GateResolution). The serialiser returns a sealed `MutationResult` with per-type feedback. The existing ConcurrentHashMap-of-CaseGates model is preserved — each case gets a gate that queues pending mutations and drains them serially. CaseInstance remains mutable; the serialiser's serial execution is the structural enforcement — handlers run inside the drain loop, no concurrent access to the same case's CaseInstance is possible.
+`CaseEvaluationSerializer` becomes the sole gateway for ALL per-case mutations. Every handler submits typed `CaseMutation` records (sealed interface: Evaluation, Completion, StatusChange, Timeout, SignalApply, GateResolution). The serialiser returns a sealed `MutationResult` with per-type feedback. The existing ConcurrentHashMap-of-CaseGates model is preserved — each case gets a gate that queues pending mutations and drains them serially. CaseInstance remains mutable; the serialiser's serial execution is the structural enforcement — handlers run inside the drain loop, no concurrent access to the same case's CaseInstance is possible. `CaseInstance.trySetTerminalState()` and its `stateLock` are preserved as defense-in-depth during migration — both mechanisms prevent terminal state overwrite, with the serialiser being the primary enforcement. Handlers that currently call `trySetTerminalState()` continue to do so without change. Once all mutations route through the serialiser, the stateLock can be evaluated for removal.
 
 ### 2.2 Failure taxonomy (D8)
 
@@ -45,7 +46,11 @@ Handlers are split into core sections (mutation, state transition — faults on 
 
 ### 2.3 Attempt identity and cancellation (D4, D6)
 
-Each dispatch generates a UUID `attemptId`, stored in EventLog (`WORKER_EXECUTION_STARTED`) and scheduler job data. `WorkflowExecutionCompleted` carries the attemptId. The serialiser's CaseGate tracks current attempts per binding (`Map<String, UUID> currentAttempts`). Stale completions are logged to EventLog as `WORKER_COMPLETION_STALE` (with stale attemptId, current attemptId, and output for observability) and discarded. `WorkerExecutionManager` gains `cancel(caseId, bindingName, attemptId)` — called on terminal transitions and superseded dispatches.
+Each dispatch generates a UUID `attemptId`, stored in EventLog (`WORKER_EXECUTION_STARTED`) and scheduler job data. `WorkflowExecutionCompleted` gains a new `UUID attemptId` field — this is a **breaking change** to the record: the canonical constructor, all four convenience constructors, and the `approved()` factory method must be updated. All callers (tests, adapters, the gate approval path) are migrated.
+
+The serialiser's CaseGate tracks current attempts per binding (`Map<String, UUID> currentAttempts`). Stale completions are logged to EventLog as `WORKER_COMPLETION_STALE` and discarded. **`WORKER_COMPLETION_STALE` is a new constant** added to `CaseHubEventType` — downstream implications: event log filtering API documentation and GraphQL schema enum must be updated.
+
+`WorkerExecutionManager` gains `cancel(caseId, bindingName, attemptId)` — called on terminal transitions and superseded dispatches.
 
 ### 2.4 CaseInstanceLoader and restart recovery (D3, D5)
 
@@ -59,15 +64,18 @@ One `CaseInstanceLoader` in runtime-core: `load(UUID, String)` (cache-first, DB 
 
 **Placement:** `common-core/internal/event/`
 
+CaseMutation records are the type-safe mutation vocabulary for the platform — they define what operations can be performed on a case. This is analogous to existing event records (`CaseStatusChanged`, `WorkflowExecutionCompleted`) that live in common-core with handlers in runtime-core. Placing them in common-core is intentional: multiple modules submit mutations (resilience-core's `CaseTimeoutEnforcer`, runtime-core's handlers, potentially future modules). The sealed interface provides exhaustive pattern matching, first-class value passing, and extensibility without SPI method proliferation.
+
 ```java
 public sealed interface CaseMutation {
     UUID caseId();
 
-    record Evaluation(UUID caseId, Runnable evaluator, UUID signalId)
+    record Evaluation(UUID caseId, Consumer<CaseInstance> evaluator, UUID signalId)
         implements CaseMutation {}
     record Completion(UUID caseId, UUID attemptId, String bindingName,
         Consumer<CaseInstance> handler) implements CaseMutation {}
-    record StatusChange(UUID caseId, CaseStatus newStatus, String reason,
+    record StatusChange(UUID caseId, CaseStatus expectedOldStatus,
+        CaseStatus newStatus, String reason,
         Consumer<CaseInstance> handler) implements CaseMutation {}
     record Timeout(UUID caseId, UUID attemptId, String bindingName,
         Consumer<CaseInstance> handler) implements CaseMutation {}
@@ -78,7 +86,19 @@ public sealed interface CaseMutation {
 }
 ```
 
-The `Consumer<CaseInstance>` handler receives the case from the serialiser — handlers never fetch the case themselves. `Evaluation` retains a `Runnable` for backward compatibility with the choreography loop, which does not need a CaseInstance parameter (it loads its own from the evaluator closure).
+All mutation types use `Consumer<CaseInstance>` — the handler receives the authoritative case from the serialiser via the loader. Handlers never fetch the case themselves. `Evaluation` uses `Consumer<CaseInstance>` (not `Runnable`): the evaluator closure captures everything it needs (signalId, contextSnapshot, changedLayer) except the CaseInstance, which is supplied by the serialiser. This ensures architectural consistency and prevents divergence when multi-node is introduced.
+
+`StatusChange` carries `expectedOldStatus` for compare-and-set assertion. Under serial execution, the CAS check is defense-in-depth — `gate.lastKnownStatus` is authoritative. The CAS assertion fires when `expectedOldStatus != gate.lastKnownStatus`, rejecting the mutation with a `Rejected("state mismatch: expected X, actual Y")`. This satisfies the PLAN item 2.2 requirement: "One compare-and-set transition on CaseInstance that validates the expected old state and refuses to leave a terminal state."
+
+**CaseMutationSubmitter SPI** — `common-core/spi/`
+
+```java
+public interface CaseMutationSubmitter {
+    MutationResult submit(CaseMutation mutation);
+}
+```
+
+Modules that need to submit mutations (resilience-core's `CaseTimeoutEnforcer`) inject `CaseMutationSubmitter`. The serialiser in runtime-core implements this SPI. This follows the existing pattern: common-core defines SPIs (`CaseInstanceCache`, `CaseInstanceRepository`, `WorkerExecutionManager`), runtime-core provides implementations.
 
 ### 3.2 MutationResult sealed interface
 
@@ -86,6 +106,7 @@ The `Consumer<CaseInstance>` handler receives the case from the serialiser — h
 
 ```java
 public sealed interface MutationResult {
+    record Queued(UUID caseId) implements MutationResult {}
     record EvaluationResult(Set<UUID> settledSignalIds) implements MutationResult {}
     record CompletionResult(boolean accepted, UUID attemptId) implements MutationResult {}
     record StatusChangeResult(boolean applied, CaseStatus previousState) implements MutationResult {}
@@ -95,6 +116,8 @@ public sealed interface MutationResult {
     record Rejected(String reason) implements MutationResult {}
 }
 ```
+
+`Queued` is returned when a mutation is accepted but cannot execute immediately (another mutation for the same case is already running). The caller knows the mutation was accepted; actual execution and result are handled internally by the drain loop. This is preferable to `Optional<MutationResult>` (which conflates "no result" with "queued") and `CompletableFuture<MutationResult>` (which adds threading complexity for callers that don't need to await).
 
 ### 3.3 Widened CaseEvaluationSerializer
 
@@ -120,22 +143,33 @@ private static final class CaseGate {
 submit(CaseMutation mutation) → MutationResult:
   1. Acquire lifecycleLock
   2. Gate = gates.computeIfAbsent(caseId, CaseGate::new)
-  3. If gate.evaluating → queue mutation in pendingMutations, return immediately
+  3. If gate.evaluating → queue mutation in pendingMutations, return Queued(caseId)
      (for Evaluation: collect signalId into pendingSignalIds as before)
   4. gate.evaluating = true; activeEvaluations++
   5. Release lifecycleLock
   6. Pre-validation (inside serial context, outside lock):
      - Completion/Timeout: check attemptId against gate.currentAttempts[bindingName]
        If stale → log WORKER_COMPLETION_STALE to EventLog, return CompletionResult(false)/TimeoutResult(false)
+     - StatusChange: CAS assertion — if expectedOldStatus != gate.lastKnownStatus
+       → return Rejected("state mismatch: expected X, actual Y")
      - If gate.lastKnownStatus.isTerminal() and mutation is not StatusChange(terminal)
        → return Rejected("case is terminal")
+     Compensation state handling:
+     - COMPENSATING (active): accepts Completion mutations (compensating workers report back),
+       StatusChange, Evaluation. Workers completing compensating steps submit through the serialiser.
+     - COMPENSATED (terminal): rejects all non-terminal mutations via isTerminal() check.
+     - COMPENSATION_FAULTED (active, not terminal): accepts mutations — allows intervention/retry.
   7. Run mutation handler (core path):
-     - Evaluation: run evaluator.run()
-     - Others: run handler.accept(caseInstance) where caseInstance = loader.require(caseId)
+     - All types: run handler.accept(caseInstance) where caseInstance = loader.require(caseId)
   8. On success: update gate.lastKnownStatus if StatusChange
   9. On exception: classify per D8 error taxonomy (§2.2)
-  10. Drain pending queue (existing drain loop, adapted for CaseMutation)
-  11. Return typed MutationResult
+  10. Drain pending queue (existing drain loop, adapted for CaseMutation).
+      Settlement tracking: for each drained Evaluation, the serialiser calls
+      settlementTracker.markFullyDispatched(signalId) directly within the drain loop.
+      Settlement tracking is internalized — callers no longer handle it from the return value.
+      This is necessary because drained Evaluations intermixed with other mutation types
+      cannot return settled signal IDs through a CompletionResult or other foreign result type.
+  11. Return typed MutationResult for the initial mutation
 ```
 
 **Error classification in the drain loop:**
@@ -145,17 +179,19 @@ try {
     runMutation(mutation);
 } catch (CaseTerminatedException e) {
     LOG.infof("Terminal race for caseId=%s: %s", caseId, e.getMessage());
-} catch (TransientException e) {
-    LOG.warnf(e, "Transient failure for caseId=%s, scheduling retry", caseId);
-    schedulerService.scheduleRetry(mutation, backoff);
 } catch (Exception e) {
-    LOG.errorf(e, "Core path failure for caseId=%s, faulting case", caseId);
-    faultCase(caseId, e);
-    releaseTrackers(caseId);
+    if (isTransient(e)) {
+        LOG.warnf(e, "Transient failure for caseId=%s, scheduling retry", caseId);
+        schedulerService.scheduleRetry(mutation, backoff);
+    } else {
+        LOG.errorf(e, "Core path failure for caseId=%s, faulting case", caseId);
+        faultCase(caseId, e);
+        releaseTrackers(caseId);
+    }
 }
 ```
 
-`TransientException` is identified by exception type: `PersistenceException` with `SQLTransientException` cause, `ConnectException`, `SocketTimeoutException`. Conservative — unknown exceptions fault.
+Transient detection uses a utility method `isTransient(Exception)` that walks the cause chain — there is no `TransientException` wrapper class. The method returns true for: `PersistenceException` with `SQLTransientException` cause, `ConnectException`, `SocketTimeoutException`. Conservative — unknown exceptions fault.
 
 ### 3.4 WorkerExecutionManager.cancel()
 
@@ -212,7 +248,11 @@ public class CaseInstanceLoader {
 }
 ```
 
+**SPI addition:** `CaseInstanceCache` gains `remove(UUID caseId)`. The current interface has `put()`, `get()`, `clear()`, `getAll()` — no per-case removal. This is a breaking SPI change affecting all implementations: `CaseInstanceCacheImpl` (runtime-core), `JsonCollectionCaseInstanceCache` (persistence-json), and any downstream implementors. PLAN item 3.7 already identifies this as a deliverable.
+
 **Source of truth (D3):** `CaseInstanceCacheImpl` is the authoritative in-memory reference for a running case. The loader returns cached instances when present, loads from DB and populates the cache when not. The serialiser's CaseGate holds scheduling state (pending mutations, signal IDs, attempt map) but NOT the CaseInstance — the CaseInstance comes from the cache via the loader. No dual-reference inconsistency is possible because CaseGate never holds a CaseInstance reference.
+
+**Eviction coordination:** The serialiser drives the eviction sequence. When a case reaches terminal state: (1) `serialiser.evict(caseId)` is called, which sets `evictWhenDrained = true` if a drain is in progress, or removes the CaseGate immediately if idle; (2) when the drain completes and `evictWhenDrained` is true, the serialiser removes the gate AND calls `loader.evict(caseId)`. The cache is never cleared while mutations are draining — this prevents `loader.require()` calls within the drain loop from hitting DB and getting a potentially stale snapshot. The serialiser owns the lifecycle; `loader.evict()` is never called independently.
 
 **CaseInstanceMapper** — single class that handles ALL entity↔model translation. Restores: context (from snapshot JSON), propagation context, pending action gate, labels, types, exchange headers, version, createdAt, actorId, parentCaseId, parentPlanItemId. Used by all JPA repositories — `JpaCaseInstanceRepository`, `JpaCrossTenantCaseInstanceRepository`, `SpringJpaCaseInstanceRepository`, `SpringJpaCrossTenantCaseInstanceRepository`.
 
@@ -230,9 +270,12 @@ public class CaseRecoveryParticipant implements StartupRecoveryParticipant {
     @Override public int priority() { return 50; }
 
     @Override public void recover() {
-        // 1. Query non-terminal case IDs in configurable batches (default 100)
+        // 1. Query non-terminal (caseId, tenancyId) pairs in configurable batches (default 100).
+        //    The recovery query returns tenancyId alongside caseId — the existing
+        //    CaseInstanceEntity.tenancyId column provides this. No cross-tenant loader
+        //    variant is needed; the standard CaseInstanceLoader.load(UUID, String) works.
         // 2. For each batch:
-        //    a. Rehydrate via CaseInstanceLoader.load()
+        //    a. Rehydrate via CaseInstanceLoader.load(caseId, tenancyId)
         //    b. Reconstruct current attempts from EventLog:
         //       - Find latest WORKER_EXECUTION_STARTED per binding
         //       - Populate serialiser CaseGate.currentAttempts
@@ -259,7 +302,29 @@ Every context-mutating operation updates the persisted snapshot in the same tran
 3. Update CaseInstanceEntity.contextSnapshot in same transaction
 ```
 
-**PropagationContext persistence:** New JSON column `propagation_context` on `CaseInstanceEntity`. The mapper handles serialisation/deserialisation. Child budget derivation uses the persisted deadline rather than recomputing from parent.
+**PropagationContext persistence:** New JSON column `propagation_context` on `CaseInstanceEntity`. The mapper handles serialisation/deserialisation. Child budget derivation uses the persisted deadline rather than recomputing from parent. **Flyway migration:** A new migration script (e.g. `V1.16.0__Add_Propagation_Context.sql`) is required in `persistence-hibernate/src/main/resources/db/migration/`. The column is nullable (`ALTER TABLE case_instance ADD COLUMN propagation_context jsonb`) — existing rows have null, populated on next mutation.
+
+### 3.8 New types, SPI changes, and schema modifications
+
+This section catalogues all additions and breaking changes introduced by this design. Items are grouped by module.
+
+**common-core (new types):**
+- `CaseMutation` sealed interface + 6 record types — `common-core/internal/event/`
+- `MutationResult` sealed interface + 8 record types — `common-core/internal/event/`
+- `CaseMutationSubmitter` SPI interface — `common-core/spi/`
+
+**common-core (SPI additions):**
+- `CaseInstanceCache.remove(UUID caseId)` — new method on existing SPI. Affects: `CaseInstanceCacheImpl`, `JsonCollectionCaseInstanceCache`, downstream implementors
+- `WorkerExecutionManager.cancel(UUID caseId, String bindingName, UUID attemptId)` — new default method on existing SPI
+
+**api (enum addition):**
+- `CaseHubEventType.WORKER_COMPLETION_STALE` — new enum constant. Downstream: event log filtering API, GraphQL schema
+
+**common-core (record modification — breaking):**
+- `WorkflowExecutionCompleted` gains `UUID attemptId` field. All 4 convenience constructors and the `approved()` factory must be updated. All callers migrated.
+
+**persistence (schema migration):**
+- Flyway `V1.16.0__Add_Propagation_Context.sql`: `ALTER TABLE case_instance ADD COLUMN propagation_context jsonb`
 
 ---
 
@@ -273,8 +338,8 @@ Every handler that currently catches-and-logs or mutates CaseInstance outside th
 | `CaseStartedEventHandler` | Catch-and-log; case left STARTING forever on failure | Submit `CaseMutation.StatusChange(RUNNING)`. On failure → FAULTED |
 | `WorkerScheduleEventHandler` | No attempt ID; catch-and-log | Generate attemptId, register in CaseGate, store in EventLog. Submit `CaseMutation.Evaluation` for dispatch budget check. On failure → release quiescence tracker |
 | `CaseStatusChangedHandler` | Catch-and-log on cleanup paths | Submit `CaseMutation.StatusChange`. Terminal transitions trigger `cancel()` on all active attempts. Observer: label evaluation, lifecycle events |
-| `CaseTimeoutEnforcer` | Directly mutates case state | Submit `CaseMutation.Timeout` with attemptId. Serialiser validates attempt currency. If case already terminal → discard |
-| `CaseContextChangedEventHandler` | Already uses serialiser for evaluations | Mechanical rename: `CaseMutation.Evaluation` replaces existing `submit(caseId, Runnable, signalId)` |
+| `CaseTimeoutEnforcer` | Directly mutates case state | Inject `CaseMutationSubmitter` SPI (from common-core). Submit `CaseMutation.Timeout` with attemptId. resilience-core depends on common-core (not runtime-core) — no dependency cycle. Serialiser validates attempt currency. If case already terminal → discard |
+| `CaseContextChangedEventHandler` | Already uses serialiser for evaluations | Adapt evaluator closure to `Consumer<CaseInstance>` (receives case from serialiser instead of capturing from event). `CaseMutation.Evaluation` replaces existing `submit(caseId, Runnable, signalId)`. Settlement tracking removed from caller — serialiser handles `settlementTracker.markFullyDispatched()` internally |
 | Goal-reached handler | Catch-and-log; coupled to rule dispatch | Submit through serialiser. Goal evaluation independent of rule dispatch |
 | Signal apply | Races with other mutations | Submit `CaseMutation.SignalApply` with signalId. Settlement tracked in MutationResult |
 | Gate resolution handlers | Cache-only lookup; miss on restart | Use `CaseInstanceLoader.require()` inside `CaseMutation.GateResolution`. Full rehydration guaranteed |
@@ -354,7 +419,7 @@ The widened serialiser changes the entry point for every handler. Existing tests
 | D8 | Three-tier error taxonomy: terminal race / transient / permanent | quick |
 | D9 | Mutable CaseInstance, structural enforcement via serialiser | quick |
 
-Full decision rationale, alternatives, and trade-offs: `$WORKSPACE/specs/issue-1379-case-must-never-hang/decisions.md`
+Decision rationale is captured in this spec (D1–D9 above) and in the parent audit PLAN at `.notes/reviews/2026-11-28-engine-audit/PLAN.md`.
 
 ---
 
