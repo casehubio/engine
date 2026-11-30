@@ -39,7 +39,7 @@ The serialiser replaces catch-and-log with three-tier error classification:
 | Exception type | Action | Log level |
 |---|---|---|
 | `CaseTerminatedException` | Discard (concurrent terminal race) | INFO |
-| Transient infrastructure (DB timeout, connection refused) | Enqueue retry with exponential backoff via SchedulerService | WARN |
+| Transient infrastructure (DB timeout, connection refused) | In-memory retry with exponential backoff (max 3 attempts, 1s/2s/4s); on exhaustion → fault | WARN |
 | All other exceptions (NPE, IllegalStateException, handler bugs) | Fault the case via `CaseStatusChanged(FAULTED)`, release trackers | ERROR |
 
 Handlers are split into core sections (mutation, state transition — faults on failure) and observer sections (ledger, experience, personality signals — log WARN and continue). The serialiser enforces the taxonomy in the drain loop; individual handlers throw freely.
@@ -69,22 +69,29 @@ CaseMutation records are the type-safe mutation vocabulary for the platform — 
 ```java
 public sealed interface CaseMutation {
     UUID caseId();
+    String tenancyId();
 
-    record Evaluation(UUID caseId, Consumer<CaseInstance> evaluator, UUID signalId)
+    record Evaluation(UUID caseId, String tenancyId,
+        Consumer<CaseInstance> evaluator, UUID signalId)
         implements CaseMutation {}
-    record Completion(UUID caseId, UUID attemptId, String bindingName,
+    record Completion(UUID caseId, String tenancyId, UUID attemptId,
+        String bindingName, Consumer<CaseInstance> handler)
+        implements CaseMutation {}
+    record StatusChange(UUID caseId, String tenancyId,
+        CaseStatus expectedOldStatus, CaseStatus newStatus,
+        String reason, Consumer<CaseInstance> handler)
+        implements CaseMutation {}
+    record Timeout(UUID caseId, String tenancyId, UUID attemptId,
+        String bindingName, Consumer<CaseInstance> handler)
+        implements CaseMutation {}
+    record SignalApply(UUID caseId, String tenancyId, UUID signalId,
         Consumer<CaseInstance> handler) implements CaseMutation {}
-    record StatusChange(UUID caseId, CaseStatus expectedOldStatus,
-        CaseStatus newStatus, String reason,
-        Consumer<CaseInstance> handler) implements CaseMutation {}
-    record Timeout(UUID caseId, UUID attemptId, String bindingName,
-        Consumer<CaseInstance> handler) implements CaseMutation {}
-    record SignalApply(UUID caseId, UUID signalId,
-        Consumer<CaseInstance> handler) implements CaseMutation {}
-    record GateResolution(UUID caseId,
+    record GateResolution(UUID caseId, String tenancyId,
         Consumer<CaseInstance> handler) implements CaseMutation {}
 }
 ```
+
+`tenancyId` is a common accessor because the serialiser must pass it to `loader.require(caseId, tenancyId)` when the cache misses. Every handler has access to tenancyId when constructing a mutation (from the event's CaseInstance, event bus payload, or case context). Cache misses are rare (only after eviction or during startup before recovery completes) but the loader's DB fallback requires tenancyId for tenant-scoped queries.
 
 All mutation types use `Consumer<CaseInstance>` — the handler receives the authoritative case from the serialiser via the loader. Handlers never fetch the case themselves. `Evaluation` uses `Consumer<CaseInstance>` (not `Runnable`): the evaluator closure captures everything it needs (signalId, contextSnapshot, changedLayer) except the CaseInstance, which is supplied by the serialiser. This ensures architectural consistency and prevents divergence when multi-node is introduced.
 
@@ -95,8 +102,12 @@ All mutation types use `Consumer<CaseInstance>` — the handler receives the aut
 ```java
 public interface CaseMutationSubmitter {
     MutationResult submit(CaseMutation mutation);
+
+    void registerAttempt(UUID caseId, String bindingName, UUID attemptId);
 }
 ```
+
+`registerAttempt()` populates the CaseGate's `currentAttempts` map from outside the serialiser. Used by `CaseRecoveryParticipant` to reconstruct the attempt map from EventLog after restart. Without this, stale-completion detection is blind after recovery.
 
 Modules that need to submit mutations (resilience-core's `CaseTimeoutEnforcer`) inject `CaseMutationSubmitter`. The serialiser in runtime-core implements this SPI. This follows the existing pattern: common-core defines SPIs (`CaseInstanceCache`, `CaseInstanceRepository`, `WorkerExecutionManager`), runtime-core provides implementations.
 
@@ -131,7 +142,8 @@ private static final class CaseGate {
     final Deque<CaseMutation> pendingMutations = new ArrayDeque<>();
     final Set<UUID> pendingSignalIds = new HashSet<>();
     final Map<String, UUID> currentAttempts = new HashMap<>();
-    CaseStatus lastKnownStatus;
+    final Map<CaseMutation, Integer> transientRetryCount = new IdentityHashMap<>();
+    CaseStatus lastKnownStatus; // null until first mutation loads the case (step 7)
     boolean evaluating;
     boolean evictWhenDrained;
 }
@@ -147,51 +159,94 @@ submit(CaseMutation mutation) → MutationResult:
      (for Evaluation: collect signalId into pendingSignalIds as before)
   4. gate.evaluating = true; activeEvaluations++
   5. Release lifecycleLock
-  6. Pre-validation (inside serial context, outside lock):
-     - Completion/Timeout: check attemptId against gate.currentAttempts[bindingName]
-       If stale → log WORKER_COMPLETION_STALE to EventLog, return CompletionResult(false)/TimeoutResult(false)
-     - StatusChange: CAS assertion — if expectedOldStatus != gate.lastKnownStatus
-       → return Rejected("state mismatch: expected X, actual Y")
-     - If gate.lastKnownStatus.isTerminal() and mutation is not StatusChange(terminal)
-       → return Rejected("case is terminal")
-     Compensation state handling:
-     - COMPENSATING (active): accepts Completion mutations (compensating workers report back),
-       StatusChange, Evaluation. Workers completing compensating steps submit through the serialiser.
-     - COMPENSATED (terminal): rejects all non-terminal mutations via isTerminal() check.
-     - COMPENSATION_FAULTED (active, not terminal): accepts mutations — allows intervention/retry.
-  7. Run mutation handler (core path):
-     - All types: run handler.accept(caseInstance) where caseInstance = loader.require(caseId)
-  8. On success: update gate.lastKnownStatus if StatusChange
-  9. On exception: classify per D8 error taxonomy (§2.2)
-  10. Drain pending queue (existing drain loop, adapted for CaseMutation).
-      Settlement tracking: for each drained Evaluation, the serialiser calls
-      settlementTracker.markFullyDispatched(signalId) directly within the drain loop.
-      Settlement tracking is internalized — callers no longer handle it from the return value.
-      This is necessary because drained Evaluations intermixed with other mutation types
-      cannot return settled signal IDs through a CompletionResult or other foreign result type.
-  11. Return typed MutationResult for the initial mutation
+  6. Pre-validate(gate, mutation) — see pre-validation rules below
+     If rejected → return the rejection result
+  7. Load case: caseInstance = loader.require(caseId, mutation.tenancyId())
+     Initialise gate status: if gate.lastKnownStatus == null → gate.lastKnownStatus = caseInstance.getState()
+  8. Run mutation handler (core path):
+     - handler.accept(caseInstance)
+  9. On success:
+     - Update gate.lastKnownStatus if StatusChange
+     - If Evaluation: settlementTracker.markFullyDispatched(signalId) — settlement is
+       internalized into the serialiser for ALL evaluations (initial and drained)
+  10. On exception: classify per D8 error taxonomy (§2.2) — see error classification below
+  11. Drain pending queue: for each drained mutation:
+      a. Pre-validate(gate, mutation) — same rules as step 6; if rejected, discard
+      b. Run handler (step 8 logic)
+      c. On success: update lastKnownStatus, settlement tracking (step 9 logic)
+      d. On exception: classify (step 10 logic)
+      After a fault (gate.lastKnownStatus = FAULTED), all subsequent drained mutations
+      are rejected by the terminal check in pre-validation — no cascading mutations.
+  12. Return typed MutationResult for the initial mutation
 ```
 
-**Error classification in the drain loop:**
+`EvaluationResult(settledSignalIds)` is informational/observability — callers MUST NOT use it for settlement tracking. The serialiser handles all `settlementTracker.markFullyDispatched()` calls internally (step 9). This prevents double-settlement.
+
+**Pre-validation rules** (applied at step 6 for the initial mutation AND step 11a for each drained mutation):
+
+```
+pre-validate(gate, mutation) → MutationResult or null:
+  - Completion/Timeout: check attemptId against gate.currentAttempts[bindingName]
+    If stale → log WORKER_COMPLETION_STALE to EventLog, return CompletionResult(false)/TimeoutResult(false)
+  - StatusChange: CAS assertion — if expectedOldStatus != null
+    and gate.lastKnownStatus != null
+    and expectedOldStatus != gate.lastKnownStatus
+    → return Rejected("state mismatch: expected X, actual Y")
+  - If gate.lastKnownStatus != null and gate.lastKnownStatus.isTerminal()
+    and mutation is not StatusChange(terminal)
+    → return Rejected("case is terminal")
+  Compensation state handling:
+  - COMPENSATING (active): accepts Completion, StatusChange, Evaluation
+  - COMPENSATED (terminal): rejects all non-terminal mutations via isTerminal() check
+  - COMPENSATION_FAULTED (active, not terminal): accepts mutations — allows intervention/retry
+```
+
+**CaseGate.lastKnownStatus initialization:** The field starts as `null` on a newly created gate. Pre-validation uses null-safe checks (`gate.lastKnownStatus != null && ...`). A null lastKnownStatus means the gate was just created and the case's terminal status hasn't been confirmed — conservative to allow the mutation through. The status is initialised from `caseInstance.getState()` at step 7 (first load), so subsequent mutations in the drain loop always have an accurate lastKnownStatus.
+
+**Error classification** (applied at steps 10 and 11d):
 
 ```
 try {
-    runMutation(mutation);
+    handler.accept(caseInstance);
 } catch (CaseTerminatedException e) {
     LOG.infof("Terminal race for caseId=%s: %s", caseId, e.getMessage());
 } catch (Exception e) {
     if (isTransient(e)) {
-        LOG.warnf(e, "Transient failure for caseId=%s, scheduling retry", caseId);
-        schedulerService.scheduleRetry(mutation, backoff);
+        int retryCount = gate.transientRetryCount.getOrDefault(mutation, 0);
+        if (retryCount < MAX_TRANSIENT_RETRIES) {
+            gate.transientRetryCount.put(mutation, retryCount + 1);
+            long delay = calculateBackoff(retryCount);  // 1s, 2s, 4s
+            retryExecutor.schedule(() -> submit(mutation), delay, MILLISECONDS);
+            LOG.warnf(e, "Transient failure for caseId=%s, retry %d/%d in %dms",
+                       caseId, retryCount + 1, MAX_TRANSIENT_RETRIES, delay);
+        } else {
+            LOG.errorf(e, "Transient retries exhausted for caseId=%s, faulting case", caseId);
+            faultCase(gate, caseInstance, e);
+        }
     } else {
         LOG.errorf(e, "Core path failure for caseId=%s, faulting case", caseId);
-        faultCase(caseId, e);
-        releaseTrackers(caseId);
+        faultCase(gate, caseInstance, e);
     }
 }
 ```
 
-Transient detection uses a utility method `isTransient(Exception)` that walks the cause chain — there is no `TransientException` wrapper class. The method returns true for: `PersistenceException` with `SQLTransientException` cause, `ConnectException`, `SocketTimeoutException`. Conservative — unknown exceptions fault.
+**Transient detection:** `isTransient(Exception)` walks the cause chain — no `TransientException` wrapper class. Returns true for: `PersistenceException` with `SQLTransientException` cause, `ConnectException`, `SocketTimeoutException`. Conservative — unknown exceptions fault.
+
+**Transient retry mechanism:** An in-memory `ScheduledExecutorService retryExecutor` re-submits the same `CaseMutation` to the serialiser after exponential backoff. This works because CaseMutation captures the handler lambda (a closure holding all necessary state), and the serialiser is in-memory. The re-submitted mutation goes through the full `submit()` flow including pre-validation — if the case was faulted by another mutation in the interim, the retry is rejected. Max retries: configurable, default 3. On exhaustion: fault the case.
+
+**Restart survival:** Transient retries do NOT survive restart — the in-memory executor and lambdas are lost. This is acceptable within the single-node scope (D7): the `CaseRecoveryParticipant` handles restart by re-evaluating all non-terminal cases. A case that was mid-retry when the JVM died is recovered as a non-terminal case and re-evaluated.
+
+**`faultCase(gate, caseInstance, cause)`** is a privileged internal method running INSIDE the serial context (no re-entrant submit). It:
+1. Transitions `caseInstance` to FAULTED via `trySetTerminalState(FAULTED)` (defense-in-depth CAS)
+2. Updates `gate.lastKnownStatus = FAULTED`
+3. Persists via `repository.updateStateAndAppendEvent(caseInstance, faultEventLog, tenancyId)` where `faultEventLog` has `eventType = CASE_FAULTED` and `metadata = { cause: e.getMessage() }`
+4. Dispatches `CaseStatusChanged` event for downstream handlers
+5. Calls `releaseTrackers(caseId)` — see below
+
+**`releaseTrackers(caseId)`** releases all per-case tracking state:
+1. `quiescenceTracker.onEvaluationDrained(caseId)` — signals the case is no longer evaluating
+2. `settlementTracker` — completes any pending signal futures for this caseId with an error
+3. Cancel all active attempts via `workerExecutionManager.cancel()` for each entry in `gate.currentAttempts`
 
 ### 3.4 WorkerExecutionManager.cancel()
 
@@ -222,17 +277,16 @@ Called by the serialiser in two situations:
 public class CaseInstanceLoader {
     @Inject CaseInstanceRepository repository;
     @Inject CaseInstanceCache cache;
-    @Inject CaseInstanceMapper mapper;
 
     public CaseInstance load(UUID caseId, String tenancyId) {
         CaseInstance cached = cache.get(caseId);
         if (cached != null) return cached;
 
-        CaseInstanceEntity entity = repository.findById(caseId, tenancyId);
-        if (entity == null) return null;
+        CaseInstance instance = repository.findByUuid(caseId, tenancyId).orElse(null);
+        if (instance == null) return null;
 
-        CaseInstance instance = mapper.toModel(entity);
-        cache.put(caseId, instance);
+        rehydrate(instance);
+        cache.put(instance);
         return instance;
     }
 
@@ -245,8 +299,24 @@ public class CaseInstanceLoader {
     public void evict(UUID caseId) {
         cache.remove(caseId);
     }
+
+    private void rehydrate(CaseInstance instance) {
+        // Post-load rehydration beyond what the repository mapper provides:
+        // - Restore CaseContext from contextSnapshot JSON
+        // - Restore PropagationContext from persisted JSON
+        // These require deserialization that the JPA mapper intentionally defers
+        // to the loader (the mapper stores the raw JSON on CaseInstance; the
+        // loader deserializes it into CaseContext/PropagationContext using
+        // the same ObjectMapper the engine uses for context operations).
+    }
 }
 ```
+
+**Architecture of entity↔model mapping:** The repository SPI (`CaseInstanceRepository.findByUuid()`) returns `Optional<CaseInstance>` — domain objects, not entities. Entity-to-model mapping happens INSIDE each JPA implementation's `fromEntity()` method, behind the SPI boundary. The spec's `CaseInstanceMapper` replaces these per-repository `fromEntity()` methods — it is a shared mapper used by all 4 JPA repositories (`JpaCaseInstanceRepository`, `JpaCrossTenantCaseInstanceRepository`, `SpringJpaCaseInstanceRepository`, `SpringJpaCrossTenantCaseInstanceRepository`), not by the loader.
+
+The current `fromEntity()` in `JpaCaseInstanceRepository` does partial rehydration: it restores state, UUID, labels, types, exchangeHeaders, pendingActionGate, contextSnapshot (raw JSON), actorId, createdAt, parentCaseId, parentPlanItemId — but NOT CaseContext, PropagationContext, or version. The shared `CaseInstanceMapper` restores ALL fields. The loader's `rehydrate()` handles the final deserialization step (contextSnapshot JSON → CaseContext) that requires engine-layer ObjectMapper configuration.
+
+**`CaseNotFoundException`** is a new `RuntimeException` in `common-core/internal/model/`.
 
 **SPI addition:** `CaseInstanceCache` gains `remove(UUID caseId)`. The current interface has `put()`, `get()`, `clear()`, `getAll()` — no per-case removal. This is a breaking SPI change affecting all implementations: `CaseInstanceCacheImpl` (runtime-core), `JsonCollectionCaseInstanceCache` (persistence-json), and any downstream implementors. PLAN item 3.7 already identifies this as a deliverable.
 
@@ -278,7 +348,8 @@ public class CaseRecoveryParticipant implements StartupRecoveryParticipant {
         //    a. Rehydrate via CaseInstanceLoader.load(caseId, tenancyId)
         //    b. Reconstruct current attempts from EventLog:
         //       - Find latest WORKER_EXECUTION_STARTED per binding
-        //       - Populate serialiser CaseGate.currentAttempts
+        //       - Call serialiser.registerAttempt(caseId, bindingName, attemptId)
+        //         for each active attempt (CaseMutationSubmitter.registerAttempt())
         //    c. Submit CaseMutation.Evaluation for each case to kick the cycle
         // 3. On batch timeout: log WARN, schedule async retry via SchedulerService
     }
@@ -311,7 +382,8 @@ This section catalogues all additions and breaking changes introduced by this de
 **common-core (new types):**
 - `CaseMutation` sealed interface + 6 record types — `common-core/internal/event/`
 - `MutationResult` sealed interface + 8 record types — `common-core/internal/event/`
-- `CaseMutationSubmitter` SPI interface — `common-core/spi/`
+- `CaseMutationSubmitter` SPI interface (`submit()` + `registerAttempt()`) — `common-core/spi/`
+- `CaseNotFoundException` RuntimeException — `common-core/internal/model/`
 
 **common-core (SPI additions):**
 - `CaseInstanceCache.remove(UUID caseId)` — new method on existing SPI. Affects: `CaseInstanceCacheImpl`, `JsonCollectionCaseInstanceCache`, downstream implementors
