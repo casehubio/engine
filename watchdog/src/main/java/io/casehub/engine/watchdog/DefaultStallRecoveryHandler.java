@@ -31,7 +31,6 @@ import io.casehub.api.model.event.EventStreamType;
 import io.casehub.api.spi.recovery.StallClassificationContext;
 import io.casehub.api.spi.recovery.StallClassifier;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
-import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.event.OutcomeDisposition;
 import io.casehub.engine.common.internal.event.WorkerOutcomeResolvedEvent;
 import io.casehub.engine.common.internal.history.EventLog;
@@ -44,7 +43,6 @@ import io.casehub.engine.common.spi.JudgmentScheduler;
 import io.casehub.engine.common.spi.PlanItemStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.recovery.StallRecoveryHandler;
-import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -63,7 +61,7 @@ public class DefaultStallRecoveryHandler implements StallRecoveryHandler {
   @Inject CaseInstanceCache caseInstanceCache;
   @Inject CaseDefinitionRegistry definitionRegistry;
   @Inject EventLogRepository eventLogRepository;
-  @Inject EventBus eventBus;
+  @Inject io.casehub.api.spi.event.EventDispatcher eventDispatcher;
   @Inject Instance<PlanItemStore> planItemStore;
   @Inject Instance<JudgmentScheduler> judgmentScheduler;
   @Inject Instance<StallClassifier> stallClassifiers;
@@ -109,8 +107,7 @@ public class DefaultStallRecoveryHandler implements StallRecoveryHandler {
     }
     working.setPath("_stallRecovery.lastRetryAt", Instant.now().toString());
 
-    eventBus.publish(
-        EventBusAddresses.CONTEXT_CHANGED,
+    eventDispatcher.dispatch(
         new CaseContextChangedEvent(instance, mutableCtx.snapshot(), ContextLayer.WORKING));
     writeAuditLog(context, StallRecoveryAction.RETRY, CaseHubEventType.STALL_RECOVERY_INITIATED);
     LOG.infof("RETRY: published CONTEXT_CHANGED for case %s", context.caseId());
@@ -148,8 +145,7 @@ public class DefaultStallRecoveryHandler implements StallRecoveryHandler {
     excludedAgents.add(agentId);
     working.setPath(diagPath, excludedAgents);
 
-    eventBus.publish(
-        EventBusAddresses.CONTEXT_CHANGED,
+    eventDispatcher.dispatch(
         new CaseContextChangedEvent(instance, mutableCtx.snapshot(), ContextLayer.WORKING));
     LOG.infof(
         "REROUTE: excluded agent %s from binding %s, case %s",
@@ -178,8 +174,7 @@ public class DefaultStallRecoveryHandler implements StallRecoveryHandler {
     }
 
     store.updateStatus(context.resolvedPlanItemId(), TaskStatus.CANCELLED, context.tenancyId());
-    eventBus.publish(
-        EventBusAddresses.WORKER_OUTCOME_RESOLVED,
+    eventDispatcher.dispatch(
         new WorkerOutcomeResolvedEvent(
             instance,
             record.executorName(),
@@ -213,8 +208,7 @@ public class DefaultStallRecoveryHandler implements StallRecoveryHandler {
       return false;
     }
 
-    eventBus.publish(
-        EventBusAddresses.WORKER_OUTCOME_RESOLVED,
+    eventDispatcher.dispatch(
         new WorkerOutcomeResolvedEvent(
             instance,
             record.executorName(),

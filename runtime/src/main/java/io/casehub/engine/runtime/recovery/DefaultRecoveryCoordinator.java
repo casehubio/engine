@@ -30,7 +30,6 @@ import io.casehub.api.model.event.EventStreamType;
 import io.casehub.api.spi.recovery.ErrorClassificationContext;
 import io.casehub.api.spi.recovery.ErrorClassifier;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
-import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
@@ -48,7 +47,6 @@ import io.casehub.engine.plan.execution.PlanVersion;
 import io.casehub.engine.plan.snapshot.PlanVersionDelta;
 import io.casehub.engine.plan.snapshot.PlanVersionTrigger;
 import io.casehub.worker.api.WorkerOutcome;
-import io.vertx.core.eventbus.EventBus;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -71,7 +69,7 @@ public class DefaultRecoveryCoordinator implements RecoveryCoordinator {
   private final CaseDefinitionRegistry definitionRegistry;
   private final CaseInstanceCache caseInstanceCache;
   private final EventLogRepository eventLogRepository;
-  private final EventBus eventBus;
+  private final io.casehub.api.spi.event.EventDispatcher eventDispatcher;
   private final CompoundLockRegistry lockRegistry;
 
   private final Instance<io.casehub.engine.common.spi.PlanItemStore> planItemStore;
@@ -87,7 +85,7 @@ public class DefaultRecoveryCoordinator implements RecoveryCoordinator {
       CaseDefinitionRegistry definitionRegistry,
       CaseInstanceCache caseInstanceCache,
       EventLogRepository eventLogRepository,
-      EventBus eventBus,
+      io.casehub.api.spi.event.EventDispatcher eventDispatcher,
       CompoundLockRegistry lockRegistry,
       Instance<io.casehub.engine.common.spi.PlanItemStore> planItemStore,
       Instance<io.casehub.platform.api.governance.TriageHandler> triageHandler) {
@@ -99,7 +97,7 @@ public class DefaultRecoveryCoordinator implements RecoveryCoordinator {
     this.definitionRegistry = definitionRegistry;
     this.caseInstanceCache = caseInstanceCache;
     this.eventLogRepository = eventLogRepository;
-    this.eventBus = eventBus;
+    this.eventDispatcher = eventDispatcher;
     this.lockRegistry = lockRegistry;
     this.planItemStore = planItemStore;
     this.triageHandler = triageHandler;
@@ -277,8 +275,7 @@ public class DefaultRecoveryCoordinator implements RecoveryCoordinator {
                     .map(PlanVersion::version)
                     .orElse(0)));
 
-    eventBus.publish(
-        EventBusAddresses.CONTEXT_CHANGED,
+    eventDispatcher.dispatch(
         new CaseContextChangedEvent(
             instance, instance.getCaseContext().snapshot(), ContextLayer.WORKING));
 
@@ -322,8 +319,7 @@ public class DefaultRecoveryCoordinator implements RecoveryCoordinator {
         LOG.infof(
             "Recovery: triage Retry for case=%s binding=%s (attempt %d/%d)",
             ctx.caseId(), ctx.bindingName(), bindingState.triageAttemptCount(), maxTriageAttempts);
-        eventBus.publish(
-            EventBusAddresses.CONTEXT_CHANGED,
+        eventDispatcher.dispatch(
             new CaseContextChangedEvent(
                 instance, instance.getCaseContext().snapshot(), ContextLayer.WORKING));
         yield true;
@@ -332,8 +328,7 @@ public class DefaultRecoveryCoordinator implements RecoveryCoordinator {
         LOG.infof(
             "Recovery: triage Abandon for case=%s binding=%s: %s",
             ctx.caseId(), ctx.bindingName(), abandon.reason());
-        eventBus.publish(
-            EventBusAddresses.COORDINATION_EXHAUSTED,
+        eventDispatcher.dispatch(
             new io.casehub.platform.api.governance.CoordinationExhaustedEvent(
                 ctx.caseId() + ":" + ctx.bindingName(),
                 "worker-execution",

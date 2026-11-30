@@ -93,7 +93,10 @@ public class VertxEventDispatcher implements EventDispatcher {
               Map.entry(JsonObject.class, EventBusAddresses.REACT_CYCLE),
               Map.entry(ActionGateApprovedEvent.class, EventBusAddresses.ACTION_GATE_APPROVED),
               Map.entry(ActionGateRejectedEvent.class, EventBusAddresses.ACTION_GATE_REJECTED),
-              Map.entry(ActionGateExpiredEvent.class, EventBusAddresses.ACTION_GATE_EXPIRED)));
+              Map.entry(ActionGateExpiredEvent.class, EventBusAddresses.ACTION_GATE_EXPIRED),
+              Map.entry(
+                  io.casehub.platform.api.governance.CoordinationExhaustedEvent.class,
+                  EventBusAddresses.COORDINATION_EXHAUSTED)));
 
   private final Map<Class<?>, List<Consumer<Object>>> directHandlers = new ConcurrentHashMap<>();
 

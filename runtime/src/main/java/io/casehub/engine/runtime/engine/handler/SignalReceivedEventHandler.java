@@ -15,8 +15,6 @@
  */
 package io.casehub.engine.runtime.engine.handler;
 
-import static io.casehub.engine.common.internal.event.EventBusAddresses.CONTEXT_CHANGED;
-
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -35,7 +33,6 @@ import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
 import io.casehub.engine.common.spi.recovery.WorkerExecutionRecoveryService;
 import io.casehub.engine.runtime.engine.QuiescenceTracker;
 import io.casehub.ledger.api.spi.LedgerTraceIdProvider;
-import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -57,7 +54,7 @@ public class SignalReceivedEventHandler {
   private static final int MAX_STARTING_RETRIES = 30;
   private static final long STARTING_RETRY_DELAY_MS = 100L;
   private final ConcurrentHashMap<String, ReentrantLock> locks = new ConcurrentHashMap<>();
-  private final EventBus eventBus;
+  private final io.casehub.api.spi.event.EventDispatcher eventDispatcher;
   private final CaseInstanceCache caseInstanceCache;
   private final WorkerExecutionRecoveryService recoveryService;
   private final EventLogRepository eventLogRepository;
@@ -68,7 +65,7 @@ public class SignalReceivedEventHandler {
 
   @Inject
   SignalReceivedEventHandler(
-      EventBus eventBus,
+      io.casehub.api.spi.event.EventDispatcher eventDispatcher,
       CaseInstanceCache caseInstanceCache,
       WorkerExecutionRecoveryService recoveryService,
       EventLogRepository eventLogRepository,
@@ -76,7 +73,7 @@ public class SignalReceivedEventHandler {
       LedgerTraceIdProvider traceIdProvider,
       io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver,
       QuiescenceTracker quiescenceTracker) {
-    this.eventBus = eventBus;
+    this.eventDispatcher = eventDispatcher;
     this.caseInstanceCache = caseInstanceCache;
     this.recoveryService = recoveryService;
     this.eventLogRepository = eventLogRepository;
@@ -222,8 +219,7 @@ public class SignalReceivedEventHandler {
             });
 
     quiescenceTracker.onContextChangePublished(instance.getUuid());
-    eventBus.publish(
-        CONTEXT_CHANGED,
+    eventDispatcher.dispatch(
         new CaseContextChangedEvent(
             instance, instance.getCaseContext().snapshot(), ContextLayer.WORKING, null, null));
   }
@@ -302,8 +298,7 @@ public class SignalReceivedEventHandler {
             });
 
     quiescenceTracker.onContextChangePublished(instance.getUuid());
-    eventBus.publish(
-        CONTEXT_CHANGED,
+    eventDispatcher.dispatch(
         new CaseContextChangedEvent(
             instance,
             instance.getCaseContext().snapshot(),
@@ -367,8 +362,7 @@ public class SignalReceivedEventHandler {
             });
 
     quiescenceTracker.onContextChangePublished(instance.getUuid());
-    eventBus.publish(
-        CONTEXT_CHANGED,
+    eventDispatcher.dispatch(
         new CaseContextChangedEvent(
             instance,
             instance.getCaseContext().snapshot(),

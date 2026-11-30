@@ -30,6 +30,7 @@ import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.CaseStatus;
 import io.casehub.api.model.cbr.CbrConfig;
 import io.casehub.api.spi.CaseChannelProvider;
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.api.spi.routing.RetrievedExperience;
 import io.casehub.engine.common.internal.event.CaseMutation;
 import io.casehub.engine.common.internal.event.CaseStartedEvent;
@@ -46,7 +47,6 @@ import io.casehub.engine.runtime.engine.QuiescenceTracker;
 import io.casehub.engine.runtime.routing.CbrRetrievalService;
 import io.casehub.engine.runtime.scheduler.SchedulerService;
 import io.casehub.ledger.api.spi.LedgerTraceIdProvider;
-import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.enterprise.event.Event;
 import java.lang.reflect.Field;
 import java.util.List;
@@ -74,7 +74,7 @@ class CaseStartedEventHandlerTest {
   @SuppressWarnings("unchecked")
   void setUp() throws Exception {
     handler = new CaseStartedEventHandler();
-    EventBus eventBus = mock(EventBus.class);
+    EventDispatcher eventDispatcher = mock(EventDispatcher.class);
     eventLogRepo = mock(EventLogRepository.class);
     SchedulerService schedulerService = mock(SchedulerService.class);
     Event<CaseLifecycleEvent> lifecycleEvents = mock(Event.class);
@@ -90,7 +90,7 @@ class CaseStartedEventHandlerTest {
         goalDecomposerInstance = mock(jakarta.enterprise.inject.Instance.class);
     when(goalDecomposerInstance.isResolvable()).thenReturn(false);
 
-    inject(handler, "eventBus", eventBus);
+    inject(handler, "eventDispatcher", eventDispatcher);
     inject(handler, "eventLogRepository", eventLogRepo);
     inject(handler, "schedulerService", schedulerService);
     inject(handler, "lifecycleEvents", lifecycleEvents);

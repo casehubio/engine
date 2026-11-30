@@ -15,8 +15,6 @@
  */
 package io.casehub.engine.runtime.engine;
 
-import static io.casehub.engine.common.internal.event.EventBusAddresses.CASE_STATUS_CHANGED;
-
 import io.casehub.api.acl.EngineResourceTypes;
 import io.casehub.api.context.CaseContext;
 import io.casehub.api.context.ContextLayer;
@@ -56,7 +54,6 @@ import io.casehub.platform.api.acl.AclAction;
 import io.casehub.platform.api.acl.AclEntryRequest;
 import io.casehub.platform.api.acl.ResourceId;
 import io.casehub.platform.api.identity.CurrentPrincipal;
-import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
@@ -89,7 +86,7 @@ class CaseHubReactor {
 
   @Inject CaseInstanceRepository caseInstanceRepository;
 
-  @Inject EventBus eventBus;
+  @Inject io.casehub.api.spi.event.EventDispatcher eventDispatcher;
 
   @Inject CaseStartedEventHandler caseStartedHandler;
 
@@ -402,8 +399,7 @@ class CaseHubReactor {
       throw new IllegalStateException(
           "Cannot cancel case in terminal state " + current + ": caseId=" + caseId);
     }
-    eventBus.publish(
-        CASE_STATUS_CHANGED,
+    eventDispatcher.dispatch(
         new CaseStatusChanged(instance, current.name(), CaseStatus.CANCELLED.name()));
   }
 
@@ -416,8 +412,7 @@ class CaseHubReactor {
               + ": caseId="
               + caseId);
     }
-    eventBus.publish(
-        CASE_STATUS_CHANGED,
+    eventDispatcher.dispatch(
         new CaseStatusChanged(instance, CaseStatus.RUNNING.name(), CaseStatus.SUSPENDED.name()));
   }
 
@@ -430,8 +425,7 @@ class CaseHubReactor {
               + ": caseId="
               + caseId);
     }
-    eventBus.publish(
-        CASE_STATUS_CHANGED,
+    eventDispatcher.dispatch(
         new CaseStatusChanged(instance, CaseStatus.SUSPENDED.name(), CaseStatus.RUNNING.name()));
   }
 

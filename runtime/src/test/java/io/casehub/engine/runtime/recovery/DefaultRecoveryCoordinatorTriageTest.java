@@ -17,7 +17,6 @@ package io.casehub.engine.runtime.recovery;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,8 +31,8 @@ import io.casehub.api.model.RecoveryOverride;
 import io.casehub.api.model.RecoveryPolicy;
 import io.casehub.api.model.StepResult;
 import io.casehub.api.model.StepStatus;
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.api.spi.recovery.ErrorClassifier;
-import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.internal.store.InMemoryPlanVersionStore;
@@ -49,7 +48,6 @@ import io.casehub.platform.api.governance.TriageDecision;
 import io.casehub.platform.api.governance.TriageHandler;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.WorkerOutcome;
-import io.vertx.core.eventbus.EventBus;
 import jakarta.enterprise.inject.Instance;
 import java.time.Duration;
 import java.util.List;
@@ -67,14 +65,14 @@ class DefaultRecoveryCoordinatorTriageTest {
   private CaseRecoveryStateRegistry stateRegistry;
   private CaseDefinitionRegistry definitionRegistry;
   private CaseInstanceCache caseInstanceCache;
-  private EventBus eventBus;
+  private EventDispatcher eventDispatcher;
 
   @BeforeEach
   void setUp() {
     classifier = mock(ErrorClassifier.class);
     stateRegistry = new CaseRecoveryStateRegistry();
     triageHandler = mock(TriageHandler.class);
-    eventBus = mock(EventBus.class);
+    eventDispatcher = mock(EventDispatcher.class);
     caseInstanceCache = mock(CaseInstanceCache.class);
     definitionRegistry = mock(CaseDefinitionRegistry.class);
 
@@ -98,7 +96,7 @@ class DefaultRecoveryCoordinatorTriageTest {
             definitionRegistry,
             caseInstanceCache,
             mock(EventLogRepository.class),
-            eventBus,
+            eventDispatcher,
             new CompoundLockRegistry(),
             planItemStoreInstance,
             triageInstance);
@@ -118,7 +116,8 @@ class DefaultRecoveryCoordinatorTriageTest {
 
     assertThat(handled).isTrue();
     verify(triageHandler).evaluate(any(TriageContext.class));
-    verify(eventBus).publish(eq(EventBusAddresses.CONTEXT_CHANGED), any());
+    verify(eventDispatcher)
+        .dispatch(any(io.casehub.engine.common.internal.event.CaseContextChangedEvent.class));
   }
 
   @Test
@@ -135,7 +134,8 @@ class DefaultRecoveryCoordinatorTriageTest {
 
     assertThat(handled).isFalse();
     verify(triageHandler).evaluate(any(TriageContext.class));
-    verify(eventBus).publish(eq(EventBusAddresses.COORDINATION_EXHAUSTED), any());
+    verify(eventDispatcher)
+        .dispatch(any(io.casehub.platform.api.governance.CoordinationExhaustedEvent.class));
   }
 
   @Test

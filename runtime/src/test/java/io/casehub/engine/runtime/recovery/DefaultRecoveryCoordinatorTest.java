@@ -33,6 +33,7 @@ import io.casehub.api.model.RecoveryOverride;
 import io.casehub.api.model.RecoveryPolicy;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.api.model.event.CaseHubEventType;
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.api.spi.recovery.ErrorClassifier;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
@@ -46,7 +47,6 @@ import io.casehub.engine.common.spi.recovery.CompoundLockRegistry;
 import io.casehub.engine.common.spi.recovery.RecoveryContext;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.WorkerOutcome;
-import io.vertx.core.eventbus.EventBus;
 import jakarta.enterprise.inject.Instance;
 import java.util.Set;
 import java.util.UUID;
@@ -64,7 +64,7 @@ class DefaultRecoveryCoordinatorTest {
   private CaseDefinitionRegistry definitionRegistry;
   private CaseInstanceCache caseInstanceCache;
   private EventLogRepository eventLogRepository;
-  private EventBus eventBus;
+  private EventDispatcher eventDispatcher;
   private CompoundLockRegistry lockRegistry;
   private io.casehub.engine.common.spi.PlanItemStore planItemStore;
 
@@ -78,7 +78,7 @@ class DefaultRecoveryCoordinatorTest {
     definitionRegistry = mock(CaseDefinitionRegistry.class);
     caseInstanceCache = mock(CaseInstanceCache.class);
     eventLogRepository = mock(EventLogRepository.class);
-    eventBus = mock(EventBus.class);
+    eventDispatcher = mock(EventDispatcher.class);
     lockRegistry = new CompoundLockRegistry();
     planItemStore = mock(io.casehub.engine.common.spi.PlanItemStore.class);
     @SuppressWarnings("unchecked")
@@ -102,7 +102,7 @@ class DefaultRecoveryCoordinatorTest {
             definitionRegistry,
             caseInstanceCache,
             eventLogRepository,
-            eventBus,
+            eventDispatcher,
             lockRegistry,
             planItemStoreInstance,
             triageInstance);

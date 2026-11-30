@@ -28,7 +28,6 @@ import io.casehub.api.model.TaskStatus;
 import io.casehub.api.model.event.CaseHubEventType;
 import io.casehub.api.model.event.EventStreamType;
 import io.casehub.engine.common.internal.event.CaseStatusChanged;
-import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.event.WorkerScheduleEvent;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
@@ -44,7 +43,6 @@ import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.worker.api.Worker;
-import io.vertx.core.eventbus.EventBus;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.enterprise.inject.Instance;
@@ -67,7 +65,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
   private final CaseInstanceCache caseInstanceCache;
-  private final EventBus eventBus;
+  private final io.casehub.api.spi.event.EventDispatcher eventDispatcher;
   private final BlackboardRegistry blackboardRegistry;
   private final CaseDefinitionRegistry caseDefinitionRegistry;
   private final EventLogRepository eventLogRepository;
@@ -76,13 +74,13 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
   @Inject
   public CaseCompensationServiceImpl(
       CaseInstanceCache caseInstanceCache,
-      EventBus eventBus,
+      io.casehub.api.spi.event.EventDispatcher eventDispatcher,
       BlackboardRegistry blackboardRegistry,
       CaseDefinitionRegistry caseDefinitionRegistry,
       EventLogRepository eventLogRepository,
       Instance<JudgmentScheduler> judgmentScheduler) {
     this.caseInstanceCache = caseInstanceCache;
-    this.eventBus = eventBus;
+    this.eventDispatcher = eventDispatcher;
     this.blackboardRegistry = blackboardRegistry;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
     this.eventLogRepository = eventLogRepository;
@@ -108,8 +106,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
 
     LOG.infof("Compensation triggered for caseId=%s by %s: %s", caseId, triggeredBy, reason);
 
-    eventBus.publish(
-        EventBusAddresses.CASE_STATUS_CHANGED,
+    eventDispatcher.dispatch(
         new CaseStatusChanged(instance, current.name(), CaseStatus.COMPENSATING.name()));
 
     appendCompensationEvent(instance, CaseHubEventType.COMPENSATION_STARTED, triggeredBy, reason);
@@ -224,8 +221,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
           transitionToFaulted(instance, "Worker '" + executorName + "' not found");
           return;
         }
-        eventBus.publish(
-            EventBusAddresses.WORKER_SCHEDULE,
+        eventDispatcher.dispatch(
             new WorkerScheduleEvent(
                 instance, worker, ct.capability(), compensatingBinding.getName()));
       }
@@ -344,16 +340,14 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
   }
 
   private void transitionToCompensated(CaseInstance instance) {
-    eventBus.publish(
-        EventBusAddresses.CASE_STATUS_CHANGED,
+    eventDispatcher.dispatch(
         new CaseStatusChanged(
             instance, CaseStatus.COMPENSATING.name(), CaseStatus.COMPENSATED.name()));
     appendCompensationEvent(instance, CaseHubEventType.COMPENSATION_COMPLETED, null, null);
   }
 
   void transitionToFaulted(CaseInstance instance, String errorDetail) {
-    eventBus.publish(
-        EventBusAddresses.CASE_STATUS_CHANGED,
+    eventDispatcher.dispatch(
         new CaseStatusChanged(
             instance, CaseStatus.COMPENSATING.name(), CaseStatus.COMPENSATION_FAULTED.name()));
     appendCompensationEvent(instance, CaseHubEventType.COMPENSATION_FAULTED, null, errorDetail);

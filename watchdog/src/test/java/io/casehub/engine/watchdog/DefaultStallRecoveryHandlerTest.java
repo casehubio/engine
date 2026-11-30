@@ -36,10 +36,10 @@ import io.casehub.api.model.StallRecoveryAction;
 import io.casehub.api.model.StallRecoveryContext;
 import io.casehub.api.model.StallRecoveryPolicy;
 import io.casehub.api.model.TaskStatus;
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.api.spi.recovery.StallClassificationContext;
 import io.casehub.api.spi.recovery.StallClassifier;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
-import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.event.WorkerOutcomeResolvedEvent;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
@@ -53,7 +53,6 @@ import io.casehub.engine.common.spi.JudgmentScheduler;
 import io.casehub.engine.common.spi.PlanItemStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.qhorus.api.watchdog.WatchdogConditionType;
-import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.enterprise.inject.Instance;
 import java.time.Instant;
 import java.util.List;
@@ -69,7 +68,7 @@ class DefaultStallRecoveryHandlerTest {
   private CaseInstanceCache caseInstanceCache;
   private CaseDefinitionRegistry definitionRegistry;
   private EventLogRepository eventLogRepository;
-  private EventBus eventBus;
+  private EventDispatcher eventDispatcher;
   private PlanItemStore planItemStore;
   private JudgmentScheduler judgmentScheduler;
 
@@ -88,14 +87,14 @@ class DefaultStallRecoveryHandlerTest {
     caseInstanceCache = mock(CaseInstanceCache.class);
     definitionRegistry = mock(CaseDefinitionRegistry.class);
     eventLogRepository = mock(EventLogRepository.class);
-    eventBus = mock(EventBus.class);
+    eventDispatcher = mock(EventDispatcher.class);
     planItemStore = mock(PlanItemStore.class);
     judgmentScheduler = mock(JudgmentScheduler.class);
 
     handler.caseInstanceCache = caseInstanceCache;
     handler.definitionRegistry = definitionRegistry;
     handler.eventLogRepository = eventLogRepository;
-    handler.eventBus = eventBus;
+    handler.eventDispatcher = eventDispatcher;
 
     Instance<PlanItemStore> piInstance = mock(Instance.class);
     when(piInstance.isResolvable()).thenReturn(true);
@@ -170,8 +169,7 @@ class DefaultStallRecoveryHandlerTest {
         handler.handleStall(ctx(WatchdogConditionType.CHANNEL_IDLE, List.of(), null, null));
 
     assertTrue(result);
-    verify(eventBus)
-        .publish(eq(EventBusAddresses.CONTEXT_CHANGED), any(CaseContextChangedEvent.class));
+    verify(eventDispatcher).dispatch(any(CaseContextChangedEvent.class));
   }
 
   @Test
@@ -184,7 +182,7 @@ class DefaultStallRecoveryHandlerTest {
         handler.handleStall(ctx(WatchdogConditionType.CHANNEL_IDLE, List.of(), null, null));
 
     assertFalse(result);
-    verify(eventBus, never()).publish(eq(EventBusAddresses.CONTEXT_CHANGED), any());
+    verify(eventDispatcher, never()).dispatch(any(CaseContextChangedEvent.class));
   }
 
   // --- REROUTE ---
@@ -200,8 +198,7 @@ class DefaultStallRecoveryHandlerTest {
             ctx(WatchdogConditionType.LOOP_DETECTED, List.of("agent-1"), "review", "pi-1"));
 
     assertTrue(result);
-    verify(eventBus)
-        .publish(eq(EventBusAddresses.CONTEXT_CHANGED), any(CaseContextChangedEvent.class));
+    verify(eventDispatcher).dispatch(any(CaseContextChangedEvent.class));
   }
 
   @Test
@@ -214,7 +211,7 @@ class DefaultStallRecoveryHandlerTest {
             ctx(WatchdogConditionType.LOOP_DETECTED, List.of("agent-1"), "review", "pi-1"));
 
     assertFalse(result);
-    verify(eventBus, never()).publish(eq(EventBusAddresses.CONTEXT_CHANGED), any());
+    verify(eventDispatcher, never()).dispatch(any(CaseContextChangedEvent.class));
   }
 
   @Test
@@ -227,7 +224,7 @@ class DefaultStallRecoveryHandlerTest {
 
     assertTrue(result);
     verify(eventLogRepository).append(any(EventLog.class), eq(tenancyId));
-    verify(eventBus, never()).publish(eq(EventBusAddresses.CONTEXT_CHANGED), any());
+    verify(eventDispatcher, never()).dispatch(any(CaseContextChangedEvent.class));
   }
 
   // --- CANCEL ---
@@ -256,9 +253,7 @@ class DefaultStallRecoveryHandlerTest {
 
     assertTrue(result);
     verify(planItemStore).updateStatus("pi-1", TaskStatus.CANCELLED, tenancyId);
-    verify(eventBus)
-        .publish(
-            eq(EventBusAddresses.WORKER_OUTCOME_RESOLVED), any(WorkerOutcomeResolvedEvent.class));
+    verify(eventDispatcher).dispatch(any(WorkerOutcomeResolvedEvent.class));
   }
 
   @Test
@@ -323,9 +318,7 @@ class DefaultStallRecoveryHandlerTest {
             ctx(WatchdogConditionType.CONTEXT_PRESSURE, List.of("agent-1"), "analysis", "pi-1"));
 
     assertTrue(result);
-    verify(eventBus)
-        .publish(
-            eq(EventBusAddresses.WORKER_OUTCOME_RESOLVED), any(WorkerOutcomeResolvedEvent.class));
+    verify(eventDispatcher).dispatch(any(WorkerOutcomeResolvedEvent.class));
   }
 
   @Test
@@ -406,7 +399,7 @@ class DefaultStallRecoveryHandlerTest {
         handler.handleStall(ctx(WatchdogConditionType.CHANNEL_IDLE, List.of(), null, null));
 
     assertFalse(result);
-    verify(eventBus, never()).publish(anyString(), any());
+    verify(eventDispatcher, never()).dispatch(any());
     verify(eventLogRepository, never()).append(any(), anyString());
   }
 

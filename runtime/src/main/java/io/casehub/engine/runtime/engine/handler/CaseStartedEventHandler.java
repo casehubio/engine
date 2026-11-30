@@ -24,12 +24,12 @@ import io.casehub.api.model.CaseStatus;
 import io.casehub.api.model.event.CaseHubEventType;
 import io.casehub.api.model.event.EventStreamType;
 import io.casehub.api.spi.CaseChannelProvider;
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.api.spi.routing.ExperienceAnalyser;
 import io.casehub.api.spi.routing.RetrievedExperience;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
 import io.casehub.engine.common.internal.event.CaseMutation;
 import io.casehub.engine.common.internal.event.CaseStartedEvent;
-import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
@@ -43,7 +43,6 @@ import io.casehub.engine.runtime.engine.QuiescenceTracker;
 import io.casehub.engine.runtime.routing.CbrRetrievalService;
 import io.casehub.engine.runtime.scheduler.SchedulerService;
 import io.casehub.ledger.api.spi.LedgerTraceIdProvider;
-import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -59,7 +58,7 @@ public class CaseStartedEventHandler {
   private static final Logger LOG = Logger.getLogger(CaseStartedEventHandler.class);
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-  @Inject EventBus eventBus;
+  @Inject EventDispatcher eventDispatcher;
 
   @Inject EventLogRepository eventLogRepository;
 
@@ -185,8 +184,7 @@ public class CaseStartedEventHandler {
     }
 
     try {
-      eventBus.publish(
-          EventBusAddresses.CONTEXT_CHANGED,
+      eventDispatcher.dispatch(
           new CaseContextChangedEvent(ci, ci.getCaseContext().snapshot(), null));
     } catch (Exception e) {
       LOG.warnf(e, "Observer failed: context changed dispatch for caseId=%s", ci.getUuid());

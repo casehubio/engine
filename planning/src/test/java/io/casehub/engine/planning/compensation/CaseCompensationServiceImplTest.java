@@ -17,7 +17,6 @@ package io.casehub.engine.planning.compensation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,8 +29,8 @@ import io.casehub.api.model.CaseStatus;
 import io.casehub.api.model.ContextChangeTrigger;
 import io.casehub.api.model.ExecutorRef;
 import io.casehub.api.model.TaskStatus;
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.CaseStatusChanged;
-import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.event.WorkerScheduleEvent;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
@@ -48,7 +47,6 @@ import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
 import io.casehub.worker.api.WorkerFunction;
 import io.casehub.worker.api.WorkerResult;
-import io.vertx.core.eventbus.EventBus;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -59,7 +57,7 @@ import org.mockito.ArgumentCaptor;
 class CaseCompensationServiceImplTest {
 
   private CaseInstanceCache caseInstanceCache;
-  private EventBus eventBus;
+  private EventDispatcher eventDispatcher;
   private BlackboardRegistry blackboardRegistry;
   private CaseDefinitionRegistry caseDefinitionRegistry;
   private EventLogRepository eventLogRepository;
@@ -77,7 +75,7 @@ class CaseCompensationServiceImplTest {
   @BeforeEach
   void setUp() {
     caseInstanceCache = mock(CaseInstanceCache.class);
-    eventBus = mock(EventBus.class);
+    eventDispatcher = mock(EventDispatcher.class);
     blackboardRegistry = new BlackboardRegistry();
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
     eventLogRepository = mock(EventLogRepository.class);
@@ -85,7 +83,7 @@ class CaseCompensationServiceImplTest {
     service =
         new CaseCompensationServiceImpl(
             caseInstanceCache,
-            eventBus,
+            eventDispatcher,
             blackboardRegistry,
             caseDefinitionRegistry,
             eventLogRepository,
@@ -155,7 +153,7 @@ class CaseCompensationServiceImplTest {
     service.compensate(caseId, "operator", "testing compensation");
 
     ArgumentCaptor<WorkerScheduleEvent> captor = ArgumentCaptor.forClass(WorkerScheduleEvent.class);
-    verify(eventBus).publish(eq(EventBusAddresses.WORKER_SCHEDULE), captor.capture());
+    verify(eventDispatcher).dispatch(captor.capture());
 
     WorkerScheduleEvent event = captor.getValue();
     assertThat(event.bindingName()).isEqualTo("undo-step-a");
@@ -213,8 +211,7 @@ class CaseCompensationServiceImplTest {
     service.compensate(caseId, "operator", "testing");
 
     ArgumentCaptor<CaseStatusChanged> captor = ArgumentCaptor.forClass(CaseStatusChanged.class);
-    verify(eventBus, org.mockito.Mockito.atLeastOnce())
-        .publish(eq(EventBusAddresses.CASE_STATUS_CHANGED), captor.capture());
+    verify(eventDispatcher, org.mockito.Mockito.atLeastOnce()).dispatch(captor.capture());
     List<CaseStatusChanged> events = captor.getAllValues();
     CaseStatusChanged lastEvent = events.get(events.size() - 1);
     assertThat(lastEvent.newStatus()).isEqualTo(CaseStatus.COMPENSATION_FAULTED.name());
@@ -303,7 +300,7 @@ class CaseCompensationServiceImplTest {
     service.onCompensationPlanItemStateChanged(event);
 
     ArgumentCaptor<CaseStatusChanged> captor = ArgumentCaptor.forClass(CaseStatusChanged.class);
-    verify(eventBus).publish(eq(EventBusAddresses.CASE_STATUS_CHANGED), captor.capture());
+    verify(eventDispatcher).dispatch(captor.capture());
     CaseStatusChanged statusChange = captor.getValue();
     assertThat(statusChange.newStatus()).isEqualTo(CaseStatus.COMPENSATED.name());
   }
@@ -331,7 +328,7 @@ class CaseCompensationServiceImplTest {
     service.onCompensationPlanItemStateChanged(event);
 
     ArgumentCaptor<CaseStatusChanged> captor = ArgumentCaptor.forClass(CaseStatusChanged.class);
-    verify(eventBus).publish(eq(EventBusAddresses.CASE_STATUS_CHANGED), captor.capture());
+    verify(eventDispatcher).dispatch(captor.capture());
     assertThat(captor.getValue().newStatus()).isEqualTo(CaseStatus.COMPENSATION_FAULTED.name());
   }
 
@@ -358,7 +355,8 @@ class CaseCompensationServiceImplTest {
 
     service.onCompensationPlanItemStateChanged(event);
 
-    verify(eventBus, never()).publish(eq(EventBusAddresses.CASE_STATUS_CHANGED), any());
+    verify(eventDispatcher, never())
+        .dispatch(any(io.casehub.engine.common.internal.event.CaseStatusChanged.class));
   }
 
   @Test
@@ -383,7 +381,8 @@ class CaseCompensationServiceImplTest {
 
     service.onCompensationPlanItemStateChanged(event);
 
-    verify(eventBus, never()).publish(eq(EventBusAddresses.CASE_STATUS_CHANGED), any());
+    verify(eventDispatcher, never())
+        .dispatch(any(io.casehub.engine.common.internal.event.CaseStatusChanged.class));
   }
 
   @Test
@@ -438,7 +437,7 @@ class CaseCompensationServiceImplTest {
 
     ArgumentCaptor<WorkerScheduleEvent> scheduleCaptor =
         ArgumentCaptor.forClass(WorkerScheduleEvent.class);
-    verify(eventBus).publish(eq(EventBusAddresses.WORKER_SCHEDULE), scheduleCaptor.capture());
+    verify(eventDispatcher).dispatch(scheduleCaptor.capture());
     assertThat(scheduleCaptor.getValue().bindingName()).isEqualTo("undo-b");
 
     PlanItem undoBItem =
@@ -462,8 +461,7 @@ class CaseCompensationServiceImplTest {
 
     service.onCompensationPlanItemStateChanged(completedEvent);
 
-    verify(eventBus, org.mockito.Mockito.times(2))
-        .publish(eq(EventBusAddresses.WORKER_SCHEDULE), scheduleCaptor.capture());
+    verify(eventDispatcher, org.mockito.Mockito.times(2)).dispatch(scheduleCaptor.capture());
     WorkerScheduleEvent secondDispatch = scheduleCaptor.getValue();
     assertThat(secondDispatch.bindingName()).isEqualTo("undo-a");
   }

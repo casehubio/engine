@@ -23,6 +23,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.casehub.api.model.CaseStatus;
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.BulkSignalReceivedEvent;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
@@ -32,7 +33,6 @@ import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
 import io.casehub.engine.common.spi.recovery.WorkerExecutionRecoveryService;
 import io.casehub.ledger.api.spi.LedgerTraceIdProvider;
-import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.enterprise.event.Event;
 import java.util.Map;
 import java.util.Optional;
@@ -50,7 +50,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class BulkSignalEventLogAuditTest {
 
   @Mock CaseInstanceCache caseInstanceCache;
-  @Mock EventBus eventBus;
+  @Mock EventDispatcher eventDispatcher;
   @Mock EventLogRepository eventLogRepository;
   @Mock WorkerExecutionRecoveryService recoveryService;
   @Mock Event<CaseLifecycleEvent> lifecycleEvents;
@@ -66,7 +66,7 @@ class BulkSignalEventLogAuditTest {
   void setUp() {
     handler =
         new SignalReceivedEventHandler(
-            eventBus,
+            eventDispatcher,
             caseInstanceCache,
             recoveryService,
             eventLogRepository,
