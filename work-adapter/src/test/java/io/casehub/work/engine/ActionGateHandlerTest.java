@@ -35,6 +35,7 @@ import io.casehub.worker.api.PlannedAction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.vertx.ConsumeEvent;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.time.Duration;
@@ -298,9 +299,10 @@ class ActionGateHandlerTest {
       cancelledEvents.clear();
     }
 
-    @ConsumeEvent(EventBusAddresses.ACTION_GATE_APPROVED)
-    void onApproved(final ActionGateApprovedEvent event) {
-      approvedEvents.add(event);
+    void onStartup(
+        @Observes io.quarkus.runtime.StartupEvent ev,
+        io.casehub.engine.runtime.quarkus.VertxEventDispatcher dispatcher) {
+      dispatcher.registerDirect(ActionGateApprovedEvent.class, approvedEvents::add);
     }
 
     @ConsumeEvent(EventBusAddresses.ACTION_GATE_REJECTED)

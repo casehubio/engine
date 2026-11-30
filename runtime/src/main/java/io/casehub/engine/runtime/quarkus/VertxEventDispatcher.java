@@ -18,7 +18,10 @@ package io.casehub.engine.runtime.quarkus;
 import io.casehub.api.spi.event.CaseCompletedEvent;
 import io.casehub.api.spi.event.CaseFaultedEvent;
 import io.casehub.api.spi.event.EventDispatcher;
+import io.casehub.engine.common.internal.event.ActionGateApprovedEvent;
 import io.casehub.engine.common.internal.event.ActionGateCancelledEvent;
+import io.casehub.engine.common.internal.event.ActionGateExpiredEvent;
+import io.casehub.engine.common.internal.event.ActionGateRejectedEvent;
 import io.casehub.engine.common.internal.event.ActionGateWorkerFaultedEvent;
 import io.casehub.engine.common.internal.event.AgentRoutingEscalationEvent;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
@@ -45,11 +48,15 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 @ApplicationScoped
 public class VertxEventDispatcher implements EventDispatcher {
+  private static final org.jboss.logging.Logger LOG =
+      org.jboss.logging.Logger.getLogger(VertxEventDispatcher.class);
 
   private final Map<Class<?>, String> typeToAddress =
       new ConcurrentHashMap<>(
@@ -83,7 +90,12 @@ public class VertxEventDispatcher implements EventDispatcher {
               Map.entry(
                   WorkerRetriesExhaustedEvent.class, EventBusAddresses.WORKER_RETRIES_EXHAUSTED),
               Map.entry(ScopedWorkerOutputEvent.class, EventBusAddresses.SCOPED_WORKER_OUTPUT),
-              Map.entry(JsonObject.class, EventBusAddresses.REACT_CYCLE)));
+              Map.entry(JsonObject.class, EventBusAddresses.REACT_CYCLE),
+              Map.entry(ActionGateApprovedEvent.class, EventBusAddresses.ACTION_GATE_APPROVED),
+              Map.entry(ActionGateRejectedEvent.class, EventBusAddresses.ACTION_GATE_REJECTED),
+              Map.entry(ActionGateExpiredEvent.class, EventBusAddresses.ACTION_GATE_EXPIRED)));
+
+  private final Map<Class<?>, List<Consumer<Object>>> directHandlers = new ConcurrentHashMap<>();
 
   @Inject EventBus eventBus;
 
@@ -91,8 +103,26 @@ public class VertxEventDispatcher implements EventDispatcher {
     typeToAddress.put(eventType, address);
   }
 
+  @SuppressWarnings("unchecked")
+  public <T> void registerDirect(Class<T> eventType, Consumer<? super T> handler) {
+    directHandlers
+        .computeIfAbsent(eventType, k -> new java.util.concurrent.CopyOnWriteArrayList<>())
+        .add((Consumer<Object>) handler);
+  }
+
   @Override
   public void dispatch(Object event) {
+    List<Consumer<Object>> handlers = directHandlers.get(event.getClass());
+    if (handlers != null && !handlers.isEmpty()) {
+      for (Consumer<Object> handler : handlers) {
+        try {
+          handler.accept(event);
+        } catch (Exception e) {
+          LOG.warnf(e, "Direct dispatch handler failed for %s", event.getClass().getName());
+        }
+      }
+      return;
+    }
     String address = typeToAddress.get(event.getClass());
     if (address == null) {
       throw new IllegalArgumentException(

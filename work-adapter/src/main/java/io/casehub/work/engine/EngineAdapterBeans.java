@@ -15,6 +15,7 @@
  */
 package io.casehub.work.engine;
 
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.context.BridgeResolver;
 import io.casehub.engine.common.internal.event.ActionGateCancelledEvent;
 import io.casehub.engine.common.internal.event.EventBusAddresses;
@@ -44,7 +45,6 @@ import io.casehub.work.engine.recovery.HumanTaskRecoveryService;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.vertx.ConsumeEvent;
 import io.smallrye.common.annotation.RunOnVirtualThread;
-import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
@@ -60,7 +60,7 @@ import java.util.Optional;
 @ApplicationScoped
 public class EngineAdapterBeans {
 
-  @Inject EventBus eventBus;
+  @Inject EventDispatcher eventDispatcher;
   @Inject ActionGateCancelledHandler actionGateCancelledHandlerRef;
 
   // --- Producers: already-cleaned POJOs from prior session ---
@@ -127,9 +127,7 @@ public class EngineAdapterBeans {
   @ApplicationScoped
   public ActionGateCompletionApplier actionGateCompletionApplier() {
     return new ActionGateCompletionApplier(
-        e -> eventBus.publish(EventBusAddresses.ACTION_GATE_APPROVED, e),
-        e -> eventBus.publish(EventBusAddresses.ACTION_GATE_REJECTED, e),
-        e -> eventBus.publish(EventBusAddresses.ACTION_GATE_EXPIRED, e));
+        eventDispatcher::dispatch, eventDispatcher::dispatch, eventDispatcher::dispatch);
   }
 
   @Produces
@@ -162,7 +160,7 @@ public class EngineAdapterBeans {
         registry,
         caseDefinitionRegistry,
         caseInstanceRepository,
-        e -> eventBus.publish(EventBusAddresses.CONTEXT_CHANGED, e),
+        eventDispatcher::dispatch,
         jqEvaluator,
         bridgeResolver,
         planItemStateChangedEvents::fireAsync,
@@ -177,11 +175,7 @@ public class EngineAdapterBeans {
       PlanItemCompletionApplier applier,
       ActionGateCompletionApplier gateApplier) {
     return new WorkItemLifecycleAdapter(
-        registry,
-        caseInstanceRepository,
-        e -> eventBus.publish(EventBusAddresses.CONTEXT_CHANGED, e),
-        applier,
-        gateApplier);
+        registry, caseInstanceRepository, eventDispatcher::dispatch, applier, gateApplier);
   }
 
   @Produces

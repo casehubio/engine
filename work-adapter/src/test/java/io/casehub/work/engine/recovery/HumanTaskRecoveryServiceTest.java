@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.casehub.api.model.TaskStatus;
-import io.casehub.engine.common.internal.event.EventBusAddresses;
+import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.internal.model.TargetType;
@@ -29,13 +29,13 @@ import io.casehub.engine.persistence.memory.InMemoryPlanItemStore;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.engine.runtime.context.CaseContextImpl;
+import io.casehub.engine.runtime.quarkus.VertxEventDispatcher;
 import io.casehub.work.api.WorkItem;
 import io.casehub.work.api.WorkItemStatus;
 import io.casehub.work.api.spi.WorkItemStore;
 import io.casehub.work.engine.PlanItemRef;
 import io.casehub.work.memory.InMemoryWorkItemStore;
 import io.quarkus.test.junit.QuarkusTest;
-import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.inject.Inject;
 import java.time.Duration;
 import java.time.Instant;
@@ -54,7 +54,7 @@ class HumanTaskRecoveryServiceTest {
   @Inject PlanItemStore planItemStore;
   @Inject WorkItemStore workItemStore;
   @Inject CaseInstanceRepository caseInstanceRepository;
-  @Inject EventBus eventBus;
+  @Inject VertxEventDispatcher eventDispatcher;
 
   private UUID caseId;
   private String planItemId;
@@ -111,7 +111,8 @@ class HumanTaskRecoveryServiceTest {
     createWorkItem(callerRef, WorkItemStatus.COMPLETED);
 
     AtomicBoolean contextChangedFired = new AtomicBoolean(false);
-    eventBus.consumer(EventBusAddresses.CONTEXT_CHANGED, msg -> contextChangedFired.set(true));
+    eventDispatcher.registerDirect(
+        CaseContextChangedEvent.class, e -> contextChangedFired.set(true));
 
     recoveryService.init();
 
