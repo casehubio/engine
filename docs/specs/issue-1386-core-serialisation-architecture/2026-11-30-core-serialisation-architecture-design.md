@@ -40,9 +40,9 @@ The serialiser replaces catch-and-log with three-tier error classification:
 |---|---|---|
 | `CaseTerminatedException` | Discard (concurrent terminal race) | INFO |
 | Transient infrastructure (DB timeout, connection refused) | In-memory retry with exponential backoff (max 3 attempts, 1s/2s/4s); on exhaustion → fault | WARN |
-| All other exceptions (NPE, IllegalStateException, handler bugs) | Fault the case via `CaseStatusChanged(FAULTED)`, release trackers | ERROR |
+| All other exceptions (NPE, IllegalStateException, handler bugs) | Fault the case via `faultCase()` (direct FAULTED transition + full terminal cleanup), dispatch `CaseStatusChanged` for observers | ERROR |
 
-Handlers are split into core sections (mutation, state transition — faults on failure) and observer sections (ledger, experience, personality signals — log WARN and continue). The serialiser enforces the taxonomy in the drain loop; individual handlers throw freely.
+Handlers are split into core sections (mutation, state transition — faults on failure) and observer sections (ledger, experience, personality signals — log WARN and continue). The serialiser enforces error classification at the Consumer boundary — exceptions that escape the Consumer are classified per the table above. The core/observer split is a **handler implementation convention**, not a mechanism enforced by the serialiser: observer sections within the Consumer must use their own try-catch to prevent observer failures from faulting the case. If a handler accidentally wraps a core operation in try-catch, the serialiser cannot detect the swallowed error.
 
 ### 2.3 Attempt identity and cancellation (D4, D6)
 
@@ -240,13 +240,44 @@ try {
 1. Transitions `caseInstance` to FAULTED via `trySetTerminalState(FAULTED)` (defense-in-depth CAS)
 2. Updates `gate.lastKnownStatus = FAULTED`
 3. Persists via `repository.updateStateAndAppendEvent(caseInstance, faultEventLog, tenancyId)` where `faultEventLog` has `eventType = CASE_FAULTED` and `metadata = { cause: e.getMessage() }`
-4. Dispatches `CaseStatusChanged` event for downstream handlers
-5. Calls `releaseTrackers(caseId)` — see below
+4. Calls `terminalCleanup(caseId, caseInstance, FAULTED)` — full resource cleanup (see below)
+5. Dispatches `CaseStatusChanged` event for downstream **observers only** (lifecycle events, ledger, outcome observers)
 
-**`releaseTrackers(caseId)`** releases all per-case tracking state:
-1. `quiescenceTracker.onEvaluationDrained(caseId)` — signals the case is no longer evaluating
-2. `settlementTracker` — completes any pending signal futures for this caseId with an error
-3. Cancel all active attempts via `workerExecutionManager.cancel()` for each entry in `gate.currentAttempts`
+**`terminalCleanup(caseId, caseInstance, terminalStatus)`** — extracted from the current `CaseStatusChangedHandler.handle()` terminal branch. This is the shared cleanup function called by BOTH paths to terminal state:
+- **Fault path:** `faultCase()` calls it directly (step 4 above)
+- **Normal terminal transition:** The `StatusChange(COMPLETED/CANCELLED)` mutation's Consumer calls it after persisting the transition
+
+The function performs ALL resource release currently in `CaseStatusChangedHandler` (lines 198–275):
+1. `caseCompletionTracker.complete()/completeExceptionally()` — completion futures for `signalAndAwait`
+2. `caseChannelProvider.listChannels() / closeChannel()` — data channel cleanup
+3. `workerGrantOrchestrator.revokeForCase()` — credential revocation
+4. `ActionGateCancelledEvent` dispatch — pending gate cancellation (if pendingActionGate != null)
+5. `schedulerService.cancelAllTriggers()` — Quartz/db-scheduler trigger cleanup
+6. `scopedWorkerRegistry.terminateByCase()` — scoped worker session cleanup
+7. `dataChannelRegistry.closeByCase()` — data channel registry cleanup
+8. `contextOutputApplier.evict()` — output applier cache cleanup
+9. `recoveryStateRegistry.evict()` — recovery state cleanup
+10. `compoundLockRegistry.cleanForCase()` — planning compound lock cleanup
+11. `observationRegistry.unregisterByCase()` — observation cleanup
+12. `contextHistoryBuffer.evict()` — history buffer cleanup
+13. `signalRegistry.evictByCase()` — signal cleanup
+14. `ruleRegistry.evictByCase()` — rule cleanup
+15. `activityTracker.evictByCase()` — activity tracker cleanup
+16. `convergenceDetector.evictByCase()` — convergence cleanup
+17. `evolutionTimerBackstop.unregister()` — evolution timer cleanup
+18. Stigmergy/role/team/swarm evictions (optional CDI beans)
+19. `MutableCaseContext.close()` — context resource cleanup
+20. `quiescenceTracker.onEvaluationDrained()` — signals the case is no longer evaluating
+21. `settlementTracker` — completes pending signal futures with error
+22. Cancel all active attempts via `workerExecutionManager.cancel()` for each `gate.currentAttempts` entry
+
+**Why this extraction is necessary:** Under the new design, `faultCase()` sets `gate.lastKnownStatus = FAULTED` before dispatching `CaseStatusChanged`. If `CaseStatusChangedHandler` submits a reactive `CaseMutation.StatusChange(expectedOld=RUNNING, new=FAULTED)`, the CAS assertion rejects it (`RUNNING != FAULTED`). The handler's Consumer — containing all terminal cleanup — never runs. Without the extraction, a faulted case leaks channels, grants, scheduler triggers, scoped workers, registry entries, and downstream events.
+
+**`CaseStatusChangedHandler` migration (updated):** This handler becomes an **observer-only** listener for the `CaseStatusChanged` event. It does NOT submit mutations through the serialiser. Its responsibilities are split:
+- **Terminal cleanup** → extracted to `terminalCleanup()`, called by `faultCase()` and by the normal `StatusChange` mutation's Consumer
+- **Observer duties** (remain on the handler): fire `CaseLifecycleEvent`, fire `CaseOutcomeObserver`s, dispatch `CaseCompletedEvent`/`CaseFaultedEvent`, fire `CaseContextChangedEvent` on RUNNING transition. These are notification-only operations that do not mutate case state.
+
+**Implementation:** `terminalCleanup()` is a method on a new `TerminalCleanupCoordinator` bean in runtime-core that the serialiser and the `StatusChange` Consumer both call. It takes ~20 injected dependencies (the registries, trackers, and optional CDI beans). Individual cleanup operations are wrapped in try-catch to prevent one failed eviction from blocking the rest — each failure logs WARN and continues.
 
 ### 3.4 WorkerExecutionManager.cancel()
 
@@ -314,7 +345,7 @@ public class CaseInstanceLoader {
 
 **Architecture of entity↔model mapping:** The repository SPI (`CaseInstanceRepository.findByUuid()`) returns `Optional<CaseInstance>` — domain objects, not entities. Entity-to-model mapping happens INSIDE each JPA implementation's `fromEntity()` method, behind the SPI boundary. The spec's `CaseInstanceMapper` replaces these per-repository `fromEntity()` methods — it is a shared mapper used by all 4 JPA repositories (`JpaCaseInstanceRepository`, `JpaCrossTenantCaseInstanceRepository`, `SpringJpaCaseInstanceRepository`, `SpringJpaCrossTenantCaseInstanceRepository`), not by the loader.
 
-The current `fromEntity()` in `JpaCaseInstanceRepository` does partial rehydration: it restores state, UUID, labels, types, exchangeHeaders, pendingActionGate, contextSnapshot (raw JSON), actorId, createdAt, parentCaseId, parentPlanItemId — but NOT CaseContext, PropagationContext, or version. The shared `CaseInstanceMapper` restores ALL fields. The loader's `rehydrate()` handles the final deserialization step (contextSnapshot JSON → CaseContext) that requires engine-layer ObjectMapper configuration.
+The current `fromEntity()` in `JpaCaseInstanceRepository` does partial rehydration: it restores state, UUID, labels, types, exchangeHeaders, pendingActionGate, contextSnapshot (raw `JsonNode`), actorId, createdAt, parentCaseId, parentPlanItemId — but does NOT deserialize CaseContext from contextSnapshot, does NOT restore PropagationContext (column doesn't exist yet), and does NOT restore version (`CaseInstanceEntity` has no version column — `CaseInstance.version` is an in-memory counter that resets to 0 on load). The shared `CaseInstanceMapper` replaces `fromEntity()` and restores all persisted fields with the same fidelity — it stores contextSnapshot and propagationContext as raw JSON on `CaseInstance`, deferring deserialization to the loader. The loader's `rehydrate()` handles the domain-object deserialization step (contextSnapshot JSON → `CaseContext`, propagationContext JSON → `PropagationContext`) that requires engine-layer ObjectMapper configuration.
 
 **`CaseNotFoundException`** is a new `RuntimeException` in `common-core/internal/model/`.
 
@@ -324,7 +355,7 @@ The current `fromEntity()` in `JpaCaseInstanceRepository` does partial rehydrati
 
 **Eviction coordination:** The serialiser drives the eviction sequence. When a case reaches terminal state: (1) `serialiser.evict(caseId)` is called, which sets `evictWhenDrained = true` if a drain is in progress, or removes the CaseGate immediately if idle; (2) when the drain completes and `evictWhenDrained` is true, the serialiser removes the gate AND calls `loader.evict(caseId)`. The cache is never cleared while mutations are draining — this prevents `loader.require()` calls within the drain loop from hitting DB and getting a potentially stale snapshot. The serialiser owns the lifecycle; `loader.evict()` is never called independently.
 
-**CaseInstanceMapper** — single class that handles ALL entity↔model translation. Restores: context (from snapshot JSON), propagation context, pending action gate, labels, types, exchange headers, version, createdAt, actorId, parentCaseId, parentPlanItemId. Used by all JPA repositories — `JpaCaseInstanceRepository`, `JpaCrossTenantCaseInstanceRepository`, `SpringJpaCaseInstanceRepository`, `SpringJpaCrossTenantCaseInstanceRepository`.
+**CaseInstanceMapper** — single class that handles ALL entity↔model translation (behind the SPI boundary, inside JPA implementations). Stores on CaseInstance: contextSnapshot (raw `JsonNode`), propagationContext (raw JSON string), pending action gate, labels, types, exchange headers, createdAt, actorId, parentCaseId, parentPlanItemId, state, UUID, tenancyId, caseMetaModel. Does NOT deserialize contextSnapshot to CaseContext or propagationContext to PropagationContext — that is `rehydrate()`'s job in the loader. Does NOT restore `version` — no persistence backing exists (`CaseInstanceEntity` has no version column; `CaseInstance.version` is an in-memory counter). Used by all JPA repositories — `JpaCaseInstanceRepository`, `JpaCrossTenantCaseInstanceRepository`, `SpringJpaCaseInstanceRepository`, `SpringJpaCrossTenantCaseInstanceRepository`.
 
 ### 3.6 CaseRecoveryParticipant
 
@@ -385,6 +416,9 @@ This section catalogues all additions and breaking changes introduced by this de
 - `CaseMutationSubmitter` SPI interface (`submit()` + `registerAttempt()`) — `common-core/spi/`
 - `CaseNotFoundException` RuntimeException — `common-core/internal/model/`
 
+**runtime-core (new types):**
+- `TerminalCleanupCoordinator` — `runtime-core/internal/engine/`. Extracted from `CaseStatusChangedHandler` terminal branch (~20 cleanup operations). Called by `faultCase()` and by the normal `StatusChange` Consumer.
+
 **common-core (SPI additions):**
 - `CaseInstanceCache.remove(UUID caseId)` — new method on existing SPI. Affects: `CaseInstanceCacheImpl`, `JsonCollectionCaseInstanceCache`, downstream implementors
 - `WorkerExecutionManager.cancel(UUID caseId, String bindingName, UUID attemptId)` — new default method on existing SPI
@@ -409,7 +443,7 @@ Every handler that currently catches-and-logs or mutates CaseInstance outside th
 | `WorkflowExecutionCompletedHandler.handle()` | Catch-and-log wraps entire 200-line method; mutates CaseInstance directly | Submit `CaseMutation.Completion` with attemptId. Core: context output, event log, resumption. Observers: personality, experience, compliance, goal recording — individual try-catch, log WARN |
 | `CaseStartedEventHandler` | Catch-and-log; case left STARTING forever on failure | Submit `CaseMutation.StatusChange(RUNNING)`. On failure → FAULTED |
 | `WorkerScheduleEventHandler` | No attempt ID; catch-and-log | Generate attemptId, register in CaseGate, store in EventLog. Submit `CaseMutation.Evaluation` for dispatch budget check. On failure → release quiescence tracker |
-| `CaseStatusChangedHandler` | Catch-and-log on cleanup paths | Submit `CaseMutation.StatusChange`. Terminal transitions trigger `cancel()` on all active attempts. Observer: label evaluation, lifecycle events |
+| `CaseStatusChangedHandler` | Catch-and-log on cleanup paths | **Split:** Terminal cleanup extracted to `TerminalCleanupCoordinator` (called by `faultCase()` and by `StatusChange` Consumer). Handler becomes observer-only: fires lifecycle events, outcome observers, `CaseCompletedEvent`/`CaseFaultedEvent`. Does NOT submit mutations. |
 | `CaseTimeoutEnforcer` | Directly mutates case state | Inject `CaseMutationSubmitter` SPI (from common-core). Submit `CaseMutation.Timeout` with attemptId. resilience-core depends on common-core (not runtime-core) — no dependency cycle. Serialiser validates attempt currency. If case already terminal → discard |
 | `CaseContextChangedEventHandler` | Already uses serialiser for evaluations | Adapt evaluator closure to `Consumer<CaseInstance>` (receives case from serialiser instead of capturing from event). `CaseMutation.Evaluation` replaces existing `submit(caseId, Runnable, signalId)`. Settlement tracking removed from caller — serialiser handles `settlementTracker.markFullyDispatched()` internally |
 | Goal-reached handler | Catch-and-log; coupled to rule dispatch | Submit through serialiser. Goal evaluation independent of rule dispatch |
