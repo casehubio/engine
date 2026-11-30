@@ -165,6 +165,7 @@
         <module>examples/wildfire-response-annotated</module>
         <module>annotations</module>
         <module>generator</module>
+        <module>goal-adapter</module>
         <module>eidos-routing</module>
         <module>work-adapter</module>
     </modules>
