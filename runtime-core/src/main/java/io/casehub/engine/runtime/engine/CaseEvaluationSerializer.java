@@ -165,6 +165,9 @@ public class CaseEvaluationSerializer
         gate.evictWhenDrained = true;
       } else {
         gates.remove(caseId, gate);
+        if (loader != null) {
+          loader.evict(caseId);
+        }
       }
     } finally {
       lifecycleLock.unlock();
@@ -211,10 +214,7 @@ public class CaseEvaluationSerializer
     try {
       runMutationHandler(mutation, caseInstance);
 
-      if (mutation
-          instanceof io.casehub.engine.common.internal.event.CaseMutation.StatusChange sc) {
-        gate.lastKnownStatus = sc.newStatus();
-      }
+      gate.lastKnownStatus = caseInstance.getState();
 
       if (mutation instanceof io.casehub.engine.common.internal.event.CaseMutation.Evaluation e
           && e.signalId() != null
@@ -394,6 +394,9 @@ public class CaseEvaluationSerializer
           gate.evaluating = false;
           if (gate.evictWhenDrained) {
             gates.remove(caseId, gate);
+            if (loader != null) {
+              loader.evict(caseId);
+            }
           }
           if (quiescenceTracker != null) {
             try {
@@ -439,6 +442,9 @@ public class CaseEvaluationSerializer
           gate.evaluating = false;
           if (gate.evictWhenDrained) {
             gates.remove(caseId, gate);
+            if (loader != null) {
+              loader.evict(caseId);
+            }
           }
           if (quiescenceTracker != null) {
             try {

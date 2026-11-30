@@ -120,6 +120,7 @@ class TerminalCleanupCoordinatorTest {
             Optional.empty(),
             Optional.empty(),
             evolutionTimerBackstop,
+            mock(io.casehub.engine.common.spi.scheduler.WorkerExecutionManager.class),
             quiescenceTracker,
             settlementTracker);
   }

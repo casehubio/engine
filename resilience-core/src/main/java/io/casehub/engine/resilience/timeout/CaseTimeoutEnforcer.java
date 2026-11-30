@@ -94,7 +94,7 @@ public class CaseTimeoutEnforcer {
   private void handleTimeout(CaseInstance caseInstance) {
     Instant now = Instant.now();
     String oldStatus = caseInstance.getState().name();
-    caseInstance.setState(CaseStatus.FAULTED);
+    caseInstance.trySetTerminalState(CaseStatus.FAULTED);
 
     EventLog eventLog = new EventLog();
     eventLog.setEventType(CaseHubEventType.CASE_FAULTED);

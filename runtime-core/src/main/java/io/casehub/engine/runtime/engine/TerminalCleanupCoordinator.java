@@ -30,6 +30,7 @@ import io.casehub.engine.common.internal.observation.RuleRegistry;
 import io.casehub.engine.common.internal.signal.SignalRegistry;
 import io.casehub.engine.common.internal.worker.scope.ScopedWorkerRegistry;
 import io.casehub.engine.common.spi.recovery.CompoundLockRegistry;
+import io.casehub.engine.common.spi.scheduler.WorkerExecutionManager;
 import io.casehub.engine.runtime.acl.WorkerGrantOrchestrator;
 import io.casehub.engine.runtime.convergence.ConvergenceDetector;
 import io.casehub.engine.runtime.engine.handler.ContextOutputApplier;
@@ -71,6 +72,7 @@ public class TerminalCleanupCoordinator {
   private final Optional<SwarmProgressTracker> swarmProgressTracker;
   private final Optional<SwarmProvisioner> swarmProvisioner;
   private final EvolutionTimerBackstop evolutionTimerBackstop;
+  private final WorkerExecutionManager workerExecutionManager;
   private final QuiescenceTracker quiescenceTracker;
   private final SignalSettlementTracker settlementTracker;
 
@@ -97,6 +99,7 @@ public class TerminalCleanupCoordinator {
       Optional<SwarmProgressTracker> swarmProgressTracker,
       Optional<SwarmProvisioner> swarmProvisioner,
       EvolutionTimerBackstop evolutionTimerBackstop,
+      WorkerExecutionManager workerExecutionManager,
       QuiescenceTracker quiescenceTracker,
       SignalSettlementTracker settlementTracker) {
     this.caseCompletionTracker = caseCompletionTracker;
@@ -121,6 +124,7 @@ public class TerminalCleanupCoordinator {
     this.swarmProgressTracker = swarmProgressTracker;
     this.swarmProvisioner = swarmProvisioner;
     this.evolutionTimerBackstop = evolutionTimerBackstop;
+    this.workerExecutionManager = workerExecutionManager;
     this.quiescenceTracker = quiescenceTracker;
     this.settlementTracker = settlementTracker;
   }
@@ -152,6 +156,8 @@ public class TerminalCleanupCoordinator {
                     caseId, caseInstance.tenancyId, caseInstance.getPendingActionGate().gateId()));
           }
         });
+    safeRun(
+        "workerExecutionManager", caseId, () -> workerExecutionManager.cancel(caseId, null, null));
     safeRun("schedulerService", caseId, () -> schedulerService.cancelAllTriggers(caseId));
     safeRun("scopedWorkerRegistry", caseId, () -> scopedWorkerRegistry.terminateByCase(caseId));
     safeRun("dataChannelRegistry", caseId, () -> dataChannelRegistry.closeByCase(caseId));

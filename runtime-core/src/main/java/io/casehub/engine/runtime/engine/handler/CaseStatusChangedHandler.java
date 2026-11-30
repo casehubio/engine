@@ -77,11 +77,17 @@ public class CaseStatusChangedHandler {
     final String oldStatus = event.oldStatus();
 
     if (newState.isTerminal()) {
-      if (!caseInstance.trySetTerminalState(newState)) {
+      boolean transitioned = caseInstance.trySetTerminalState(newState);
+      if (!transitioned && caseInstance.getState() != newState) {
         LOG.infof(
-            "Ignoring duplicate terminal transition for caseId=%s — already %s, rejecting %s",
+            "Ignoring conflicting terminal transition for caseId=%s — already %s, rejecting %s",
             caseInstance.getUuid(), caseInstance.getState(), newState);
         return;
+      }
+      if (!transitioned) {
+        LOG.infof(
+            "Terminal state already applied for caseId=%s — proceeding with cleanup",
+            caseInstance.getUuid());
       }
     } else {
       caseInstance.setState(newState);

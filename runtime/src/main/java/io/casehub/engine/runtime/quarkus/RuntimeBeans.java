@@ -395,6 +395,15 @@ public class RuntimeBeans {
 
   @Produces
   @ApplicationScoped
+  io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader(
+      CaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.cache.CaseInstanceCache caseInstanceCache) {
+    return new io.casehub.engine.runtime.engine.loader.CaseInstanceLoader(
+        caseInstanceRepository, caseInstanceCache);
+  }
+
+  @Produces
+  @ApplicationScoped
   CaseEvaluationSerializer caseEvaluationSerializer(
       QuiescenceTracker quiescenceTracker,
       SignalSettlementTracker settlementTracker,
@@ -445,6 +454,7 @@ public class RuntimeBeans {
       Instance<io.casehub.engine.runtime.stigmergy.SwarmProgressTracker> swarmProgressTracker,
       Instance<io.casehub.engine.runtime.stigmergy.SwarmProvisioner> swarmProvisioner,
       io.casehub.engine.runtime.improvement.EvolutionTimerBackstop evolutionTimerBackstop,
+      io.casehub.engine.common.spi.scheduler.WorkerExecutionManager workerExecutionManager,
       QuiescenceTracker quiescenceTracker,
       SignalSettlementTracker settlementTracker) {
     return new io.casehub.engine.runtime.engine.TerminalCleanupCoordinator(
@@ -480,6 +490,7 @@ public class RuntimeBeans {
             ? java.util.Optional.of(swarmProvisioner.get())
             : java.util.Optional.empty(),
         evolutionTimerBackstop,
+        workerExecutionManager,
         quiescenceTracker,
         settlementTracker);
   }
