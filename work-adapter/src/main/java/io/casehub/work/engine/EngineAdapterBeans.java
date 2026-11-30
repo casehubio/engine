@@ -196,7 +196,7 @@ public class EngineAdapterBeans {
   // --- CDI observers bridging to POJOs ---
 
   @Transactional
-  void onWorkItemLifecycle(@Observes WorkItemEvent event, WorkItemLifecycleAdapter adapter) {
+  void onWorkItemLifecycle(@ObservesAsync WorkItemEvent event, WorkItemLifecycleAdapter adapter) {
     adapter.onWorkItemLifecycle(event);
   }
 
