@@ -93,6 +93,10 @@ public interface WorkerExecutionManager {
     submit(eventLogId, instance, worker, capability, inputData);
   }
 
+  default boolean cancel(UUID caseId, String bindingName, UUID attemptId) {
+    return false;
+  }
+
   default boolean supportsRecovery() {
     return false;
   }

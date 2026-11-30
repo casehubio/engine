@@ -166,6 +166,9 @@ class MilestoneSLAOrchestratorTest {
     public void put(CaseInstance caseInstance) {}
 
     @Override
+    public void remove(UUID caseId) {}
+
+    @Override
     public void clear() {}
 
     @Override

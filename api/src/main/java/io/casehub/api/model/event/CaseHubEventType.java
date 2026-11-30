@@ -40,6 +40,7 @@ public enum CaseHubEventType {
   WORKER_OUTCOME_DECLINED, // worker ran correctly but declined the work (semantic boundary)
   WORKER_OUTCOME_FAILED, // worker ran correctly but could not complete (semantic failure)
   WORKER_OUTCOME_EXPIRED, // worker timed out (engine-internal or commitment expiration)
+  WORKER_COMPLETION_STALE, // completion for a superseded attempt — logged and discarded
 
   SCOPED_WORKER_OUTPUT, // scoped worker interim Success output applied to case context
 

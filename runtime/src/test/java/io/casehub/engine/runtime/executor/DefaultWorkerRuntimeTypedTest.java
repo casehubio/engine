@@ -104,6 +104,9 @@ class DefaultWorkerRuntimeTypedTest {
           public void put(CaseInstance i) {}
 
           @Override
+          public void remove(UUID id) {}
+
+          @Override
           public void clear() {}
 
           @Override

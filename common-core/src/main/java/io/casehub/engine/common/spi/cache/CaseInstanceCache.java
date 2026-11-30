@@ -25,6 +25,8 @@ public interface CaseInstanceCache {
 
   CaseInstance get(UUID caseId);
 
+  void remove(UUID caseId);
+
   void clear();
 
   List<CaseInstance> getAll();

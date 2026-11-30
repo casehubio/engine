@@ -38,6 +38,11 @@ public class CaseInstanceCacheImpl
   }
 
   @Override
+  public void remove(UUID caseId) {
+    cache.remove(caseId);
+  }
+
+  @Override
   public void clear() {
     cache.clear();
   }

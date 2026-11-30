@@ -85,6 +85,12 @@ public class JsonCollectionCaseInstanceCache implements CaseInstanceCache {
   }
 
   @Override
+  public void remove(UUID caseId) {
+    DataContext ctx = new DataContext(principal.tenancyId());
+    store.delete(ctx, APP_ID, COLLECTION, caseId.toString());
+  }
+
+  @Override
   public void clear() {
     DataContext ctx = new DataContext(principal.tenancyId());
     List<JsonNode> all = store.listAll(principal.tenancyId(), APP_ID, COLLECTION);
