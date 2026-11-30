@@ -37,6 +37,7 @@ public class CaseInstance {
   private long version = 0L;
   private CaseContext caseContext;
   private PropagationContext propagationContext;
+  private String rawPropagationContextJson;
   private String waitingForWorkId;
   private UUID parentPlanItemId;
   private CaseStatus state;
@@ -91,6 +92,14 @@ public class CaseInstance {
 
   public void setPropagationContext(PropagationContext propagationContext) {
     this.propagationContext = propagationContext;
+  }
+
+  public String getRawPropagationContextJson() {
+    return rawPropagationContextJson;
+  }
+
+  public void setRawPropagationContextJson(String rawPropagationContextJson) {
+    this.rawPropagationContextJson = rawPropagationContextJson;
   }
 
   public String getWaitingForWorkId() {

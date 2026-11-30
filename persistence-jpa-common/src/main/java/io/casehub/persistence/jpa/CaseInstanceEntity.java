@@ -104,4 +104,8 @@ public class CaseInstanceEntity {
   @Column(name = "context_snapshot", columnDefinition = "jsonb")
   @JdbcTypeCode(SqlTypes.JSON)
   public com.fasterxml.jackson.databind.JsonNode contextSnapshot;
+
+  @Column(name = "propagation_context", columnDefinition = "jsonb")
+  @JdbcTypeCode(SqlTypes.JSON)
+  public String propagationContext;
 }

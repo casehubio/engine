@@ -45,6 +45,7 @@ public final class CaseInstanceMapper {
     }
     instance.setPendingActionGate(PendingActionGateMapper.fromJson(entity.pendingActionGate));
     instance.setContextSnapshot(entity.contextSnapshot);
+    instance.setRawPropagationContextJson(entity.propagationContext);
     return instance;
   }
 
