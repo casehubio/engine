@@ -187,7 +187,8 @@ public class RuntimeManualConfig {
       BridgeResolver bridgeResolver,
       CaseDefinitionRegistry caseDefinitionRegistry,
       AgentMemoryRetriever agentMemoryRetriever,
-      @Value("${casehub.idempotency.window:#{null}}") Optional<Duration> idempotencyWindow) {
+      @Value("${casehub.idempotency.window:#{null}}") Optional<Duration> idempotencyWindow,
+      io.casehub.engine.runtime.engine.CaseEvaluationSerializer caseMutationSubmitter) {
     return new WorkerScheduleEventHandler(
         workflowExecutionManager,
         workerExecutionGuard,
@@ -200,7 +201,8 @@ public class RuntimeManualConfig {
         bridgeResolver,
         caseDefinitionRegistry,
         agentMemoryRetriever,
-        idempotencyWindow);
+        idempotencyWindow,
+        caseMutationSubmitter);
   }
 
   @Bean

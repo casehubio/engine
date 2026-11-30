@@ -81,6 +81,7 @@ public class WorkerScheduleEventHandler {
   private final CaseDefinitionRegistry caseDefinitionRegistry;
   private final AgentMemoryRetriever agentMemoryRetriever;
   private final Optional<Duration> idempotencyWindow;
+  private final io.casehub.engine.common.spi.CaseMutationSubmitter caseMutationSubmitter;
 
   public WorkerScheduleEventHandler(
       WorkerExecutionManager workflowExecutionManager,
@@ -94,7 +95,8 @@ public class WorkerScheduleEventHandler {
       BridgeResolver bridgeResolver,
       CaseDefinitionRegistry caseDefinitionRegistry,
       AgentMemoryRetriever agentMemoryRetriever,
-      Optional<Duration> idempotencyWindow) {
+      Optional<Duration> idempotencyWindow,
+      io.casehub.engine.common.spi.CaseMutationSubmitter caseMutationSubmitter) {
     this.workflowExecutionManager = workflowExecutionManager;
     this.workerExecutionGuard = workerExecutionGuard;
     this.quiescenceTracker = quiescenceTracker;
@@ -107,6 +109,7 @@ public class WorkerScheduleEventHandler {
     this.caseDefinitionRegistry = caseDefinitionRegistry;
     this.agentMemoryRetriever = agentMemoryRetriever;
     this.idempotencyWindow = idempotencyWindow;
+    this.caseMutationSubmitter = caseMutationSubmitter;
   }
 
   private static String serialize(final Object value) {
@@ -220,15 +223,23 @@ public class WorkerScheduleEventHandler {
             && "REINVOKED".equals(eventLog.getMetadata().get("executionMode").asText());
     ScheduleAction action =
         isReinvoked ? ScheduleAction.createNew() : decideAction(existing, inputDataHash);
+
+    UUID attemptId = UUID.randomUUID();
+    ((com.fasterxml.jackson.databind.node.ObjectNode) eventLog.getMetadata())
+        .put("attemptId", attemptId.toString());
+
     Long eventLogId = executeAction(action, eventLog, instance, worker, capability);
+    if (eventLogId != null) {
+      caseMutationSubmitter.registerAttempt(instance.getUuid(), bindingName, attemptId);
+    }
     if (eventLogId == null) {
       quiescenceTracker.onWorkerCompleted(instance.getUuid());
     }
     submitIfNeeded(eventLogId, instance, worker, capability, inputData, bindingName);
 
     LOG.infof(
-        "WorkerScheduleEvent processed: caseId=%s worker=%s capability=%s",
-        instance.getUuid(), worker.name(), capability.name());
+        "WorkerScheduleEvent processed: caseId=%s worker=%s capability=%s attemptId=%s",
+        instance.getUuid(), worker.name(), capability.name(), attemptId);
   }
 
   private EventLog buildEventLog(

@@ -806,7 +806,8 @@ public class RuntimeBeans {
       CaseDefinitionRegistry caseDefinitionRegistry,
       AgentMemoryRetriever agentMemoryRetriever,
       @org.eclipse.microprofile.config.inject.ConfigProperty(name = "casehub.idempotency.window")
-          java.util.Optional<java.time.Duration> idempotencyWindow) {
+          java.util.Optional<java.time.Duration> idempotencyWindow,
+      CaseEvaluationSerializer caseMutationSubmitter) {
     return new WorkerScheduleEventHandler(
         workflowExecutionManager,
         workerExecutionGuard,
@@ -819,7 +820,8 @@ public class RuntimeBeans {
         bridgeResolver,
         caseDefinitionRegistry,
         agentMemoryRetriever,
-        idempotencyWindow);
+        idempotencyWindow,
+        caseMutationSubmitter);
   }
 
   @Produces
