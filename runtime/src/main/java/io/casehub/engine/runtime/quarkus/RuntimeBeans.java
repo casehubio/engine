@@ -395,8 +395,22 @@ public class RuntimeBeans {
 
   @Produces
   @ApplicationScoped
-  CaseEvaluationSerializer caseEvaluationSerializer(QuiescenceTracker quiescenceTracker) {
-    return new CaseEvaluationSerializer(quiescenceTracker);
+  CaseEvaluationSerializer caseEvaluationSerializer(
+      QuiescenceTracker quiescenceTracker,
+      SignalSettlementTracker settlementTracker,
+      io.casehub.engine.runtime.engine.loader.CaseInstanceLoader loader,
+      io.casehub.engine.runtime.engine.TerminalCleanupCoordinator terminalCleanupCoordinator,
+      EventDispatcher eventDispatcher,
+      CaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.EventLogRepository eventLogRepository) {
+    return new CaseEvaluationSerializer(
+        quiescenceTracker,
+        settlementTracker,
+        loader,
+        terminalCleanupCoordinator,
+        eventDispatcher,
+        caseInstanceRepository,
+        eventLogRepository);
   }
 
   @Produces

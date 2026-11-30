@@ -25,11 +25,20 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jboss.logging.Logger;
 
-public class CaseEvaluationSerializer implements io.casehub.engine.common.spi.Resettable {
+public class CaseEvaluationSerializer
+    implements io.casehub.engine.common.spi.CaseMutationSubmitter,
+        io.casehub.engine.common.spi.Resettable {
 
   private static final Logger LOG = Logger.getLogger(CaseEvaluationSerializer.class);
+  private static final int MAX_TRANSIENT_RETRIES = 3;
 
   private final QuiescenceTracker quiescenceTracker;
+  private final SignalSettlementTracker settlementTracker;
+  private final io.casehub.engine.runtime.engine.loader.CaseInstanceLoader loader;
+  private final TerminalCleanupCoordinator terminalCleanupCoordinator;
+  private final io.casehub.api.spi.event.EventDispatcher eventDispatcher;
+  private final io.casehub.engine.common.spi.CaseInstanceRepository caseInstanceRepository;
+  private final io.casehub.engine.common.spi.EventLogRepository eventLogRepository;
 
   private final ConcurrentHashMap<UUID, CaseGate> gates = new ConcurrentHashMap<>();
   private final ReentrantLock lifecycleLock = new ReentrantLock(true);
@@ -38,9 +47,76 @@ public class CaseEvaluationSerializer implements io.casehub.engine.common.spi.Re
   private boolean resetting;
 
   public CaseEvaluationSerializer(QuiescenceTracker quiescenceTracker) {
-    this.quiescenceTracker = quiescenceTracker;
+    this(quiescenceTracker, null, null, null, null, null, null);
   }
 
+  public CaseEvaluationSerializer(
+      QuiescenceTracker quiescenceTracker,
+      SignalSettlementTracker settlementTracker,
+      io.casehub.engine.runtime.engine.loader.CaseInstanceLoader loader,
+      TerminalCleanupCoordinator terminalCleanupCoordinator,
+      io.casehub.api.spi.event.EventDispatcher eventDispatcher,
+      io.casehub.engine.common.spi.CaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.EventLogRepository eventLogRepository) {
+    this.quiescenceTracker = quiescenceTracker;
+    this.settlementTracker = settlementTracker;
+    this.loader = loader;
+    this.terminalCleanupCoordinator = terminalCleanupCoordinator;
+    this.eventDispatcher = eventDispatcher;
+    this.caseInstanceRepository = caseInstanceRepository;
+    this.eventLogRepository = eventLogRepository;
+  }
+
+  @Override
+  public io.casehub.engine.common.internal.event.MutationResult submit(
+      io.casehub.engine.common.internal.event.CaseMutation mutation) {
+    UUID caseId = mutation.caseId();
+    CaseGate gate;
+    boolean runNow = false;
+    lifecycleLock.lock();
+    try {
+      while (resetting) {
+        evaluationsDrained.awaitUninterruptibly();
+      }
+      gate = gates.computeIfAbsent(caseId, CaseGate::new);
+      if (gate.evaluating) {
+        gate.pendingMutations.addLast(mutation);
+        if (mutation instanceof io.casehub.engine.common.internal.event.CaseMutation.Evaluation e
+            && e.signalId() != null) {
+          gate.pendingSignalIds.add(e.signalId());
+        }
+        return new io.casehub.engine.common.internal.event.MutationResult.Queued(caseId);
+      }
+      gate.evaluating = true;
+      activeEvaluations++;
+      runNow = true;
+    } finally {
+      lifecycleLock.unlock();
+    }
+
+    io.casehub.engine.common.internal.event.MutationResult result = null;
+    if (runNow) {
+      try {
+        result = executeMutation(gate, mutation);
+      } finally {
+        drainPendingMutations(caseId, gate);
+      }
+    }
+    return result;
+  }
+
+  @Override
+  public void registerAttempt(UUID caseId, String bindingName, UUID attemptId) {
+    lifecycleLock.lock();
+    try {
+      CaseGate gate = gates.computeIfAbsent(caseId, CaseGate::new);
+      gate.currentAttempts.put(bindingName, attemptId);
+    } finally {
+      lifecycleLock.unlock();
+    }
+  }
+
+  @Deprecated
   public Set<UUID> submit(UUID caseId, Runnable evaluator, UUID signalId) {
     CaseGate gate;
     boolean runNow = false;
@@ -111,16 +187,245 @@ public class CaseEvaluationSerializer implements io.casehub.engine.common.spi.Re
     }
   }
 
+  private io.casehub.engine.common.internal.event.MutationResult executeMutation(
+      CaseGate gate, io.casehub.engine.common.internal.event.CaseMutation mutation) {
+    UUID caseId = mutation.caseId();
+
+    io.casehub.engine.common.internal.event.MutationResult preCheck = preValidate(gate, mutation);
+    if (preCheck != null) {
+      return preCheck;
+    }
+
+    io.casehub.engine.common.internal.model.CaseInstance caseInstance =
+        loader.require(caseId, mutation.tenancyId());
+    if (gate.lastKnownStatus == null) {
+      gate.lastKnownStatus = caseInstance.getState();
+    }
+
+    io.casehub.engine.common.internal.event.MutationResult postLoadCheck =
+        preValidate(gate, mutation);
+    if (postLoadCheck != null) {
+      return postLoadCheck;
+    }
+
+    try {
+      runMutationHandler(mutation, caseInstance);
+
+      if (mutation
+          instanceof io.casehub.engine.common.internal.event.CaseMutation.StatusChange sc) {
+        gate.lastKnownStatus = sc.newStatus();
+      }
+
+      if (mutation instanceof io.casehub.engine.common.internal.event.CaseMutation.Evaluation e
+          && e.signalId() != null
+          && settlementTracker != null) {
+        settlementTracker.markFullyDispatched(e.signalId());
+      }
+
+      return buildSuccessResult(mutation);
+    } catch (io.casehub.engine.common.internal.model.CaseTerminatedException e) {
+      LOG.infof("Terminal race for caseId=%s: %s", caseId, e.getMessage());
+      return buildSuccessResult(mutation);
+    } catch (Exception e) {
+      LOG.errorf(e, "Core path failure for caseId=%s, faulting case", caseId);
+      faultCase(gate, caseInstance, mutation.tenancyId(), e);
+      return buildSuccessResult(mutation);
+    }
+  }
+
+  private io.casehub.engine.common.internal.event.MutationResult preValidate(
+      CaseGate gate, io.casehub.engine.common.internal.event.CaseMutation mutation) {
+    if (mutation instanceof io.casehub.engine.common.internal.event.CaseMutation.Completion c) {
+      UUID current = gate.currentAttempts.get(c.bindingName());
+      if (current != null && !current.equals(c.attemptId())) {
+        LOG.infof(
+            "Stale completion for caseId=%s binding=%s: attempt=%s, current=%s",
+            c.caseId(), c.bindingName(), c.attemptId(), current);
+        return new io.casehub.engine.common.internal.event.MutationResult.CompletionResult(
+            false, c.attemptId());
+      }
+    }
+
+    if (mutation instanceof io.casehub.engine.common.internal.event.CaseMutation.Timeout t) {
+      UUID current = gate.currentAttempts.get(t.bindingName());
+      if (current != null && !current.equals(t.attemptId())) {
+        return new io.casehub.engine.common.internal.event.MutationResult.TimeoutResult(false);
+      }
+    }
+
+    if (mutation instanceof io.casehub.engine.common.internal.event.CaseMutation.StatusChange sc) {
+      if (sc.expectedOldStatus() != null
+          && gate.lastKnownStatus != null
+          && sc.expectedOldStatus() != gate.lastKnownStatus) {
+        return new io.casehub.engine.common.internal.event.MutationResult.Rejected(
+            "state mismatch: expected "
+                + sc.expectedOldStatus()
+                + ", actual "
+                + gate.lastKnownStatus);
+      }
+    }
+
+    if (gate.lastKnownStatus != null
+        && gate.lastKnownStatus.isTerminal()
+        && !(mutation
+            instanceof io.casehub.engine.common.internal.event.CaseMutation.StatusChange)) {
+      return new io.casehub.engine.common.internal.event.MutationResult.Rejected(
+          "case is terminal: " + gate.lastKnownStatus);
+    }
+
+    return null;
+  }
+
+  private void faultCase(
+      CaseGate gate,
+      io.casehub.engine.common.internal.model.CaseInstance caseInstance,
+      String tenancyId,
+      Exception cause) {
+    caseInstance.trySetTerminalState(io.casehub.api.model.CaseStatus.FAULTED);
+    gate.lastKnownStatus = io.casehub.api.model.CaseStatus.FAULTED;
+
+    if (caseInstanceRepository != null) {
+      try {
+        io.casehub.engine.common.internal.history.EventLog eventLog =
+            new io.casehub.engine.common.internal.history.EventLog();
+        eventLog.setCaseId(caseInstance.getUuid());
+        eventLog.setEventType(io.casehub.api.model.event.CaseHubEventType.CASE_FAULTED);
+        eventLog.setStreamType(io.casehub.api.model.event.EventStreamType.CASE);
+        eventLog.setTimestamp(java.time.Instant.now());
+        com.fasterxml.jackson.databind.node.ObjectNode metadata =
+            io.casehub.engine.common.internal.utils.EngineMappers.defaultMapper()
+                .createObjectNode()
+                .put("cause", cause.getMessage());
+        eventLog.setMetadata(metadata);
+        caseInstanceRepository.updateStateAndAppendEvent(caseInstance, eventLog, tenancyId);
+      } catch (Exception e) {
+        LOG.errorf(e, "Failed to persist FAULTED state for caseId=%s", caseInstance.getUuid());
+      }
+    }
+
+    if (terminalCleanupCoordinator != null) {
+      try {
+        terminalCleanupCoordinator.cleanup(
+            caseInstance.getUuid(), caseInstance, io.casehub.api.model.CaseStatus.FAULTED);
+      } catch (Exception e) {
+        LOG.errorf(e, "Terminal cleanup failed for caseId=%s", caseInstance.getUuid());
+      }
+    }
+
+    if (eventDispatcher != null) {
+      try {
+        eventDispatcher.dispatch(
+            new io.casehub.engine.common.internal.event.CaseStatusChanged(
+                caseInstance,
+                caseInstance.getState().name(),
+                io.casehub.api.model.CaseStatus.FAULTED.name()));
+      } catch (Exception e) {
+        LOG.warnf(
+            e,
+            "Failed to dispatch CaseStatusChanged for faulted caseId=%s",
+            caseInstance.getUuid());
+      }
+    }
+  }
+
+  private void runMutationHandler(
+      io.casehub.engine.common.internal.event.CaseMutation mutation,
+      io.casehub.engine.common.internal.model.CaseInstance caseInstance) {
+    switch (mutation) {
+      case io.casehub.engine.common.internal.event.CaseMutation.Evaluation e ->
+          e.evaluator().accept(caseInstance);
+      case io.casehub.engine.common.internal.event.CaseMutation.Completion c ->
+          c.handler().accept(caseInstance);
+      case io.casehub.engine.common.internal.event.CaseMutation.StatusChange s ->
+          s.handler().accept(caseInstance);
+      case io.casehub.engine.common.internal.event.CaseMutation.Timeout t ->
+          t.handler().accept(caseInstance);
+      case io.casehub.engine.common.internal.event.CaseMutation.SignalApply s ->
+          s.handler().accept(caseInstance);
+      case io.casehub.engine.common.internal.event.CaseMutation.GateResolution g ->
+          g.handler().accept(caseInstance);
+    }
+  }
+
+  private io.casehub.engine.common.internal.event.MutationResult buildSuccessResult(
+      io.casehub.engine.common.internal.event.CaseMutation mutation) {
+    return switch (mutation) {
+      case io.casehub.engine.common.internal.event.CaseMutation.Evaluation e ->
+          new io.casehub.engine.common.internal.event.MutationResult.EvaluationResult(Set.of());
+      case io.casehub.engine.common.internal.event.CaseMutation.Completion c ->
+          new io.casehub.engine.common.internal.event.MutationResult.CompletionResult(
+              true, c.attemptId());
+      case io.casehub.engine.common.internal.event.CaseMutation.StatusChange s ->
+          new io.casehub.engine.common.internal.event.MutationResult.StatusChangeResult(
+              true, s.expectedOldStatus());
+      case io.casehub.engine.common.internal.event.CaseMutation.Timeout t ->
+          new io.casehub.engine.common.internal.event.MutationResult.TimeoutResult(true);
+      case io.casehub.engine.common.internal.event.CaseMutation.SignalApply s ->
+          new io.casehub.engine.common.internal.event.MutationResult.SignalResult(true);
+      case io.casehub.engine.common.internal.event.CaseMutation.GateResolution g ->
+          new io.casehub.engine.common.internal.event.MutationResult.GateResult(true);
+    };
+  }
+
+  private void drainPendingMutations(UUID caseId, CaseGate gate) {
+    while (true) {
+      io.casehub.engine.common.internal.event.CaseMutation next;
+      Runnable legacyNext;
+      lifecycleLock.lock();
+      try {
+        next = gate.pendingMutations.pollFirst();
+        if (next == null) {
+          legacyNext = gate.pendingEvaluators.pollFirst();
+        } else {
+          legacyNext = null;
+        }
+
+        if (next == null && legacyNext == null) {
+          gate.evaluating = false;
+          if (gate.evictWhenDrained) {
+            gates.remove(caseId, gate);
+          }
+          if (quiescenceTracker != null) {
+            try {
+              quiescenceTracker.onEvaluationDrained(caseId);
+            } catch (Exception e) {
+              LOG.warnf(e, "Failed to report drained evaluation for caseId=%s", caseId);
+            }
+          }
+          activeEvaluations--;
+          if (activeEvaluations == 0) {
+            evaluationsDrained.signalAll();
+          }
+          return;
+        }
+      } finally {
+        lifecycleLock.unlock();
+      }
+
+      if (next != null) {
+        executeMutation(gate, next);
+      } else {
+        runEvaluator(caseId, legacyNext, true);
+      }
+    }
+  }
+
   private Set<UUID> drainPending(UUID caseId, CaseGate gate) {
     Set<UUID> accumulated = new HashSet<>();
     while (true) {
       Runnable next;
+      io.casehub.engine.common.internal.event.CaseMutation mutationNext;
       lifecycleLock.lock();
       try {
         next = gate.pendingEvaluators.pollFirst();
+        if (next == null) {
+          mutationNext = gate.pendingMutations.pollFirst();
+        } else {
+          mutationNext = null;
+        }
         accumulated.addAll(gate.pendingSignalIds);
         gate.pendingSignalIds.clear();
-        if (next == null) {
+        if (next == null && mutationNext == null) {
           gate.evaluating = false;
           if (gate.evictWhenDrained) {
             gates.remove(caseId, gate);
@@ -141,7 +446,11 @@ public class CaseEvaluationSerializer implements io.casehub.engine.common.spi.Re
       } finally {
         lifecycleLock.unlock();
       }
-      runEvaluator(caseId, next, true);
+      if (next != null) {
+        runEvaluator(caseId, next, true);
+      } else {
+        executeMutation(gate, mutationNext);
+      }
     }
   }
 
@@ -156,7 +465,11 @@ public class CaseEvaluationSerializer implements io.casehub.engine.common.spi.Re
   private static final class CaseGate {
     final UUID caseId;
     final Deque<Runnable> pendingEvaluators = new ArrayDeque<>();
+    final Deque<io.casehub.engine.common.internal.event.CaseMutation> pendingMutations =
+        new ArrayDeque<>();
     final Set<UUID> pendingSignalIds = new HashSet<>();
+    final java.util.Map<String, UUID> currentAttempts = new java.util.HashMap<>();
+    io.casehub.api.model.CaseStatus lastKnownStatus;
     boolean evaluating;
     boolean evictWhenDrained;
 
