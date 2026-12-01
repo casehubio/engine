@@ -66,10 +66,7 @@ public class McpWorkerFunctionHandler implements WorkerFunctionHandler {
       final WorkerContext context,
       final ExecutionMetadata metadata) {
     final McpWorkerFunction mcp = (McpWorkerFunction) worker.function();
-    final int timeoutMs =
-        worker.executionPolicy().timeoutMs() != null
-            ? worker.executionPolicy().timeoutMs()
-            : 30_000;
+    final int timeoutMs = worker.executionPolicy().timeoutMs();
     final Map<String, Object> input =
         inputData instanceof Map ? (Map<String, Object>) inputData : Map.of();
 

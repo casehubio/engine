@@ -81,10 +81,7 @@ public class ReActWorkerFunctionHandler implements WorkerFunctionHandler {
       ExecutionMetadata metadata) {
 
     var reactFn = (ReActWorkerFunction) worker.function();
-    int timeoutMs =
-        worker.executionPolicy().timeoutMs() != null
-            ? worker.executionPolicy().timeoutMs()
-            : 30_000;
+    int timeoutMs = worker.executionPolicy().timeoutMs();
     var future = executor.submit(() -> executeLoop(reactFn, inputData, context, metadata));
 
     try {

@@ -90,10 +90,7 @@ public class FlowWorkerFunctionHandler implements WorkerFunctionHandler {
       final WorkerContext context,
       final ExecutionMetadata metadata) {
     final SWFWorkerFunction swf = (SWFWorkerFunction) worker.function();
-    final int timeoutMs =
-        worker.executionPolicy().timeoutMs() != null
-            ? worker.executionPolicy().timeoutMs()
-            : 30_000;
+    final int timeoutMs = worker.executionPolicy().timeoutMs();
     final Map<String, Object> mapInput = (Map<String, Object>) inputData;
 
     Workflow effectiveWorkflow = swf.workflow();
