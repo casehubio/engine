@@ -18,6 +18,7 @@ package io.casehub.engine.runtime.restart;
 import io.casehub.persistence.jpa.RlsPolicySetup;
 import io.casehub.persistence.jpa.TenantContextManager;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -25,7 +26,11 @@ import jakarta.persistence.EntityManager;
 /**
  * Replaces {@code PersistenceProducers} when running under H2 (which does not support PostgreSQL
  * RLS or {@code SET LOCAL}). The original producer is excluded via {@link JpaRestartTestProfile}.
+ *
+ * <p>An alternative without priority: only {@link JpaRestartTestProfile} enables it, so other
+ * Quarkus tests in this module keep {@code PersistenceProducers} and see no ambiguity.
  */
+@Alternative
 @ApplicationScoped
 public class H2PersistenceProducers {
 
