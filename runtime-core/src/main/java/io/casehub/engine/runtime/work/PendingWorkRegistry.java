@@ -93,6 +93,28 @@ public class PendingWorkRegistry implements io.casehub.engine.common.spi.Resetta
     }
   }
 
+  public void completeExceptionallyForCase(java.util.UUID caseId) {
+    String prefix = caseId.toString() + ":";
+    lock.lock();
+    try {
+      var keysToRemove = pending.keySet().stream().filter(k -> k.startsWith(prefix)).toList();
+      for (String key : keysToRemove) {
+        List<CompletableFuture<WorkResult>> futures = pending.remove(key);
+        if (futures != null) {
+          for (CompletableFuture<WorkResult> future : futures) {
+            future.completeExceptionally(
+                new io.casehub.engine.common.internal.model.CaseTerminatedException(caseId, null));
+          }
+          LOG.debugf(
+              "Completed %d orphaned future(s) for terminated case %s (key=%s)",
+              futures.size(), caseId, key);
+        }
+      }
+    } finally {
+      lock.unlock();
+    }
+  }
+
   @Override
   public void reset() {
     lock.lock();

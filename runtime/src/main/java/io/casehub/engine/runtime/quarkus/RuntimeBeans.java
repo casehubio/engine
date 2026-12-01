@@ -456,7 +456,8 @@ public class RuntimeBeans {
       io.casehub.engine.runtime.improvement.EvolutionTimerBackstop evolutionTimerBackstop,
       io.casehub.engine.common.spi.scheduler.WorkerExecutionManager workerExecutionManager,
       QuiescenceTracker quiescenceTracker,
-      SignalSettlementTracker settlementTracker) {
+      SignalSettlementTracker settlementTracker,
+      io.casehub.engine.runtime.work.PendingWorkRegistry pendingWorkRegistry) {
     return new io.casehub.engine.runtime.engine.TerminalCleanupCoordinator(
         caseCompletionTracker,
         caseChannelProvider,
@@ -492,7 +493,8 @@ public class RuntimeBeans {
         evolutionTimerBackstop,
         workerExecutionManager,
         quiescenceTracker,
-        settlementTracker);
+        settlementTracker,
+        pendingWorkRegistry);
   }
 
   @Produces

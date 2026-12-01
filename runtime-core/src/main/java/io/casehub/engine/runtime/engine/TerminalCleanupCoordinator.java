@@ -75,6 +75,7 @@ public class TerminalCleanupCoordinator {
   private final WorkerExecutionManager workerExecutionManager;
   private final QuiescenceTracker quiescenceTracker;
   private final SignalSettlementTracker settlementTracker;
+  private final io.casehub.engine.runtime.work.PendingWorkRegistry pendingWorkRegistry;
 
   public TerminalCleanupCoordinator(
       CaseCompletionTracker caseCompletionTracker,
@@ -101,7 +102,8 @@ public class TerminalCleanupCoordinator {
       EvolutionTimerBackstop evolutionTimerBackstop,
       WorkerExecutionManager workerExecutionManager,
       QuiescenceTracker quiescenceTracker,
-      SignalSettlementTracker settlementTracker) {
+      SignalSettlementTracker settlementTracker,
+      io.casehub.engine.runtime.work.PendingWorkRegistry pendingWorkRegistry) {
     this.caseCompletionTracker = caseCompletionTracker;
     this.caseChannelProvider = caseChannelProvider;
     this.workerGrantOrchestrator = workerGrantOrchestrator;
@@ -127,6 +129,7 @@ public class TerminalCleanupCoordinator {
     this.workerExecutionManager = workerExecutionManager;
     this.quiescenceTracker = quiescenceTracker;
     this.settlementTracker = settlementTracker;
+    this.pendingWorkRegistry = pendingWorkRegistry;
   }
 
   public void cleanup(UUID caseId, CaseInstance caseInstance, CaseStatus terminalStatus) {
@@ -191,6 +194,10 @@ public class TerminalCleanupCoordinator {
             mctx.close();
           }
         });
+    safeRun(
+        "pendingWorkRegistry",
+        caseId,
+        () -> pendingWorkRegistry.completeExceptionallyForCase(caseId));
     safeRun("quiescenceTracker", caseId, () -> quiescenceTracker.onEvaluationDrained(caseId));
     safeRun("settlementTracker", caseId, () -> settlementTracker.completePendingWithError(caseId));
   }

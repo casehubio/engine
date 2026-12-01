@@ -841,6 +841,12 @@ public class WorkflowExecutionCompletedHandler {
               throw new IllegalStateException("Completed should not reach handleSemanticFailure");
         };
     workerStatusListener.onWorkerCompleted(worker.name(), workResult);
+    caseResumptionService.resumeIfWaiting(
+        caseInstance,
+        event.idempotency(),
+        worker.name(),
+        null,
+        io.casehub.api.model.event.CaseHubEventType.WORK_COMPLETED);
 
     lifecycleEventConsumer.accept(
         CaseLifecycleEvent.of(
