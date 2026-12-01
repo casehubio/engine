@@ -25,7 +25,8 @@ import java.util.List;
 import java.util.Optional;
 import org.jboss.logging.Logger;
 
-public class HumanTaskRecoveryService {
+public class HumanTaskRecoveryService
+    implements io.casehub.engine.common.spi.StartupRecoveryParticipant {
 
   private static final Logger LOG = Logger.getLogger(HumanTaskRecoveryService.class);
 
@@ -40,6 +41,16 @@ public class HumanTaskRecoveryService {
     this.planItemStore = planItemStore;
     this.workItemCreator = workItemCreator;
     this.applier = applier;
+  }
+
+  @Override
+  public int priority() {
+    return 25;
+  }
+
+  @Override
+  public void recover() {
+    init();
   }
 
   public void init() {
