@@ -20,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.casehub.api.context.ContextLayer;
 import io.casehub.api.model.CaseStatus;
+import io.casehub.api.model.SignalRejectedException;
 import io.casehub.api.model.event.CaseHubEventType;
 import io.casehub.api.model.event.EventStreamType;
 import io.casehub.engine.common.internal.event.BulkSignalReceivedEvent;
@@ -90,6 +91,8 @@ public class SignalReceivedEventHandler {
         return;
       }
       applySignal(instance, event);
+    } catch (SignalRejectedException e) {
+      throw e;
     } catch (Exception e) {
       LOG.errorf(
           e, "Failed to process signal path='%s' for caseId=%s", event.path(), event.caseId());
@@ -103,6 +106,8 @@ public class SignalReceivedEventHandler {
         return;
       }
       applyBulkSignal(instance, event);
+    } catch (SignalRejectedException e) {
+      throw e;
     } catch (Exception e) {
       LOG.errorf(e, "Failed to process bulk signal for caseId=%s", event.caseId());
     }
@@ -117,6 +122,8 @@ public class SignalReceivedEventHandler {
         return;
       }
       applyTypedSignal(instance, event);
+    } catch (SignalRejectedException e) {
+      throw e;
     } catch (Exception e) {
       LOG.errorf(
           e,
@@ -137,6 +144,10 @@ public class SignalReceivedEventHandler {
       return cached;
     }
     if (state != CaseStatus.STARTING) {
+      if (state.isTerminal()) {
+        throw new SignalRejectedException(
+            "Signal '" + label + "' rejected — case " + caseId + " is in terminal state: " + state);
+      }
       LOG.warnf("Ignoring signal '%s' for caseId=%s — case is %s", label, caseId, state);
       return null;
     }
@@ -160,6 +171,15 @@ public class SignalReceivedEventHandler {
         return cached;
       }
       if (state != CaseStatus.STARTING) {
+        if (state.isTerminal()) {
+          throw new SignalRejectedException(
+              "Signal '"
+                  + label
+                  + "' rejected — case "
+                  + caseId
+                  + " is in terminal state: "
+                  + state);
+        }
         LOG.warnf("Ignoring signal '%s' for caseId=%s — case is %s", label, caseId, state);
         return null;
       }

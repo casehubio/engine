@@ -15,6 +15,7 @@
  */
 package io.casehub.engine;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -26,6 +27,7 @@ import io.casehub.api.model.ContextChangeTrigger;
 import io.casehub.api.model.Goal;
 import io.casehub.api.model.GoalExpression;
 import io.casehub.api.model.GoalKind;
+import io.casehub.api.model.SignalRejectedException;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
@@ -278,20 +280,16 @@ public class SignalDedupExtendedTest {
               assertEquals(CaseStatus.COMPLETED, caseInstanceCache.get(caseId).getState());
             });
 
-    // Signal a DIFFERENT value — context would change, but the case ignores it
-    goalBean.signal(caseId, "event", Map.of("type", "POST_COMPLETION"));
+    // Signal a DIFFERENT value — case is terminal, so it must throw
+    assertThatThrownBy(() -> goalBean.signal(caseId, "event", Map.of("type", "POST_COMPLETION")))
+        .isInstanceOf(SignalRejectedException.class)
+        .hasMessageContaining("terminal");
 
-    await()
-        .during(2, TimeUnit.SECONDS)
-        .atMost(3, TimeUnit.SECONDS)
-        .untilAsserted(
-            () ->
-                assertEquals(
-                    1,
-                    SignalDedupWithGoalBean.runCountById
-                        .getOrDefault(id, new AtomicInteger())
-                        .get(),
-                    "Worker must not run after case is COMPLETED"));
+    // Worker must not have run again
+    assertEquals(
+        1,
+        SignalDedupWithGoalBean.runCountById.getOrDefault(id, new AtomicInteger()).get(),
+        "Worker must not run after case is COMPLETED");
   }
 
   /**
