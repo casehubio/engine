@@ -23,7 +23,6 @@ import io.casehub.platform.api.data.DataCollection;
 import io.casehub.platform.api.data.DataContext;
 import io.casehub.platform.api.data.DataStoreException;
 import io.casehub.platform.api.data.Filter;
-import io.casehub.platform.api.data.FilterOp;
 import io.casehub.platform.api.data.MergeStrategy;
 import io.casehub.platform.api.data.Query;
 import io.casehub.platform.api.data.QueryResult;
@@ -323,20 +322,39 @@ public class SqliteDocumentDataCollection implements DataCollection {
   }
 
   private boolean matchesFilter(ObjectNode node, Filter filter) {
-    JsonNode fieldValue = node.get(filter.field());
-    if (filter.op() == FilterOp.EXISTS) {
+    com.fasterxml.jackson.databind.JsonNode fieldValue = node.get(filter.field());
+    if (filter.op() == io.casehub.platform.api.data.FilterOp.EXISTS) {
       return fieldValue != null && !fieldValue.isNull();
     }
     if (fieldValue == null || fieldValue.isNull()) {
       return false;
     }
     String actual = fieldValue.asText();
+    String expected = filter.value().toString();
     return switch (filter.op()) {
-      case EQ -> actual.equals(filter.value().toString());
-      case NEQ -> !actual.equals(filter.value().toString());
-      case CONTAINS -> actual.contains(filter.value().toString());
-      default -> true;
+      case EQ -> actual.equals(expected);
+      case NEQ -> !actual.equals(expected);
+      case GT -> compareValues(actual, expected) > 0;
+      case GTE -> compareValues(actual, expected) >= 0;
+      case LT -> compareValues(actual, expected) < 0;
+      case LTE -> compareValues(actual, expected) <= 0;
+      case CONTAINS -> actual.contains(expected);
+      case IN -> {
+        if (filter.value() instanceof java.util.Collection<?> c) {
+          yield c.stream().anyMatch(v -> actual.equals(v.toString()));
+        }
+        yield false;
+      }
+      default -> throw new UnsupportedOperationException("Unsupported filter op: " + filter.op());
     };
+  }
+
+  private static int compareValues(String a, String b) {
+    try {
+      return Double.compare(Double.parseDouble(a), Double.parseDouble(b));
+    } catch (NumberFormatException e) {
+      return a.compareTo(b);
+    }
   }
 
   private ObjectNode applyMerge(ObjectNode existing, ObjectNode changes, MergeStrategy strategy) {

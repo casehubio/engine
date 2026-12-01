@@ -29,7 +29,6 @@ import io.casehub.platform.api.data.SortDirection;
 import io.casehub.platform.api.data.SortField;
 import io.casehub.platform.api.data.VersionConflictException;
 import java.time.Instant;
-import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -202,18 +201,31 @@ public class InMemoryDataCollection implements DataCollection {
     }
 
     String actual = fieldValue.asText();
+    String expected = filter.value().toString();
     return switch (filter.op()) {
-      case EQ -> actual.equals(filter.value().toString());
-      case NEQ -> !actual.equals(filter.value().toString());
-      case CONTAINS -> actual.contains(filter.value().toString());
+      case EQ -> actual.equals(expected);
+      case NEQ -> !actual.equals(expected);
+      case GT -> compareValues(actual, expected) > 0;
+      case GTE -> compareValues(actual, expected) >= 0;
+      case LT -> compareValues(actual, expected) < 0;
+      case LTE -> compareValues(actual, expected) <= 0;
+      case CONTAINS -> actual.contains(expected);
       case IN -> {
-        if (filter.value() instanceof Collection<?> c) {
+        if (filter.value() instanceof java.util.Collection<?> c) {
           yield c.stream().anyMatch(v -> actual.equals(v.toString()));
         }
         yield false;
       }
-      default -> true;
+      default -> throw new UnsupportedOperationException("Unsupported filter op: " + filter.op());
     };
+  }
+
+  private static int compareValues(String a, String b) {
+    try {
+      return Double.compare(Double.parseDouble(a), Double.parseDouble(b));
+    } catch (NumberFormatException e) {
+      return a.compareTo(b);
+    }
   }
 
   private ObjectNode stripSystemFields(ObjectNode node) {
