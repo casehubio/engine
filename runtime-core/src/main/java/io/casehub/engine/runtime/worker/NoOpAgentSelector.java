@@ -25,6 +25,7 @@ import java.util.List;
 
 @DefaultBean
 @ApplicationScoped
+@jakarta.annotation.Priority(-1)
 public class NoOpAgentSelector implements AgentSelector {
 
   @Override
