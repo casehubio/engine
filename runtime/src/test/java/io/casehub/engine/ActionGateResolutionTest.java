@@ -71,6 +71,9 @@ class ActionGateResolutionTest {
 
   @Inject CaseInstanceCache caseInstanceCache;
   @Inject EventBus eventBus;
+
+  // ActionGateApprovedEvent is dispatched directly since engine#1412, as the work adapter does.
+  @Inject io.casehub.api.spi.event.EventDispatcher eventDispatcher;
   @Inject ResolutionCaseHub resolutionCaseHub;
 
   @BeforeEach
@@ -97,9 +100,8 @@ class ActionGateResolutionTest {
 
     final long gateId = caseInstanceCache.get(caseId).getPendingActionGate().gateId();
 
-    // Simulate work-adapter publishing ActionGateApprovedEvent after human approves
-    eventBus.publish(
-        EventBusAddresses.ACTION_GATE_APPROVED,
+    // Simulate work-adapter dispatching ActionGateApprovedEvent after human approves
+    eventDispatcher.dispatch(
         new ActionGateApprovedEvent(
             caseId, "test-tenant", gateId, "{\"approverNote\": \"approved\"}", "mlro-user", null));
 
@@ -176,8 +178,7 @@ class ActionGateResolutionTest {
                     .isEqualTo(CaseStatus.COMPLETED));
 
     // Publishing ActionGateApprovedEvent for a completed case — should be a no-op
-    eventBus.publish(
-        EventBusAddresses.ACTION_GATE_APPROVED,
+    eventDispatcher.dispatch(
         new ActionGateApprovedEvent(caseId, "test-tenant", 999L, null, null, null));
 
     // Case should remain COMPLETED without errors

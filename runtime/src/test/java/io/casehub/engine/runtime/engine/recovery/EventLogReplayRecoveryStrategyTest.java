@@ -230,6 +230,7 @@ class EventLogReplayRecoveryStrategyTest {
           CaseHubEventType.WORKER_SCHEDULED,
           CaseHubEventType.WORKER_EXECUTION_STARTED,
           CaseHubEventType.WORKER_EXECUTION_FAILED,
+          CaseHubEventType.WORKER_COMPLETION_STALE,
           CaseHubEventType.WORKER_OUTCOME_DECLINED,
           CaseHubEventType.WORKER_OUTCOME_FAILED,
           CaseHubEventType.WORKER_OUTCOME_EXPIRED,

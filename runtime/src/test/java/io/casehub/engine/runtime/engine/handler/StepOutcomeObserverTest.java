@@ -50,6 +50,9 @@ class StepOutcomeObserverTest {
   @Inject StepCapturingObserver captureObserver;
   @Inject CaseDefinitionRegistry registry;
 
+  // Since engine#1386 the handler applies the completion to the case the serialiser loads by ID.
+  @Inject io.casehub.engine.common.spi.cache.CaseInstanceCache caseInstanceCache;
+
   @BeforeEach
   void reset() {
     StepCapturingObserver.capturedEvents.clear();
@@ -83,6 +86,7 @@ class StepOutcomeObserverTest {
     instance.setCaseMetaModel(metaModel);
     instance.setCaseContext(new CaseContextImpl(Map.of("volatility", 0.85, "hour", 2)));
     instance.tenancyId = "test-tenant";
+    caseInstanceCache.put(instance);
 
     Worker worker =
         Worker.builder().name("momentum-agent").capabilityName("analysis").noFunction().build();
@@ -139,6 +143,7 @@ class StepOutcomeObserverTest {
     instance.setCaseMetaModel(metaModel);
     instance.setCaseContext(new CaseContextImpl(Map.of("error_state", true)));
     instance.tenancyId = "test-tenant";
+    caseInstanceCache.put(instance);
 
     Worker worker =
         Worker.builder().name("risk-agent").capabilityName("assessment").noFunction().build();
@@ -190,6 +195,7 @@ class StepOutcomeObserverTest {
     instance.setCaseMetaModel(metaModel);
     instance.setCaseContext(new CaseContextImpl(Map.of("val", 1)));
     instance.tenancyId = "test-tenant";
+    caseInstanceCache.put(instance);
 
     Worker worker =
         Worker.builder().name("checker").capabilityName("checking").noFunction().build();
