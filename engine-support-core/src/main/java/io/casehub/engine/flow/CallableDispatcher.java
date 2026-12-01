@@ -15,12 +15,19 @@
  */
 package io.casehub.engine.flow;
 
+import io.casehub.platform.api.handler.Handler;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 @FunctionalInterface
-public interface CallableDispatcher {
+public interface CallableDispatcher
+    extends Handler<CallableContext, CompletableFuture<Map<String, Object>>> {
 
   CompletableFuture<Map<String, Object>> dispatch(
       String workflowInstanceId, Map<String, Object> args);
+
+  @Override
+  default CompletableFuture<Map<String, Object>> handle(CallableContext context) {
+    return dispatch(context.workflowInstanceId(), context.args());
+  }
 }

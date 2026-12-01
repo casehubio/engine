@@ -33,12 +33,13 @@ class CallableDispatchRegistryTest {
   }
 
   @Test
-  void register_and_get_returns_dispatcher() {
+  void register_and_get_dispatches_correctly() {
     final CallableDispatcher dispatcher =
         (id, args) -> CompletableFuture.completedFuture(Map.of("ok", true));
     registry.register("test:dispatch", dispatcher);
 
-    assertThat(registry.get("test:dispatch")).isSameAs(dispatcher);
+    final CallableDispatcher retrieved = registry.get("test:dispatch");
+    assertThat(retrieved.dispatch("inst-1", Map.of()).join()).containsEntry("ok", true);
   }
 
   @Test

@@ -51,8 +51,7 @@ public class CasehubCallableTaskBuilder implements CallableTaskBuilder<CallFunct
         (workflowContext, taskContext, input) -> {
           final String instanceId = workflowContext.instanceData().id();
           return CasehubFlowContext.callableRegistry()
-              .get(callName)
-              .dispatch(instanceId, args)
+              .dispatch(callName, new CallableContext(instanceId, args))
               .thenApply(
                   output -> workflowContext.definition().application().modelFactory().from(output));
         };

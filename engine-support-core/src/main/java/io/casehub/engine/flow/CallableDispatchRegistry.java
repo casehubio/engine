@@ -15,30 +15,41 @@
  */
 package io.casehub.engine.flow;
 
-import java.util.concurrent.ConcurrentHashMap;
+import io.casehub.platform.api.handler.NamedHandlerRegistry;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 public class CallableDispatchRegistry {
 
-  private final ConcurrentHashMap<String, CallableDispatcher> dispatchers =
-      new ConcurrentHashMap<>();
+  private final NamedHandlerRegistry<CallableContext, CompletableFuture<Map<String, Object>>>
+      registry = new NamedHandlerRegistry<>();
 
+  // Not thread-safe for concurrent registration — callers must register sequentially (CDI startup)
   public void register(final String callName, final CallableDispatcher dispatcher) {
-    final CallableDispatcher existing = dispatchers.putIfAbsent(callName, dispatcher);
-    if (existing != null) {
+    if (registry.contains(callName)) {
       throw new IllegalStateException("Dispatcher already registered for: " + callName);
     }
+    registry.register(callName, dispatcher);
   }
 
   public CallableDispatcher get(final String callName) {
-    final CallableDispatcher d = dispatchers.get(callName);
-    if (d == null) {
+    if (!registry.contains(callName)) {
       throw new UnsupportedOperationException(
           "No dispatcher registered for call name: " + callName);
     }
-    return d;
+    return (instanceId, args) -> registry.dispatch(callName, new CallableContext(instanceId, args));
+  }
+
+  public CompletableFuture<Map<String, Object>> dispatch(
+      final String callName, final CallableContext context) {
+    if (!registry.contains(callName)) {
+      throw new UnsupportedOperationException(
+          "No dispatcher registered for call name: " + callName);
+    }
+    return registry.dispatch(callName, context);
   }
 
   public boolean canHandle(final String callName) {
-    return dispatchers.containsKey(callName);
+    return registry.contains(callName);
   }
 }
