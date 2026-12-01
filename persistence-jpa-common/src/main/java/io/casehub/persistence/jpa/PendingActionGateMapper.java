@@ -43,6 +43,7 @@ final class PendingActionGateMapper {
       if (gate.capabilityName() != null) node.put("capabilityName", gate.capabilityName());
       if (gate.resolutionType() != null)
         node.put("resolutionType", gate.resolutionType().getName());
+      if (gate.attemptId() != null) node.put("attemptId", gate.attemptId().toString());
       return MAPPER.writeValueAsString(node);
     } catch (JsonProcessingException e) {
       LOG.errorf(e, "Failed to serialize PendingActionGate for worker=%s", gate.workerId());
@@ -75,6 +76,10 @@ final class PendingActionGateMapper {
               node.get("resolutionType").asText());
         }
       }
+      java.util.UUID attemptId =
+          node.hasNonNull("attemptId")
+              ? java.util.UUID.fromString(node.get("attemptId").asText())
+              : null;
       return new PendingActionGate(
           gateId,
           workerId,
@@ -83,7 +88,8 @@ final class PendingActionGateMapper {
           plannedAction,
           bindingName,
           capabilityName,
-          resolutionType);
+          resolutionType,
+          attemptId);
     } catch (Exception e) {
       LOG.errorf(e, "Failed to deserialize PendingActionGate from JSON");
       return null;

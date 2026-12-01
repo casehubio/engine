@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.casehub.engine.common.internal.model.PendingActionGate;
 import io.casehub.worker.api.PlannedAction;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class PendingActionGateMapperTest {
@@ -74,6 +75,29 @@ class PendingActionGateMapperTest {
     assertThat(restored.bindingName()).isNull();
     assertThat(restored.capabilityName()).isNull();
     assertThat(restored.resolutionType()).isNull();
+    assertThat(restored.attemptId()).isNull();
+  }
+
+  @Test
+  void roundTrip_attemptId() {
+    UUID attemptId = UUID.randomUUID();
+    PendingActionGate gate =
+        new PendingActionGate(
+            7L,
+            "worker-a",
+            "idem-7",
+            Map.of(),
+            PlannedAction.of("approve", "APPROVE"),
+            "binding-a",
+            null,
+            null,
+            attemptId);
+
+    PendingActionGate restored =
+        PendingActionGateMapper.fromJson(PendingActionGateMapper.toJson(gate));
+
+    assertThat(restored).isNotNull();
+    assertThat(restored.attemptId()).isEqualTo(attemptId);
   }
 
   @Test

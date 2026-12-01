@@ -17,6 +17,7 @@ package io.casehub.engine.common.internal.model;
 
 import io.casehub.worker.api.PlannedAction;
 import java.util.Map;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 public record PendingActionGate(
@@ -27,4 +28,28 @@ public record PendingActionGate(
     PlannedAction plannedAction,
     @Nullable String bindingName,
     @Nullable String capabilityName,
-    @Nullable Class<?> resolutionType) {}
+    @Nullable Class<?> resolutionType,
+    @Nullable UUID attemptId) {
+
+  /** Gate without the held completion's attempt ID (gates recorded before engine#1386). */
+  public PendingActionGate(
+      long gateId,
+      String workerId,
+      String idempotency,
+      Map<String, Object> deferredOutput,
+      PlannedAction plannedAction,
+      @Nullable String bindingName,
+      @Nullable String capabilityName,
+      @Nullable Class<?> resolutionType) {
+    this(
+        gateId,
+        workerId,
+        idempotency,
+        deferredOutput,
+        plannedAction,
+        bindingName,
+        capabilityName,
+        resolutionType,
+        null);
+  }
+}

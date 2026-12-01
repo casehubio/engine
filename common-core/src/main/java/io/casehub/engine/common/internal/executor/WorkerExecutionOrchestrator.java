@@ -195,6 +195,11 @@ public class WorkerExecutionOrchestrator {
         eventLog.getMetadata().has("signalId")
             ? UUID.fromString(eventLog.getMetadata().get("signalId").asText())
             : null;
+    // The serialiser drops completions whose attempt is not the binding's current one (#1386).
+    UUID attemptId =
+        eventLog.getMetadata().has("attemptId")
+            ? UUID.fromString(eventLog.getMetadata().get("attemptId").asText())
+            : null;
     ExecutionMode executionMode =
         eventLog.getMetadata().has("executionMode")
             ? ExecutionMode.valueOf(eventLog.getMetadata().get("executionMode").asText())
@@ -336,6 +341,7 @@ public class WorkerExecutionOrchestrator {
           workerResult,
           bindingName,
           signalId,
+          attemptId,
           executionMode,
           handlerResult.protocolMetadata());
 
@@ -358,6 +364,7 @@ public class WorkerExecutionOrchestrator {
       WorkerResult<?> workerResult,
       String bindingName,
       UUID signalId,
+      UUID attemptId,
       ExecutionMode executionMode,
       Map<String, Object> protocolMetadata) {
 
@@ -393,7 +400,7 @@ public class WorkerExecutionOrchestrator {
             null,
             protocolMetadata,
             workerResult.reasoning(),
-            null));
+            attemptId));
   }
 
   private static List<RetrievedExperience> deserializeExperiences(EventLog eventLog) {
