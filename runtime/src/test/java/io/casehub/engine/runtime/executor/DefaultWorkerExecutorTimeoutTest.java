@@ -80,4 +80,44 @@ class DefaultWorkerExecutorTimeoutTest {
     assertThat(((WorkerOutcome.Expired<?>) result.outcome()).reason()).contains("timed out");
     assertThat(result.output()).isNull();
   }
+
+  @SuppressWarnings("unchecked")
+  @Test
+  void outputProjection_appliedToResult() {
+    WorkerFunction.Sync<?, ?> echoWorker =
+        new WorkerFunction.Sync<>(
+            Map.class,
+            Map.class,
+            (input, scope) -> WorkerResult.of(Map.of("greeting", "hello", "extra", "ignored")));
+
+    WorkerContext context =
+        new WorkerContext(
+            "test-worker",
+            UUID.randomUUID(),
+            null,
+            null,
+            io.casehub.api.context.PropagationContext.createRoot(),
+            null);
+
+    Worker worker =
+        new Worker(
+            "test-worker",
+            Set.of("cap"),
+            echoWorker,
+            new ExecutionPolicy(5000, null, null),
+            null,
+            null);
+    Capability capability = Capability.of("cap", "{}", "{ result: .greeting }");
+    var handlerResult =
+        workerExecutor.execute(
+            worker, capability, Map.of(), context, new ExecutionMetadata("test-worker", "hash-1"));
+
+    WorkerResult<?> result = handlerResult.result();
+    assertThat(result.outcome()).isInstanceOf(WorkerOutcome.Success.class);
+    assertThat(result.output()).isNotNull();
+    Map<String, Object> output = (Map<String, Object>) result.output();
+    assertThat(output).containsKey("result");
+    assertThat(output.get("result")).isEqualTo("hello");
+    assertThat(output).doesNotContainKey("extra");
+  }
 }
