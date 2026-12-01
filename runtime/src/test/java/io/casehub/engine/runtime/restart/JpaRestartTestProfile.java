@@ -18,12 +18,18 @@ package io.casehub.engine.runtime.restart;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 public class JpaRestartTestProfile implements QuarkusTestProfile {
 
   @Override
   public String getConfigProfile() {
     return "restart";
+  }
+
+  @Override
+  public Set<Class<?>> getEnabledAlternatives() {
+    return Set.of(H2PersistenceProducers.class);
   }
 
   @Override
