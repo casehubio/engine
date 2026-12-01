@@ -151,6 +151,120 @@ public abstract class DataStoreContractTest {
   }
 
   @Test
+  void query_filterOp_GT_matchesGreaterValues() {
+    DataCollection col = dataStore().collection("test");
+    col.insert(record("score", "10"), testContext());
+    col.insert(record("score", "20"), testContext());
+    col.insert(record("score", "30"), testContext());
+
+    Query q = new Query(List.of(new Filter("score", FilterOp.GT, "15")), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(2);
+  }
+
+  @Test
+  void query_filterOp_GTE_matchesBoundary() {
+    DataCollection col = dataStore().collection("test");
+    col.insert(record("score", "10"), testContext());
+    col.insert(record("score", "20"), testContext());
+    col.insert(record("score", "30"), testContext());
+
+    Query q = new Query(List.of(new Filter("score", FilterOp.GTE, "20")), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(2);
+  }
+
+  @Test
+  void query_filterOp_LT_matchesLesserValues() {
+    DataCollection col = dataStore().collection("test");
+    col.insert(record("score", "10"), testContext());
+    col.insert(record("score", "20"), testContext());
+    col.insert(record("score", "30"), testContext());
+
+    Query q = new Query(List.of(new Filter("score", FilterOp.LT, "25")), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(2);
+  }
+
+  @Test
+  void query_filterOp_LTE_matchesBoundary() {
+    DataCollection col = dataStore().collection("test");
+    col.insert(record("score", "10"), testContext());
+    col.insert(record("score", "20"), testContext());
+    col.insert(record("score", "30"), testContext());
+
+    Query q = new Query(List.of(new Filter("score", FilterOp.LTE, "20")), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(2);
+  }
+
+  @Test
+  void query_filterOp_IN_matchesMultipleValues() {
+    DataCollection col = dataStore().collection("test");
+    col.insert(record("status", "ACTIVE"), testContext());
+    col.insert(record("status", "CLOSED"), testContext());
+    col.insert(record("status", "PENDING"), testContext());
+
+    Query q =
+        new Query(
+            List.of(new Filter("status", FilterOp.IN, List.of("ACTIVE", "PENDING"))),
+            List.of(),
+            0,
+            20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(2);
+  }
+
+  @Test
+  void query_filterOp_NEQ_excludesMatching() {
+    DataCollection col = dataStore().collection("test");
+    col.insert(record("status", "ACTIVE"), testContext());
+    col.insert(record("status", "CLOSED"), testContext());
+    col.insert(record("status", "ACTIVE"), testContext());
+
+    Query q = new Query(List.of(new Filter("status", FilterOp.NEQ, "ACTIVE")), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(1);
+  }
+
+  @Test
+  void query_filterOp_CONTAINS_matchesSubstring() {
+    DataCollection col = dataStore().collection("test");
+    col.insert(record("name", "Alice Smith"), testContext());
+    col.insert(record("name", "Bob Jones"), testContext());
+    col.insert(record("name", "Alice Jones"), testContext());
+
+    Query q = new Query(List.of(new Filter("name", FilterOp.CONTAINS, "Alice")), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(2);
+  }
+
+  @Test
+  void query_filterOp_EXISTS_matchesNonNull() {
+    DataCollection col = dataStore().collection("test");
+    col.insert(record("name", "Alice"), testContext());
+    ObjectNode noName = MAPPER.createObjectNode();
+    noName.put("other", "value");
+    col.insert(noName, testContext());
+
+    Query q = new Query(List.of(new Filter("name", FilterOp.EXISTS, null)), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(1);
+  }
+
+  @Test
+  void query_filterOp_GT_stringComparison() {
+    DataCollection col = dataStore().collection("test");
+    col.insert(record("name", "Alice"), testContext());
+    col.insert(record("name", "Bob"), testContext());
+    col.insert(record("name", "Charlie"), testContext());
+
+    Query q = new Query(List.of(new Filter("name", FilterOp.GT, "Bob")), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(1);
+  }
+
+  @Test
   void query_pagination() {
     DataCollection col = dataStore().collection("test");
     for (int i = 0; i < 5; i++) {
