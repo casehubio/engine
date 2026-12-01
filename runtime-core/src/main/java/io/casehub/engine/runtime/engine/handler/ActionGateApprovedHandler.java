@@ -136,7 +136,12 @@ public class ActionGateApprovedHandler {
     }
     eventDispatcher.dispatch(
         WorkflowExecutionCompleted.approved(
-            instance, worker, gate.idempotency(), gate.deferredOutput(), gate.bindingName()));
+            instance,
+            worker,
+            gate.idempotency(),
+            gate.deferredOutput(),
+            gate.bindingName(),
+            gate.attemptId()));
     LOG.infof(
         "Gate approved — re-fired WorkflowExecutionCompleted: caseId=%s worker=%s gateId=%d",
         instance.getUuid(), gate.workerId(), gate.gateId());

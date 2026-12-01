@@ -127,13 +127,28 @@ public record WorkflowExecutionCompleted(
         null);
   }
 
-  /** Convenience constructor for the gate-re-fire path. */
+  /** Convenience constructor for the gate-re-fire path, without an attempt ID. */
   public static WorkflowExecutionCompleted approved(
       final CaseInstance caseInstance,
       final Worker worker,
       final String idempotency,
       final Map<String, Object> output,
       final String bindingName) {
+    return approved(caseInstance, worker, idempotency, output, bindingName, null);
+  }
+
+  /**
+   * Convenience constructor for the gate-re-fire path. {@code attemptId} is the attempt of the held
+   * completion: the serialiser discards a completion whose attempt is not the binding's current
+   * one.
+   */
+  public static WorkflowExecutionCompleted approved(
+      final CaseInstance caseInstance,
+      final Worker worker,
+      final String idempotency,
+      final Map<String, Object> output,
+      final String bindingName,
+      final UUID attemptId) {
     return new WorkflowExecutionCompleted(
         caseInstance,
         worker,
@@ -146,6 +161,6 @@ public record WorkflowExecutionCompleted(
         null,
         Map.of(),
         null,
-        null);
+        attemptId);
   }
 }

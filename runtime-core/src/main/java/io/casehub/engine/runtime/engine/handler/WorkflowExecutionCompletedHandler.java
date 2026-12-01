@@ -524,7 +524,12 @@ public class WorkflowExecutionCompletedHandler {
           caseInstance.getUuid(), worker.name());
       final WorkflowExecutionCompleted withoutAction =
           WorkflowExecutionCompleted.approved(
-              caseInstance, worker, event.idempotency(), event.output(), bindingName);
+              caseInstance,
+              worker,
+              event.idempotency(),
+              event.output(),
+              bindingName,
+              event.attemptId());
       handle(withoutAction);
       return;
     }
@@ -564,7 +569,12 @@ public class WorkflowExecutionCompletedHandler {
     if (decision instanceof RiskDecision.Autonomous) {
       final WorkflowExecutionCompleted withoutAction =
           WorkflowExecutionCompleted.approved(
-              caseInstance, worker, event.idempotency(), event.output(), bindingName);
+              caseInstance,
+              worker,
+              event.idempotency(),
+              event.output(),
+              bindingName,
+              event.attemptId());
       handle(withoutAction);
     } else {
       handleGate(event, plannedAction, (RiskDecision.GateRequired) decision, traceId);
@@ -909,7 +919,8 @@ public class WorkflowExecutionCompletedHandler {
             plannedAction,
             bindingName,
             capabilityName,
-            gate.resolutionType()));
+            gate.resolutionType(),
+            event.attemptId()));
     caseInstanceRepository.update(caseInstance, caseInstance.tenancyId);
 
     actionGateScheduler
