@@ -165,6 +165,23 @@ public class DataStoreCaseInstanceRepository implements CaseInstanceRepository {
       filters.add(new Filter("state", FilterOp.EQ, query.status().name()));
     }
 
+    if (query.query() != null && !query.query().isEmpty()) {
+      Query q = new Query(filters, List.of(), 0, Integer.MAX_VALUE);
+      List<CaseInstance> results =
+          toInstances(collection.query(q, ctx(tenancyId)).records(), tenancyId);
+      String lower = query.query().toLowerCase();
+      return results.stream()
+          .filter(
+              ci -> {
+                String ns =
+                    ci.getCaseMetaModel() != null ? ci.getCaseMetaModel().getNamespace() : "";
+                String nm = ci.getCaseMetaModel() != null ? ci.getCaseMetaModel().getName() : "";
+                return (ns != null && ns.toLowerCase().contains(lower))
+                    || (nm != null && nm.toLowerCase().contains(lower));
+              })
+          .count();
+    }
+
     Query q = new Query(filters, List.of(), 0, 1);
     return collection.count(q, ctx(tenancyId));
   }
