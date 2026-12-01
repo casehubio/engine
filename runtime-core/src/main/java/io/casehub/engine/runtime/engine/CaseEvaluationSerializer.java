@@ -252,6 +252,28 @@ public class CaseEvaluationSerializer
         LOG.infof(
             "Stale completion for caseId=%s binding=%s: attempt=%s, current=%s",
             c.caseId(), c.bindingName(), c.attemptId(), current);
+        if (eventLogRepository != null) {
+          try {
+            io.casehub.engine.common.internal.history.EventLog eventLog =
+                new io.casehub.engine.common.internal.history.EventLog();
+            eventLog.setCaseId(c.caseId());
+            eventLog.setEventType(
+                io.casehub.api.model.event.CaseHubEventType.WORKER_COMPLETION_STALE);
+            eventLog.setStreamType(io.casehub.api.model.event.EventStreamType.CASE);
+            eventLog.setTimestamp(java.time.Instant.now());
+            eventLog.setWorkerId(c.bindingName());
+            com.fasterxml.jackson.databind.node.ObjectNode metadata =
+                io.casehub.engine.common.internal.utils.EngineMappers.defaultMapper()
+                    .createObjectNode()
+                    .put("staleAttemptId", c.attemptId().toString())
+                    .put("currentAttemptId", current.toString());
+            eventLog.setMetadata(metadata);
+            eventLogRepository.append(eventLog, c.tenancyId());
+          } catch (Exception e) {
+            LOG.warnf(
+                e, "Failed to persist WORKER_COMPLETION_STALE event for caseId=%s", c.caseId());
+          }
+        }
         return new io.casehub.engine.common.internal.event.MutationResult.CompletionResult(
             false, c.attemptId());
       }
