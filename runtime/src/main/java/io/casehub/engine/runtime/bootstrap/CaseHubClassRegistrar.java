@@ -32,6 +32,11 @@ public class CaseHubClassRegistrar {
 
   @Inject CaseDefinitionRegistry caseDefinitionRegistry;
 
+  @org.eclipse.microprofile.config.inject.ConfigProperty(
+      name = "casehub.engine.bootstrap.strict",
+      defaultValue = "true")
+  boolean strict;
+
   void onStart(@Observes @Priority(150) StartupEvent event) {
     var indexes = new java.util.ArrayList<org.jboss.jandex.IndexView>();
     try {
@@ -43,6 +48,9 @@ public class CaseHubClassRegistrar {
         }
       }
     } catch (java.io.IOException e) {
+      if (strict) {
+        throw new RuntimeException("Failed to read Jandex indexes from classpath", e);
+      }
       LOG.warn("Failed to read Jandex indexes from classpath", e);
       return;
     }
@@ -68,6 +76,9 @@ public class CaseHubClassRegistrar {
         clazz =
             Thread.currentThread().getContextClassLoader().loadClass(classInfo.name().toString());
       } catch (ClassNotFoundException e) {
+        if (strict) {
+          throw new RuntimeException("CaseHub subclass " + classInfo.name() + " not loadable", e);
+        }
         LOG.debugf("CaseHub subclass %s not loadable — skipping", classInfo.name());
         continue;
       }
@@ -87,8 +98,16 @@ public class CaseHubClassRegistrar {
             "Registered non-CDI CaseHub definition from %s: %s",
             clazz.getName(), definition.getName());
       } catch (NoSuchMethodException e) {
+        if (strict) {
+          throw new RuntimeException(
+              "CaseHub subclass " + clazz.getName() + " has no no-arg constructor", e);
+        }
         LOG.warnf("CaseHub subclass %s has no no-arg constructor — skipping", clazz.getName());
       } catch (Exception e) {
+        if (strict) {
+          throw new RuntimeException(
+              "Failed to instantiate CaseHub subclass " + clazz.getName(), e);
+        }
         LOG.warnf(e, "Failed to instantiate CaseHub subclass %s", clazz.getName());
       }
     }

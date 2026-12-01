@@ -47,6 +47,11 @@ public class AgentTaskBindingResolver {
   @Inject AgentRegistry agentRegistry;
   @Inject CurrentPrincipal currentPrincipal;
 
+  @org.eclipse.microprofile.config.inject.ConfigProperty(
+      name = "casehub.engine.bootstrap.strict",
+      defaultValue = "true")
+  boolean strict;
+
   void onStart(@Observes @Priority(2700) StartupEvent event) {
     validate();
   }
@@ -84,6 +89,11 @@ public class AgentTaskBindingResolver {
           "AgentTaskBindingResolver: validated %d agent-task binding(s)"
               + " across case definitions — %d resolved, %d unresolved",
           resolved + unresolved, resolved, unresolved);
+    }
+
+    if (strict && unresolved > 0) {
+      throw new IllegalStateException(
+          "Bootstrap strict mode: " + unresolved + " agent-task binding(s) unresolved");
     }
 
     return new ValidationResult(resolved, unresolved);

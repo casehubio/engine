@@ -45,6 +45,11 @@ public class CaseYamlRegistrar implements ClasspathYamlRegistrar {
   @Inject WorkerFunctionProviderRegistry workerFunctionProviderRegistry;
   @Inject Instance<io.casehub.platform.agent.AgentProvider> agentProviderInstance;
 
+  @org.eclipse.microprofile.config.inject.ConfigProperty(
+      name = "casehub.engine.bootstrap.strict",
+      defaultValue = "true")
+  boolean strict;
+
   @Override
   public String sectionKey() {
     return "cases";
@@ -80,8 +85,14 @@ public class CaseYamlRegistrar implements ClasspathYamlRegistrar {
       caseDefinitionRegistry.registerCaseDefinition(definition);
       LOG.debugf("Registered case definition from %s: %s", resourcePath, definition.getName());
     } catch (IOException e) {
+      if (strict) {
+        throw new RuntimeException("Failed to load case definition from " + resourcePath, e);
+      }
       LOG.errorf(e, "Failed to load case definition from %s", resourcePath);
     } catch (RuntimeException e) {
+      if (strict) {
+        throw e;
+      }
       LOG.errorf(e, "Failed to register case definition from %s", resourcePath);
     }
   }
