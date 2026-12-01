@@ -257,10 +257,7 @@ public class AgentWorkerFunctionHandler implements WorkerFunctionHandler {
   private HandlerResult executeWithInvoker(
       WorkerAgentInvoker invoker, Worker worker, Object inputData) {
 
-    int timeoutMs =
-        worker.executionPolicy().timeoutMs() != null
-            ? worker.executionPolicy().timeoutMs()
-            : 30_000;
+    int timeoutMs = worker.executionPolicy().timeoutMs();
 
     AtomicReference<AgentEvent.InvocationComplete> invocationResultRef = new AtomicReference<>();
 
