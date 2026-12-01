@@ -302,6 +302,7 @@ public class CaseContextChangedEventHandler {
           signalId,
           traceId);
       goals(caseInstance, contextSnapshot, caseDefinition);
+      completionCheck(caseInstance, contextSnapshot, caseDefinition);
       observations(caseInstance, contextSnapshot, caseDefinition);
       localRules(caseInstance, contextSnapshot, caseDefinition);
       convergenceDetection(caseInstance, caseDefinition);
@@ -1583,6 +1584,30 @@ public class CaseContextChangedEventHandler {
       eventDispatcher.dispatch(
           new io.casehub.engine.common.internal.event.GoalReachedEvent(
               caseInstance, java.util.List.of(convergedGoal)));
+    }
+  }
+
+  private void completionCheck(
+      CaseInstance caseInstance, CaseContext contextSnapshot, CaseDefinition caseDefinition) {
+    if (caseInstance.getState().isTerminal()) {
+      return;
+    }
+    io.casehub.api.model.CaseCompletion completion = caseDefinition.getCompletion();
+    if (!(completion instanceof io.casehub.api.model.PredicateBasedCompletion pbc)) {
+      return;
+    }
+    try {
+      boolean satisfied = expressionEngineRegistry.evaluate(pbc.getDoneWhen(), contextSnapshot);
+      if (satisfied) {
+        String oldStatus = caseInstance.getState().name();
+        LOG.infof(
+            "doneWhen predicate satisfied for caseId=%s — completing case", caseInstance.getUuid());
+        eventDispatcher.dispatch(
+            new io.casehub.engine.common.internal.event.CaseStatusChanged(
+                caseInstance, oldStatus, CaseStatus.COMPLETED.name()));
+      }
+    } catch (Exception e) {
+      LOG.warnf(e, "doneWhen evaluation failed for caseId=%s", caseInstance.getUuid());
     }
   }
 }
