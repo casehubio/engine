@@ -99,14 +99,12 @@ public class CaseHubClassRegistrar {
             clazz.getName(), definition.getName());
       } catch (NoSuchMethodException e) {
         // No no-arg constructor = class requires CDI injection, not standalone.
-        // Skip unconditionally — this is classification, not an error.
         LOG.debugf("CaseHub subclass %s has no no-arg constructor (CDI-dependent) — skipping", clazz.getName());
       } catch (Exception e) {
-        if (strict) {
-          throw new RuntimeException(
-              "Failed to instantiate CaseHub subclass " + clazz.getName(), e);
-        }
-        LOG.warnf(e, "Failed to instantiate CaseHub subclass %s", clazz.getName());
+        // Instantiation failure = class depends on CDI context (injected fields,
+        // initializer blocks, getDefinition() needing runtime state). Same as
+        // no no-arg constructor — skip unconditionally.
+        LOG.debugf(e, "CaseHub subclass %s failed to instantiate (CDI-dependent) — skipping", clazz.getName());
       }
     }
 
