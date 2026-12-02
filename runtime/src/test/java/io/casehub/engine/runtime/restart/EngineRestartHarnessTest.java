@@ -42,14 +42,29 @@ class EngineRestartHarnessTest {
 
   @Test
   void simulateRestart_clears_cache_but_preserves_jpa_state() {
-    CaseInstance instance = createAndPersistCase();
+    CaseInstance instance = createAndPersistCase(CaseStatus.COMPLETED);
     UUID caseId = instance.getUuid();
     cache.put(instance);
     assertThat(cache.get(caseId)).isNotNull();
 
     simulator.simulateRestart();
 
+    // Terminal cases are not recovered, so the cleared cache stays empty for them.
     assertThat(cache.get(caseId)).isNull();
+    assertThat(repository.findByUuid(caseId, "test-tenant")).isPresent();
+  }
+
+  @Test
+  void simulateRestart_reloads_non_terminal_cases_from_jpa() {
+    CaseInstance instance = createAndPersistCase(CaseStatus.RUNNING);
+    UUID caseId = instance.getUuid();
+    cache.put(instance);
+
+    simulator.simulateRestart();
+
+    // CaseRecoveryParticipant reloads non-terminal cases into the cache from JPA,
+    // so the entry is a fresh instance rather than the pre-restart object.
+    assertThat(cache.get(caseId)).isNotNull().isNotSameAs(instance);
     assertThat(repository.findByUuid(caseId, "test-tenant")).isPresent();
   }
 
@@ -62,10 +77,10 @@ class EngineRestartHarnessTest {
     assertThat(definitionRegistry.allDefinitions()).hasSize(definitionCountBefore);
   }
 
-  private CaseInstance createAndPersistCase() {
+  private CaseInstance createAndPersistCase(CaseStatus status) {
     io.casehub.engine.common.internal.model.CaseMetaModel meta =
         new io.casehub.engine.common.internal.model.CaseMetaModel();
-    meta.setName("restart-test-case");
+    meta.setName("restart-test-case-" + UUID.randomUUID());
     meta.setNamespace("io.casehub.test");
     meta.setVersion("1.0.0");
     io.casehub.engine.common.internal.model.CaseMetaModel savedMeta =
@@ -73,7 +88,7 @@ class EngineRestartHarnessTest {
 
     CaseInstance instance = new CaseInstance();
     instance.setUuid(UUID.randomUUID());
-    instance.setState(CaseStatus.RUNNING);
+    instance.setState(status);
     instance.setCaseMetaModel(savedMeta);
     return repository.save(instance, "test-tenant");
   }
