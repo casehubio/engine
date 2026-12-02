@@ -313,6 +313,8 @@
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <!-- The runtime suite runs ~1600 tests in one fork (~7 min on CI); the parent's 300s limit kills it (#1426). -->
+                    <forkedProcessTimeoutInSeconds>900</forkedProcessTimeoutInSeconds>
                     <argLine>--add-opens java.base/java.lang=ALL-UNNAMED ${engine.test.extra.jvm.args}</argLine>
                     <systemPropertyVariables>
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
