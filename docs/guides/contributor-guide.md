@@ -67,6 +67,7 @@ Activated by adding to the consumer's classpath — same CDI/Spring discovery pa
 | `casehub-engine-eidos-routing` | `eidos-routing` | Engine-aware agent selection bridge to casehub-eidos. `EngineAwareAgentSelector` |
 | `casehub-engine-yaml-cbr` | `yaml-cbr` | YAML-core ↔ CBR bridge: outcome recording, plan-to-playbook mapping, goal-modulated playbook selection |
 | `casehub-engine-work-adapter` | `work-adapter` | Engine ↔ casehub-work bridge: HumanTask scheduling, case compensation events, judgment bindings |
+| `casehub-engine-ras-adapter` | `ras-adapter` | Engine ↔ casehub-ras bridge: `DefaultCaseTrigger` starts cases from triggered situations via `CaseHub`; `OutcomeRecorder` (`CaseOutcomeObserver`) feeds case outcomes into the RAS `OutcomeLedger`. Displaces casehub-ras's `NoOpCaseTrigger` default. Moved from casehub-ras to break the engine → desiredstate → ras → engine cycle (#1424). |
 
 ### Test Modules
 
