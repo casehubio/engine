@@ -98,11 +98,9 @@ public class CaseHubClassRegistrar {
             "Registered non-CDI CaseHub definition from %s: %s",
             clazz.getName(), definition.getName());
       } catch (NoSuchMethodException e) {
-        if (strict) {
-          throw new RuntimeException(
-              "CaseHub subclass " + clazz.getName() + " has no no-arg constructor", e);
-        }
-        LOG.warnf("CaseHub subclass %s has no no-arg constructor — skipping", clazz.getName());
+        // No no-arg constructor = class requires CDI injection, not standalone.
+        // Skip unconditionally — this is classification, not an error.
+        LOG.debugf("CaseHub subclass %s has no no-arg constructor (CDI-dependent) — skipping", clazz.getName());
       } catch (Exception e) {
         if (strict) {
           throw new RuntimeException(
