@@ -167,6 +167,7 @@
         <module>generator</module>
         <module>goal-adapter</module>
         <module>desiredstate-adapter</module>
+        <module>ras-adapter</module>
         <module>eidos-routing</module>
         <module>work-adapter</module>
     </modules>
