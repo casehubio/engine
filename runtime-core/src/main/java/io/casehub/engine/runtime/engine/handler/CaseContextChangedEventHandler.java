@@ -252,13 +252,22 @@ public class CaseContextChangedEventHandler {
       return;
     }
 
+    long submitStart = System.nanoTime();
     quiescenceTracker.onEvaluationStarting(caseInstance.getUuid());
     quiescenceTracker.onContextChangeConsumed(caseInstance.getUuid());
     evaluationSerializer.submit(
         new io.casehub.engine.common.internal.event.CaseMutation.Evaluation(
             caseInstance.getUuid(),
             caseInstance.tenancyId,
-            ci -> evaluateAndDispatch(event, ci),
+            ci -> {
+              long waitMs = (System.nanoTime() - submitStart) / 1_000_000;
+              if (waitMs > 50) {
+                LOG.infof(
+                    "EVAL-WAIT caseId=%s serializer-wait=%dms thread=%s",
+                    caseInstance.getUuid(), waitMs, Thread.currentThread().getName());
+              }
+              evaluateAndDispatch(event, ci);
+            },
             event.signalId()));
   }
 
@@ -291,7 +300,9 @@ public class CaseContextChangedEventHandler {
     final java.util.UUID signalId = event.signalId();
     final String traceId = traceIdProvider.currentTraceId().orElse(null);
 
+    long evalStart = System.nanoTime();
     try {
+      long stepStart = System.nanoTime();
       rules(
           caseInstance,
           contextSnapshot,
@@ -301,13 +312,41 @@ public class CaseContextChangedEventHandler {
           triggerCorrelationId,
           signalId,
           traceId);
-      goals(caseInstance, contextSnapshot, caseDefinition);
-      completionCheck(caseInstance, contextSnapshot, caseDefinition);
-      observations(caseInstance, contextSnapshot, caseDefinition);
-      localRules(caseInstance, contextSnapshot, caseDefinition);
-      convergenceDetection(caseInstance, caseDefinition);
+      long rulesMs = (System.nanoTime() - stepStart) / 1_000_000;
 
-      LOG.debugf("Rules+goals processed for caseId: %s", caseInstance.getUuid());
+      stepStart = System.nanoTime();
+      goals(caseInstance, contextSnapshot, caseDefinition);
+      long goalsMs = (System.nanoTime() - stepStart) / 1_000_000;
+
+      stepStart = System.nanoTime();
+      completionCheck(caseInstance, contextSnapshot, caseDefinition);
+      long completionMs = (System.nanoTime() - stepStart) / 1_000_000;
+
+      stepStart = System.nanoTime();
+      observations(caseInstance, contextSnapshot, caseDefinition);
+      long observationsMs = (System.nanoTime() - stepStart) / 1_000_000;
+
+      stepStart = System.nanoTime();
+      localRules(caseInstance, contextSnapshot, caseDefinition);
+      long localRulesMs = (System.nanoTime() - stepStart) / 1_000_000;
+
+      stepStart = System.nanoTime();
+      convergenceDetection(caseInstance, caseDefinition);
+      long convergenceMs = (System.nanoTime() - stepStart) / 1_000_000;
+
+      long totalMs = (System.nanoTime() - evalStart) / 1_000_000;
+      if (totalMs > 50) {
+        LOG.infof(
+            "EVAL-TIMING caseId=%s total=%dms rules=%dms goals=%dms completion=%dms observations=%dms localRules=%dms convergence=%dms",
+            caseInstance.getUuid(),
+            totalMs,
+            rulesMs,
+            goalsMs,
+            completionMs,
+            observationsMs,
+            localRulesMs,
+            convergenceMs);
+      }
     } catch (Exception t) {
       LOG.errorf(t, "Failed handling context changed for caseId: %s", caseInstance.getUuid());
     }
