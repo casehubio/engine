@@ -49,16 +49,31 @@ Reproduce-first with instrumented profiling:
 4. **Re-measure** — Check if the correctness fix also resolves the 19s latency (premature context changes may cause unnecessary re-evaluation cycles)
 5. **Address residual latency** — If latency persists after the correctness fix, profile the CDI `fireAsync` path under reactor classpath conditions
 
-## Scope
+## Investigation Findings
 
-- Fix the premature output mapping execution
-- Eliminate or reduce the 19s CI latency
-- Add regression tests for both correctness and timing
+### Premature completion does NOT reproduce
 
-## Out of Scope
+Tested in three contexts:
+1. **Standalone engine** (`JudgmentOutputMappingTimingTest`) — case stays RUNNING, `vote` is null. `RecordingJudgmentScheduler` doesn't create real work items.
+2. **Reactor with real work module** (`FamilyVoteIntegrationTest` in life app) — test passes correctly. The 2nd evaluation on `executor-thread-9` is triggered by the TEST completing the human task via `completeHumanTask()`, not by premature output mapping.
+3. **Reactor without human task completion** (temp test) — case stays RUNNING after 2 seconds. Judgment dispatches but `vote` remains null. No premature goal satisfaction.
 
-- Removing the CDI `fireAsync` hop (architectural change — separate issue if needed)
-- Changing the direct dispatch pattern (already working correctly)
+### Why the terminal guard works
+
+Both code paths correctly filter non-terminal events:
+- **Work-adapter CDI path**: `WorkItemLifecycleAdapter.onWorkItemLifecycle()` line 66: `if (!status.isTerminal()) { handlePossibleResume(wie); return; }`
+- **CloudEvent path**: `WorkItemLifecycleCloudEventConsumer.isNonLifecycleType()` explicitly filters CREATED, ASSIGNED, STARTED, etc.
+- **13 sync `@Observes` in work module**: All are metrics/ledger/broadcasting — none modify the case context
+
+### Remaining question: 19s CI latency
+
+The life app discovers LLM-based strategies (`GoalFormationStrategy=llm`, `GoalRevisionStrategy=llm`). These may add significant latency on CI runners. This is a separate concern from the output mapping timing.
+
+## Scope (revised)
+
+- Regression test for output mapping timing (committed)
+- Investigate the 19s CI latency — likely from LLM strategies or CDI classpath overhead in the reactor
+- The premature completion described in the issue body does not reproduce in the current codebase
 
 ## References
 
@@ -69,3 +84,5 @@ Reproduce-first with instrumented profiling:
 - `CaseContextChangedEventHandler.java:240` — evaluation entry point
 - `PlanItemCompletionApplier.java` (planning-core, line 228) — output mapping application
 - `PlanItemCompletionApplier.java` (work-adapter, line 209) — output mapping application
+- `family-vote.yaml` — the YAML definition from the life module that exercises the scenario
+- `FamilyVoteIntegrationTest.java` — the life integration test referenced in the issue
