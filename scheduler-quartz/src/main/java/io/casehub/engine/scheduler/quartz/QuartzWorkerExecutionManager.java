@@ -28,8 +28,6 @@ import io.casehub.engine.common.internal.executor.WorkerFunctionHandler;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.utils.WorkerExecutionKeys;
-import io.casehub.engine.common.qualifier.CrossTenant;
-import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.engine.common.spi.scheduler.WorkerBackend;
 import io.casehub.engine.common.spi.scheduler.WorkerExecutionManager;
 import io.casehub.worker.api.Capability;
@@ -65,8 +63,6 @@ public class QuartzWorkerExecutionManager implements WorkerExecutionManager {
   @Inject QuartzWorkerExecutionJobListener workflowExecutionJobListener;
 
   @Inject QuartzWorkerSchedulerService workerExecutionScheduler;
-
-  @Inject @CrossTenant CrossTenantEventLogRepository eventLogRepository;
 
   private static final Logger LOG = Logger.getLogger(WorkerExecutionManager.class);
 
@@ -108,11 +104,6 @@ public class QuartzWorkerExecutionManager implements WorkerExecutionManager {
         WorkerExecutionKeys.inputDataHash(
             instance.getUuid(), worker.name(), capability.name(), inputData);
     String group = instance.getUuid().toString();
-
-    EventLog eventLog =
-        eventLogRepository
-            .findById(eventLogId)
-            .orElseThrow(() -> new RuntimeException("EventLog not found: id=" + eventLogId));
 
     scheduleQuartzJob(eventLogId, instance, worker, idempotency, group, instance.tenancyId);
   }
