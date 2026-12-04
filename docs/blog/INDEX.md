@@ -9,3 +9,4 @@
 | [2026-11-29-mdp02-simulating-what-the-tests-never-saw.md](2026-11-29-mdp02-simulating-what-the-tests-never-saw.md) | 2026-11-29 | Restart harness SPIs, JPA/H2 test profile, and the CDI discovery gap in EngineResetService |
 | [2026-11-30-mdp01-the-serialiser-that-cases-deserve.md](2026-11-30-mdp01-the-serialiser-that-cases-deserve.md) | 2026-11-30 | Designing the widened per-case serialiser — one gateway for all mutations, three-tier failure taxonomy, attempt identity, and restart-safe case loading |
 | [2026-12-01-mdp01-signals-that-lie.md](2026-12-01-mdp01-signals-that-lie.md) | 2026-12-01 | Untyped signal() silently dropped signals to terminal cases — fixed to throw SignalRejectedException, consistent with the typed path |
+| [2026-12-04-mdp01-dead-code-that-killed-the-reactor.md](2026-12-04-mdp01-dead-code-that-killed-the-reactor.md) | 2026-12-04 | Dead findById in QuartzWorkerExecutionManager broke agency tests in the casehub-all reactor |
