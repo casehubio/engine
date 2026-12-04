@@ -32,6 +32,7 @@ import io.casehub.engine.runtime.routing.CbrCacheEvictionHandler;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 @ApplicationScoped
@@ -39,33 +40,44 @@ public class DirectDispatchRegistrar {
 
   @Inject VertxEventDispatcher dispatcher;
   @Inject CaseContextChangedEventHandler contextChangedHandler;
-  @Inject MilestoneLifecycleManager milestoneLifecycleManager;
   @Inject GoalReachedEventHandler goalReachedHandler;
-  @Inject MilestoneActivatedEventHandler milestoneActivatedHandler;
-  @Inject MilestoneCompletedEventHandler milestoneCompletedHandler;
-  @Inject ActionGateApprovedHandler actionGateApprovedHandler;
   @Inject CaseStatusChangedHandler caseStatusChangedHandler;
 
-  @Inject CbrCacheEvictionHandler cbrCacheEvictionHandler;
+  @Inject Instance<MilestoneLifecycleManager> milestoneLifecycleManager;
+  @Inject Instance<MilestoneActivatedEventHandler> milestoneActivatedHandler;
+  @Inject Instance<MilestoneCompletedEventHandler> milestoneCompletedHandler;
+  @Inject Instance<ActionGateApprovedHandler> actionGateApprovedHandler;
+  @Inject Instance<CbrCacheEvictionHandler> cbrCacheEvictionHandler;
 
   void onStartup(@Observes StartupEvent ev) {
-    // CONTEXT_CHANGED — hot path, two consumers both guarded by CaseEvaluationSerializer
+    // CONTEXT_CHANGED — hot path, always registered
     dispatcher.registerDirect(CaseContextChangedEvent.class, contextChangedHandler::handle);
-    dispatcher.registerDirect(CaseContextChangedEvent.class, milestoneLifecycleManager::handle);
+    if (milestoneLifecycleManager.isResolvable()) {
+      dispatcher.registerDirect(
+          CaseContextChangedEvent.class, milestoneLifecycleManager.get()::handle);
+    }
 
     // Events dispatched from within serialized evaluation — single consumer each
     dispatcher.registerDirect(GoalReachedEvent.class, goalReachedHandler::handle);
-    dispatcher.registerDirect(MilestoneActivatedEvent.class, milestoneActivatedHandler::handle);
-    dispatcher.registerDirect(MilestoneCompletedEvent.class, milestoneCompletedHandler::handle);
+    if (milestoneActivatedHandler.isResolvable()) {
+      dispatcher.registerDirect(
+          MilestoneActivatedEvent.class, milestoneActivatedHandler.get()::handle);
+    }
+    if (milestoneCompletedHandler.isResolvable()) {
+      dispatcher.registerDirect(
+          MilestoneCompletedEvent.class, milestoneCompletedHandler.get()::handle);
+    }
 
     // ACTION_GATE_APPROVED — publisher already on async thread, single consumer
-    dispatcher.registerDirect(ActionGateApprovedEvent.class, actionGateApprovedHandler::handle);
+    if (actionGateApprovedHandler.isResolvable()) {
+      dispatcher.registerDirect(
+          ActionGateApprovedEvent.class, actionGateApprovedHandler.get()::handle);
+    }
 
-    // CASE_STATUS_CHANGED — three consumers, all safe for direct dispatch.
-    // blocking=true on the adapters was Vert.x event loop protection; callers are on
-    // virtual threads from CaseEvaluationSerializer, so blocking I/O is fine.
+    // CASE_STATUS_CHANGED — safe for direct dispatch
     dispatcher.registerDirect(CaseStatusChanged.class, caseStatusChangedHandler::handle);
-
-    dispatcher.registerDirect(CaseStatusChanged.class, cbrCacheEvictionHandler::handle);
+    if (cbrCacheEvictionHandler.isResolvable()) {
+      dispatcher.registerDirect(CaseStatusChanged.class, cbrCacheEvictionHandler.get()::handle);
+    }
   }
 }
