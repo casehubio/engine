@@ -25,6 +25,7 @@ import io.casehub.engine.plan.JoinType;
 import io.casehub.engine.plan.ReplanContext;
 import io.casehub.engine.plan.TaskNode;
 import io.casehub.engine.plan.goap.GoapAction;
+import io.casehub.engine.planning.goap.GoapWorldStateFactory;
 import io.casehub.engine.plan.goap.GoapPlanner;
 import io.casehub.engine.plan.goap.GoapWorldState;
 import io.casehub.engine.plan.goap.PlannerConfig;
@@ -152,7 +153,7 @@ public class GoapDecompositionStrategy implements DecompositionStrategy<JsonNode
   }
 
   private GoapWorldState buildOpenWorldState(JsonNode state, List<GoapAction> actions) {
-    GoapWorldState worldState = GoapWorldState.openWorld(state);
+    GoapWorldState worldState = GoapWorldStateFactory.fromJsonNode(state);
     for (GoapAction action : actions) {
       for (String key : action.preconditions().keySet()) {
         if (worldState.get(key) == io.casehub.engine.plan.goap.Condition.UNKNOWN) {

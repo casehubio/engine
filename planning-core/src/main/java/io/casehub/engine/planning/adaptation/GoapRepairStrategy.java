@@ -25,6 +25,7 @@ import io.casehub.engine.plan.adaptation.RevisedPlan;
 import io.casehub.engine.plan.adaptation.RevisionContext;
 import io.casehub.engine.plan.goap.Condition;
 import io.casehub.engine.plan.goap.GoapAction;
+import io.casehub.engine.planning.goap.GoapWorldStateFactory;
 import io.casehub.engine.plan.goap.GoapPlanner;
 import io.casehub.engine.plan.goap.GoapWorldState;
 import io.casehub.engine.plan.goap.PlannerConfig;
@@ -98,7 +99,7 @@ public class GoapRepairStrategy implements RepairStrategy {
 
   private GoapWorldState buildWorldState(
       com.fasterxml.jackson.databind.JsonNode context, List<GoapAction> actions) {
-    GoapWorldState worldState = GoapWorldState.openWorld(context);
+    GoapWorldState worldState = GoapWorldStateFactory.fromJsonNode(context);
     for (GoapAction action : actions) {
       for (String key : action.preconditions().keySet()) {
         if (worldState.get(key) == Condition.UNKNOWN) {

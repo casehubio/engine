@@ -1,0 +1,60 @@
+/*
+ * Copyright 2026-Present The Case Hub Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.casehub.engine.planning.goap;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.casehub.engine.plan.goap.Condition;
+import io.casehub.engine.plan.goap.GoapWorldState;
+import org.junit.jupiter.api.Test;
+
+class GoapWorldStateFactoryTest {
+
+  private static final ObjectMapper MAPPER = new ObjectMapper();
+
+  @Test
+  void fromJsonNode_booleanFields() throws Exception {
+    JsonNode node = MAPPER.readTree("{\"ready\": true, \"blocked\": false}");
+    GoapWorldState state = GoapWorldStateFactory.fromJsonNode(node);
+    assertThat(state.get("ready")).isEqualTo(Condition.TRUE);
+    assertThat(state.get("blocked")).isEqualTo(Condition.FALSE);
+  }
+
+  @Test
+  void fromJsonNode_nonBooleanFieldsTreatedAsTrue() throws Exception {
+    JsonNode node = MAPPER.readTree("{\"name\": \"alice\", \"count\": 42}");
+    GoapWorldState state = GoapWorldStateFactory.fromJsonNode(node);
+    assertThat(state.get("name")).isEqualTo(Condition.TRUE);
+    assertThat(state.get("count")).isEqualTo(Condition.TRUE);
+  }
+
+  @Test
+  void fromJsonNode_nullFieldsSkipped() throws Exception {
+    JsonNode node = MAPPER.readTree("{\"present\": true, \"absent\": null}");
+    GoapWorldState state = GoapWorldStateFactory.fromJsonNode(node);
+    assertThat(state.get("present")).isEqualTo(Condition.TRUE);
+    assertThat(state.get("absent")).isEqualTo(Condition.UNKNOWN);
+  }
+
+  @Test
+  void fromJsonNode_emptyObject() throws Exception {
+    JsonNode node = MAPPER.readTree("{}");
+    GoapWorldState state = GoapWorldStateFactory.fromJsonNode(node);
+    assertThat(state.conditions()).isEmpty();
+  }
+}

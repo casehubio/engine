@@ -22,6 +22,7 @@ import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.monitoring.ExpectedEffectResolver;
 import io.casehub.engine.plan.goap.Condition;
 import io.casehub.engine.plan.goap.GoapWorldState;
+import io.casehub.engine.planning.goap.GoapWorldStateFactory;
 import io.casehub.engine.plan.monitoring.ExpectedEffects;
 import io.casehub.engine.plan.monitoring.MonitoringConfig;
 import io.casehub.engine.plan.monitoring.ViolationRecord;
@@ -50,7 +51,7 @@ public class ExpectationValidator {
     }
 
     JsonNode workingLayer = instance.getCaseContext().layer(ContextLayer.WORKING).asJsonNode();
-    GoapWorldState worldState = GoapWorldState.openWorld(workingLayer);
+    GoapWorldState worldState = GoapWorldStateFactory.fromJsonNode(workingLayer);
 
     List<ViolationRecord> violations = new ArrayList<>();
     for (var entry : expected.effects().entrySet()) {

@@ -52,22 +52,4 @@ public record GoapWorldState(Map<String, Condition> conditions) {
     known.forEach((k, v) -> conditions.put(k, Condition.fromBoolean(v)));
     return new GoapWorldState(conditions);
   }
-
-  public static GoapWorldState openWorld(com.fasterxml.jackson.databind.JsonNode workingLayer) {
-    Map<String, Condition> conditions = new HashMap<>();
-    workingLayer
-        .fieldNames()
-        .forEachRemaining(
-            key -> {
-              com.fasterxml.jackson.databind.JsonNode value = workingLayer.get(key);
-              if (value.isNull()) {
-                return;
-              } else if (value.isBoolean()) {
-                conditions.put(key, Condition.fromBoolean(value.booleanValue()));
-              } else {
-                conditions.put(key, Condition.TRUE);
-              }
-            });
-    return new GoapWorldState(conditions);
-  }
 }
