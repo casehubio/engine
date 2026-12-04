@@ -131,7 +131,7 @@ hand-coded deserializers and post-processor.
 
 - `yep` (`YamlExecutionPolicy`)
 
-### `private static io.casehub.engine.plan.goap.GoapAction convertGoapAction(YamlGoapAction ya)`
+### `private static GoapAction convertGoapAction(YamlGoapAction ya)`
 
 #### Parameters
 

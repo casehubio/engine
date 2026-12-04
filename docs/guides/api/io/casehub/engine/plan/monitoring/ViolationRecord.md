@@ -6,7 +6,7 @@
 
 ## Fields
 
-### `actualCondition` (`io.casehub.engine.plan.goap.Condition`)
+### `actualCondition` (`Condition`)
 
 ### `effectKey` (`java.lang.String`)
 
@@ -14,7 +14,7 @@
 
 ## Record Components
 
-### `actualCondition` (`io.casehub.engine.plan.goap.Condition`)
+### `actualCondition` (`Condition`)
 
 ### `effectKey` (`java.lang.String`)
 
@@ -22,17 +22,17 @@
 
 ## Constructors
 
-### `public ViolationRecord(java.lang.String effectKey, boolean expectedValue, io.casehub.engine.plan.goap.Condition actualCondition)`
+### `public ViolationRecord(java.lang.String effectKey, boolean expectedValue, Condition actualCondition)`
 
 #### Parameters
 
 - `effectKey` (`java.lang.String`)
 - `expectedValue` (`boolean`)
-- `actualCondition` (`io.casehub.engine.plan.goap.Condition`)
+- `actualCondition` (`Condition`)
 
 ## Methods
 
-### `public io.casehub.engine.plan.goap.Condition actualCondition()`
+### `public Condition actualCondition()`
 
 ### `public java.lang.String effectKey()`
 
