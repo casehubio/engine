@@ -88,6 +88,11 @@
             <groupId>io.casehub</groupId>
             <artifactId>casehub-platform-yaml-jackson</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-desiredstate-goal-planner-goap</artifactId>
+            <version>${project.version}</version>
+        </dependency>
 
         <!-- Test -->
         <dependency>

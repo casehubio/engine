@@ -31,7 +31,7 @@ import io.casehub.api.model.ScopeActivatedTrigger;
 import io.casehub.api.model.StandardGoalKind;
 import io.casehub.api.model.SubCase;
 import io.casehub.api.model.SubCaseMapping;
-import io.casehub.engine.plan.goap.GoapAction;
+import io.casehub.desiredstate.goal.planner.goap.GoapAction;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
 import io.quarkus.runtime.annotations.Recorder;
@@ -242,12 +242,13 @@ public class CaseDefinitionRecorder {
 
       List<GoapAction> goapActions = new ArrayList<>();
       for (GoapActionDescriptor gad : descriptor.goapActions()) {
-        io.casehub.engine.plan.goap.CostFunction costFn = null;
+        io.casehub.desiredstate.goal.planner.goap.CostFunction costFn = null;
         if (gad.costMethodName() != null && costInstance != null) {
           try {
             java.lang.reflect.Method costMethod =
                 implClass.getMethod(
-                    gad.costMethodName(), io.casehub.engine.plan.goap.GoapWorldState.class);
+                    gad.costMethodName(),
+                    io.casehub.desiredstate.goal.planner.goap.GoapWorldState.class);
             final Object instance = costInstance;
             costFn =
                 state -> {

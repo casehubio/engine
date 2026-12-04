@@ -17,6 +17,11 @@ package io.casehub.engine.planning.decomposition;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.casehub.api.model.CaseDefinition;
+import io.casehub.desiredstate.goal.planner.goap.GoapAction;
+import io.casehub.desiredstate.goal.planner.goap.GoapPlanner;
+import io.casehub.desiredstate.goal.planner.goap.GoapWorldState;
+import io.casehub.desiredstate.goal.planner.goap.PlannerConfig;
+import io.casehub.engine.common.goap.GoapWorldStateFactory;
 import io.casehub.engine.plan.DagNode;
 import io.casehub.engine.plan.DagPlan;
 import io.casehub.engine.plan.DecompositionContext;
@@ -24,11 +29,6 @@ import io.casehub.engine.plan.DecompositionStrategy;
 import io.casehub.engine.plan.JoinType;
 import io.casehub.engine.plan.ReplanContext;
 import io.casehub.engine.plan.TaskNode;
-import io.casehub.engine.plan.goap.GoapAction;
-import io.casehub.engine.planning.goap.GoapWorldStateFactory;
-import io.casehub.engine.plan.goap.GoapPlanner;
-import io.casehub.engine.plan.goap.GoapWorldState;
-import io.casehub.engine.plan.goap.PlannerConfig;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -156,8 +156,9 @@ public class GoapDecompositionStrategy implements DecompositionStrategy<JsonNode
     GoapWorldState worldState = GoapWorldStateFactory.fromJsonNode(state);
     for (GoapAction action : actions) {
       for (String key : action.preconditions().keySet()) {
-        if (worldState.get(key) == io.casehub.engine.plan.goap.Condition.UNKNOWN) {
-          worldState = worldState.with(key, io.casehub.engine.plan.goap.Condition.FALSE);
+        if (worldState.get(key) == io.casehub.desiredstate.goal.planner.goap.Condition.UNKNOWN) {
+          worldState =
+              worldState.with(key, io.casehub.desiredstate.goal.planner.goap.Condition.FALSE);
         }
       }
     }

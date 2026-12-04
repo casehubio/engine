@@ -165,7 +165,6 @@
         <module>examples/wildfire-response-annotated</module>
         <module>annotations</module>
         <module>generator</module>
-        <module>goal-adapter</module>
         <module>desiredstate-adapter</module>
         <module>ras-adapter</module>
         <module>eidos-routing</module>

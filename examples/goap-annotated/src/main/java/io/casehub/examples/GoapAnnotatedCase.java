@@ -76,8 +76,10 @@ public interface GoapAnnotatedCase {
   }
 
   @io.casehub.engine.annotations.Cost("assessRisk")
-  default double assessRiskCost(io.casehub.engine.plan.goap.GoapWorldState state) {
-    return state.get("priorReview") == io.casehub.engine.plan.goap.Condition.TRUE ? 0.2 : 0.8;
+  default double assessRiskCost(io.casehub.desiredstate.goal.planner.goap.GoapWorldState state) {
+    return state.get("priorReview") == io.casehub.desiredstate.goal.planner.goap.Condition.TRUE
+        ? 0.2
+        : 0.8;
   }
 
   @Goal(value = "Risk assessment completed", condition = ".riskAssessment != null")

@@ -62,8 +62,10 @@ class AnnotationFeaturesTest {
     }
 
     @io.casehub.engine.annotations.Cost("transform")
-    default double transformCost(io.casehub.engine.plan.goap.GoapWorldState state) {
-      return state.get("inputData") == io.casehub.engine.plan.goap.Condition.TRUE ? 0.2 : 0.8;
+    default double transformCost(io.casehub.desiredstate.goal.planner.goap.GoapWorldState state) {
+      return state.get("inputData") == io.casehub.desiredstate.goal.planner.goap.Condition.TRUE
+          ? 0.2
+          : 0.8;
     }
 
     @Goal(value = "Work complete", condition = ".outputData != null")
@@ -165,11 +167,13 @@ class AnnotationFeaturesTest {
     assertThat(action.costFunction()).isNotNull();
 
     var withInput =
-        new io.casehub.engine.plan.goap.GoapWorldState(
-            java.util.Map.of("inputData", io.casehub.engine.plan.goap.Condition.TRUE));
+        new io.casehub.desiredstate.goal.planner.goap.GoapWorldState(
+            java.util.Map.of(
+                "inputData", io.casehub.desiredstate.goal.planner.goap.Condition.TRUE));
     assertThat(action.costFunction().compute(withInput)).isEqualTo(0.2);
 
-    var withoutInput = new io.casehub.engine.plan.goap.GoapWorldState(java.util.Map.of());
+    var withoutInput =
+        new io.casehub.desiredstate.goal.planner.goap.GoapWorldState(java.util.Map.of());
     assertThat(action.costFunction().compute(withoutInput)).isEqualTo(0.8);
   }
 
@@ -187,8 +191,9 @@ class AnnotationFeaturesTest {
     assertThat(action.effectiveCost()).isGreaterThan(0.0);
 
     var state =
-        new io.casehub.engine.plan.goap.GoapWorldState(
-            java.util.Map.of("inputData", io.casehub.engine.plan.goap.Condition.TRUE));
+        new io.casehub.desiredstate.goal.planner.goap.GoapWorldState(
+            java.util.Map.of(
+                "inputData", io.casehub.desiredstate.goal.planner.goap.Condition.TRUE));
     assertThat(action.effectiveCost(state)).isNotEqualTo(action.effectiveCost());
   }
 }

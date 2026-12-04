@@ -52,7 +52,7 @@ public class AnnotationValidationStep {
       DotName.createSimple("io.casehub.engine.annotations.SoftDependency");
   private static final DotName COST = DotName.createSimple("io.casehub.engine.annotations.Cost");
   private static final DotName GOAP_WORLD_STATE =
-      DotName.createSimple("io.casehub.engine.plan.goap.GoapWorldState");
+      DotName.createSimple("io.casehub.desiredstate.goal.planner.goap.GoapWorldState");
   private static final DotName CBR = DotName.createSimple("io.casehub.engine.annotations.Cbr");
 
   @BuildStep

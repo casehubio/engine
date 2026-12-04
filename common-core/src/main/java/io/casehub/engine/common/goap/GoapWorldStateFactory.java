@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.casehub.engine.planning.goap;
+package io.casehub.engine.common.goap;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import io.casehub.engine.plan.goap.Condition;
-import io.casehub.engine.plan.goap.GoapWorldState;
+import io.casehub.desiredstate.goal.planner.goap.Condition;
+import io.casehub.desiredstate.goal.planner.goap.GoapWorldState;
 import java.util.HashMap;
 import java.util.Map;
 

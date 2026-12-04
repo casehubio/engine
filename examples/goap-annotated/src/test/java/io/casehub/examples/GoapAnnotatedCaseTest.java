@@ -136,11 +136,13 @@ class GoapAnnotatedCaseTest {
     assertThat(assessAction.costFunction()).isNotNull();
 
     var withPrior =
-        new io.casehub.engine.plan.goap.GoapWorldState(
-            java.util.Map.of("priorReview", io.casehub.engine.plan.goap.Condition.TRUE));
+        new io.casehub.desiredstate.goal.planner.goap.GoapWorldState(
+            java.util.Map.of(
+                "priorReview", io.casehub.desiredstate.goal.planner.goap.Condition.TRUE));
     assertThat(assessAction.costFunction().compute(withPrior)).isEqualTo(0.2);
 
-    var withoutPrior = new io.casehub.engine.plan.goap.GoapWorldState(java.util.Map.of());
+    var withoutPrior =
+        new io.casehub.desiredstate.goal.planner.goap.GoapWorldState(java.util.Map.of());
     assertThat(assessAction.costFunction().compute(withoutPrior)).isEqualTo(0.8);
   }
 

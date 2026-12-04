@@ -17,11 +17,11 @@ package io.casehub.engine.annotations.deployment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.casehub.desiredstate.goal.planner.goap.GoapWorldState;
 import io.casehub.engine.annotations.Case;
 import io.casehub.engine.annotations.Cost;
 import io.casehub.engine.annotations.PlanningMode;
 import io.casehub.engine.annotations.Worker;
-import io.casehub.engine.plan.goap.GoapWorldState;
 import io.quarkus.test.QuarkusUnitTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
