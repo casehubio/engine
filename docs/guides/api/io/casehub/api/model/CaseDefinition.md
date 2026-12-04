@@ -58,7 +58,7 @@
 
 ### `goals` (`java.util.List<io.casehub.api.model.Goal>`)
 
-### `goapActions` (`java.util.List<io.casehub.desiredstate.goal.planner.goap.GoapAction>`)
+### `goapActions` (`java.util.List<io.casehub.desiredstate.goal.resolver.goap.GoapAction>`)
 
 ### `humanTaskContextConstraints` (`java.util.List<io.casehub.api.model.routing.ContextConstraint>`)
 
@@ -224,7 +224,7 @@
 
 ### `public java.util.List<io.casehub.api.model.Goal> getGoals()`
 
-### `public java.util.List<io.casehub.desiredstate.goal.planner.goap.GoapAction> getGoapActions()`
+### `public java.util.List<io.casehub.desiredstate.goal.resolver.goap.GoapAction> getGoapActions()`
 
 ### `public java.util.List<io.casehub.api.model.routing.ContextConstraint> getHumanTaskContextConstraints()`
 
@@ -450,11 +450,11 @@
 
 - `goalToEffectKeys` (`java.util.Map<java.lang.String,java.util.Set<java.lang.String>>`)
 
-### `public void setGoapActions(java.util.List<io.casehub.desiredstate.goal.planner.goap.GoapAction> goapActions)`
+### `public void setGoapActions(java.util.List<io.casehub.desiredstate.goal.resolver.goap.GoapAction> goapActions)`
 
 #### Parameters
 
-- `goapActions` (`java.util.List<io.casehub.desiredstate.goal.planner.goap.GoapAction>`)
+- `goapActions` (`java.util.List<io.casehub.desiredstate.goal.resolver.goap.GoapAction>`)
 
 ### `public void setHumanTaskContextConstraints(java.util.List<io.casehub.api.model.routing.ContextConstraint> constraints)`
 
