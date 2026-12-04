@@ -96,7 +96,7 @@ import io.casehub.api.spi.WorkerFunctionProviderRegistry;
 import io.casehub.api.spi.routing.CandidateSetSpec;
 import io.casehub.api.spi.routing.JqCandidateSetStrategy;
 import io.casehub.api.spi.routing.StaticSetStrategy;
-import io.casehub.desiredstate.goal.planner.goap.GoapAction;
+import io.casehub.desiredstate.goal.resolver.goap.GoapAction;
 import io.casehub.eidos.api.AgentCapability;
 import io.casehub.eidos.api.AgentConstraint;
 import io.casehub.eidos.api.AgentDescriptor;

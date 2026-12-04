@@ -30,7 +30,7 @@ import io.casehub.api.model.TaskStatus;
 import io.casehub.api.model.ai.AgentException;
 import io.casehub.api.spi.routing.ExperiencePlanStep;
 import io.casehub.api.spi.routing.RetrievedExperience;
-import io.casehub.desiredstate.goal.planner.goap.GoapAction;
+import io.casehub.desiredstate.goal.resolver.goap.GoapAction;
 import io.casehub.engine.plan.adaptation.AdaptationCause;
 import io.casehub.engine.plan.adaptation.AdaptationContext;
 import io.casehub.engine.plan.adaptation.CompletedStep;

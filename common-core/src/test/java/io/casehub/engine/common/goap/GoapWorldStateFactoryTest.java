@@ -19,8 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.casehub.desiredstate.goal.planner.goap.Condition;
-import io.casehub.desiredstate.goal.planner.goap.GoapWorldState;
+import io.casehub.desiredstate.goal.resolver.goap.Condition;
+import io.casehub.desiredstate.goal.resolver.goap.GoapWorldState;
 import org.junit.jupiter.api.Test;
 
 class GoapWorldStateFactoryTest {

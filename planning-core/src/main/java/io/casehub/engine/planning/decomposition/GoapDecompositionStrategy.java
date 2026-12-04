@@ -17,10 +17,10 @@ package io.casehub.engine.planning.decomposition;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.casehub.api.model.CaseDefinition;
-import io.casehub.desiredstate.goal.planner.goap.GoapAction;
-import io.casehub.desiredstate.goal.planner.goap.GoapPlanner;
-import io.casehub.desiredstate.goal.planner.goap.GoapWorldState;
-import io.casehub.desiredstate.goal.planner.goap.PlannerConfig;
+import io.casehub.desiredstate.goal.resolver.goap.GoapAction;
+import io.casehub.desiredstate.goal.resolver.goap.GoapPlanner;
+import io.casehub.desiredstate.goal.resolver.goap.GoapWorldState;
+import io.casehub.desiredstate.goal.resolver.goap.PlannerConfig;
 import io.casehub.engine.common.goap.GoapWorldStateFactory;
 import io.casehub.engine.plan.DagNode;
 import io.casehub.engine.plan.DagPlan;
@@ -156,9 +156,9 @@ public class GoapDecompositionStrategy implements DecompositionStrategy<JsonNode
     GoapWorldState worldState = GoapWorldStateFactory.fromJsonNode(state);
     for (GoapAction action : actions) {
       for (String key : action.preconditions().keySet()) {
-        if (worldState.get(key) == io.casehub.desiredstate.goal.planner.goap.Condition.UNKNOWN) {
+        if (worldState.get(key) == io.casehub.desiredstate.goal.resolver.goap.Condition.UNKNOWN) {
           worldState =
-              worldState.with(key, io.casehub.desiredstate.goal.planner.goap.Condition.FALSE);
+              worldState.with(key, io.casehub.desiredstate.goal.resolver.goap.Condition.FALSE);
         }
       }
     }

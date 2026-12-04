@@ -26,7 +26,7 @@ import io.casehub.api.model.Binding;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.ContextChangeTrigger;
 import io.casehub.api.model.event.CaseHubEventType;
-import io.casehub.desiredstate.goal.planner.goap.GoapAction;
+import io.casehub.desiredstate.goal.resolver.goap.GoapAction;
 import io.casehub.engine.common.internal.event.EventBusAddresses;
 import io.casehub.engine.common.internal.event.ExpectationViolationEvent;
 import io.casehub.engine.common.internal.history.EventLog;

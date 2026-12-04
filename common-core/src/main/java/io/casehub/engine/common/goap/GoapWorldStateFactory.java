@@ -16,8 +16,8 @@
 package io.casehub.engine.common.goap;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import io.casehub.desiredstate.goal.planner.goap.Condition;
-import io.casehub.desiredstate.goal.planner.goap.GoapWorldState;
+import io.casehub.desiredstate.goal.resolver.goap.Condition;
+import io.casehub.desiredstate.goal.resolver.goap.GoapWorldState;
 import java.util.HashMap;
 import java.util.Map;
 

@@ -17,11 +17,11 @@ package io.casehub.engine.planning.adaptation;
 
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.ai.AgentException;
-import io.casehub.desiredstate.goal.planner.goap.Condition;
-import io.casehub.desiredstate.goal.planner.goap.GoapAction;
-import io.casehub.desiredstate.goal.planner.goap.GoapPlanner;
-import io.casehub.desiredstate.goal.planner.goap.GoapWorldState;
-import io.casehub.desiredstate.goal.planner.goap.PlannerConfig;
+import io.casehub.desiredstate.goal.resolver.goap.Condition;
+import io.casehub.desiredstate.goal.resolver.goap.GoapAction;
+import io.casehub.desiredstate.goal.resolver.goap.GoapPlanner;
+import io.casehub.desiredstate.goal.resolver.goap.GoapWorldState;
+import io.casehub.desiredstate.goal.resolver.goap.PlannerConfig;
 import io.casehub.engine.common.goap.GoapWorldStateFactory;
 import io.casehub.engine.plan.adaptation.AdaptationCause;
 import io.casehub.engine.plan.adaptation.CompletedStep;

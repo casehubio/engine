@@ -15,7 +15,7 @@
  */
 package io.casehub.engine.plan.monitoring;
 
-import io.casehub.desiredstate.goal.planner.goap.Condition;
+import io.casehub.desiredstate.goal.resolver.goap.Condition;
 import java.util.Objects;
 
 public record ViolationRecord(String effectKey, boolean expectedValue, Condition actualCondition) {

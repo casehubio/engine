@@ -18,7 +18,7 @@ package io.casehub.engine.common.internal.monitoring;
 import io.casehub.api.model.Binding;
 import io.casehub.api.model.CapabilityTarget;
 import io.casehub.api.model.CaseDefinition;
-import io.casehub.desiredstate.goal.planner.goap.GoapAction;
+import io.casehub.desiredstate.goal.resolver.goap.GoapAction;
 import io.casehub.engine.plan.monitoring.ExpectedEffects;
 import java.util.HashMap;
 import java.util.Map;

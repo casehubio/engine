@@ -223,7 +223,7 @@ public class CaseDefinition {
 
   @com.fasterxml.jackson.annotation.JsonPropertyDescription(
       "GOAP action declarations for planning.")
-  private List<io.casehub.desiredstate.goal.planner.goap.GoapAction> goapActions;
+  private List<io.casehub.desiredstate.goal.resolver.goap.GoapAction> goapActions;
 
   private Map<String, Set<String>> goalToEffectKeys;
 
@@ -745,12 +745,12 @@ public class CaseDefinition {
     this.channels = channels != null ? channels : List.of();
   }
 
-  public List<io.casehub.desiredstate.goal.planner.goap.GoapAction> getGoapActions() {
+  public List<io.casehub.desiredstate.goal.resolver.goap.GoapAction> getGoapActions() {
     return goapActions;
   }
 
   public void setGoapActions(
-      List<io.casehub.desiredstate.goal.planner.goap.GoapAction> goapActions) {
+      List<io.casehub.desiredstate.goal.resolver.goap.GoapAction> goapActions) {
     this.goapActions = goapActions;
   }
 
@@ -890,7 +890,7 @@ public class CaseDefinition {
     private io.casehub.engine.plan.PortfolioConfig portfolioConfig;
 
     private List<ChannelDeclaration> channels = new java.util.ArrayList<>();
-    private List<io.casehub.desiredstate.goal.planner.goap.GoapAction> goapActions;
+    private List<io.casehub.desiredstate.goal.resolver.goap.GoapAction> goapActions;
     private List<CompoundDeclaration> compounds;
     private StigmergyConfig stigmergyConfig;
 
@@ -1328,12 +1328,12 @@ public class CaseDefinition {
     }
 
     public Builder goapActions(
-        List<io.casehub.desiredstate.goal.planner.goap.GoapAction> goapActions) {
+        List<io.casehub.desiredstate.goal.resolver.goap.GoapAction> goapActions) {
       this.goapActions = goapActions;
       return this;
     }
 
-    public Builder goapAction(io.casehub.desiredstate.goal.planner.goap.GoapAction action) {
+    public Builder goapAction(io.casehub.desiredstate.goal.resolver.goap.GoapAction action) {
       if (this.goapActions == null) {
         this.goapActions = new ArrayList<>();
       }

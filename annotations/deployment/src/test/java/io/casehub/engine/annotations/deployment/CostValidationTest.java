@@ -17,7 +17,7 @@ package io.casehub.engine.annotations.deployment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.casehub.desiredstate.goal.planner.goap.GoapWorldState;
+import io.casehub.desiredstate.goal.resolver.goap.GoapWorldState;
 import io.casehub.engine.annotations.Case;
 import io.casehub.engine.annotations.Cost;
 import io.casehub.engine.annotations.PlanningMode;

@@ -25,7 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.casehub.api.model.CaseDefinition;
-import io.casehub.desiredstate.goal.planner.goap.Condition;
+import io.casehub.desiredstate.goal.resolver.goap.Condition;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.monitoring.ExpectedEffectResolver;
 import io.casehub.engine.plan.monitoring.ExpectedEffects;
