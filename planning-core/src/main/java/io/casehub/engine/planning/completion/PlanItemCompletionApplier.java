@@ -94,6 +94,13 @@ public class PlanItemCompletionApplier {
 
     CaseInstance instance = caseInstanceRepository.findByUuid(caseId).orElse(null);
 
+    if (instance != null && instance.getState() != null && instance.getState().isTerminal()) {
+      LOG.infof(
+          "Case %s is terminal (%s) — ignoring completion for PlanItem %s",
+          caseId, instance.getState(), planItemId);
+      return;
+    }
+
     if (instance != null
         && status != TaskStatus.FAULTED
         && resolutionTypeName != null
