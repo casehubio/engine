@@ -409,6 +409,7 @@ public class RuntimeManualConfig {
 
   @Bean
   @org.springframework.beans.factory.annotation.Qualifier("yamlMapper")
+  @ConditionalOnBean(name = "jacksonObjectMapper")
   public com.fasterxml.jackson.databind.ObjectMapper yamlObjectMapper(
       io.casehub.engine.common.internal.config.ConfigContext configContext) {
     com.fasterxml.jackson.databind.ObjectMapper mapper =
