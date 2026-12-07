@@ -241,6 +241,12 @@ public class WorkItemLifecycleCloudEventConsumer {
         } else {
           LOG.warnf(
               e, "Attempt %d/%d failed for %s — retrying", attempt, MAX_RETRY_ATTEMPTS, context);
+          try {
+            Thread.sleep(100L * attempt);
+          } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            return;
+          }
         }
       }
     }
