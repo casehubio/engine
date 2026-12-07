@@ -58,6 +58,13 @@ public class HumanTaskRecoveryService
     init();
   }
 
+  @io.quarkus.scheduler.Scheduled(
+      every = "${casehub.work.reconciliation.interval:PT5M}",
+      concurrentExecution = io.quarkus.scheduler.Scheduled.ConcurrentExecution.SKIP)
+  void reconcile() {
+    init();
+  }
+
   public void init() {
     List<PlanItemRecord> delegated = planItemStore.findAllDelegated();
     if (delegated.isEmpty()) {
@@ -79,32 +86,37 @@ public class HumanTaskRecoveryService
   }
 
   private boolean tryRecover(PlanItemRecord r) {
-    String callerRef = PlanItemRef.encode(r.caseId(), r.planItemId());
-    Optional<WorkItemRef> refOpt = workItemCreator.findByCallerRef(callerRef);
+    try {
+      String callerRef = PlanItemRef.encode(r.caseId(), r.planItemId());
+      Optional<WorkItemRef> refOpt = workItemCreator.findByCallerRef(callerRef);
 
-    if (refOpt.isEmpty()) {
-      LOG.debugf(
-          "No WorkItem found for callerRef=%s — WorkItem may have been cleaned up; skipping",
-          callerRef);
+      if (refOpt.isEmpty()) {
+        LOG.debugf(
+            "No WorkItem found for callerRef=%s — WorkItem may have been cleaned up; skipping",
+            callerRef);
+        return false;
+      }
+
+      WorkItemRef ref = refOpt.get();
+      if (!ref.status().isTerminal()) {
+        LOG.debugf(
+            "WorkItem %s for callerRef=%s is still in-flight (status=%s) — skipping",
+            ref.id(), callerRef, ref.status());
+        return false;
+      }
+
+      CompletionResult result = applier.apply(r.caseId(), r.planItemId(), ref.status(), ref, null);
+      if (result == CompletionResult.APPLIED) {
+        LOG.infof(
+            "Recovered PlanItem %s in case %s — WorkItem %s was %s",
+            r.planItemId(), r.caseId(), ref.id(), ref.status());
+        return true;
+      }
+      LOG.debugf("PlanItem %s recovery result: %s", r.planItemId(), result);
+      return false;
+    } catch (Exception e) {
+      LOG.warnf(e, "Reconciliation failed for PlanItem %s case %s", r.planItemId(), r.caseId());
       return false;
     }
-
-    WorkItemRef ref = refOpt.get();
-    if (!ref.status().isTerminal()) {
-      LOG.debugf(
-          "WorkItem %s for callerRef=%s is still in-flight (status=%s) — skipping",
-          ref.id(), callerRef, ref.status());
-      return false;
-    }
-
-    CompletionResult result = applier.apply(r.caseId(), r.planItemId(), ref.status(), ref, null);
-    if (result == CompletionResult.APPLIED) {
-      LOG.infof(
-          "Recovered PlanItem %s in case %s — WorkItem %s was %s during downtime",
-          r.planItemId(), r.caseId(), ref.id(), ref.status());
-      return true;
-    }
-    LOG.debugf("PlanItem %s recovery result: %s", r.planItemId(), result);
-    return false;
   }
 }
