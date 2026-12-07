@@ -123,8 +123,12 @@ public class EngineAdapterBeans {
     adapter.onWorkItemGroupLifecycle(event);
   }
 
-  void onCaseLifecycle(@ObservesAsync CaseLifecycleEvent event, CaseCompensationNotifier notifier) {
+  void onCaseLifecycle(
+      @ObservesAsync CaseLifecycleEvent event,
+      CaseCompensationNotifier notifier,
+      TerminalCaseWorkItemCanceller canceller) {
     notifier.onCaseLifecycle(event);
+    canceller.onCaseLifecycle(event);
   }
 
   // --- EventBus consumer bridging to POJO ---
