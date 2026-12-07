@@ -1,0 +1,1 @@
+ALTER TABLE plan_item ADD COLUMN dispatch_attempts INTEGER NOT NULL DEFAULT 0;
