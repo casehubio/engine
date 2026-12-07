@@ -38,5 +38,10 @@ public record OrchestrationPatternView(
     @Nullable List<BranchView> branches,
     @Nullable TaskNodeView rootTask,
     @Nullable String coordinationModel,
-    @Nullable Integer preFilterThreshold)
+    @Nullable Integer preFilterThreshold,
+    @Nullable ExperienceReplayView experience,
+    @Nullable SwarmInvocationPolicyView invocationPolicy,
+    @Nullable TopologyView topology,
+    @Nullable DecisionScopeView scope,
+    @Nullable CommunicationModeView communication)
     implements PatternView {}
