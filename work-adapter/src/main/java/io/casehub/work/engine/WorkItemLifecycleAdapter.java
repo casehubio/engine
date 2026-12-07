@@ -103,6 +103,10 @@ public class WorkItemLifecycleAdapter {
     }
 
     CallerRef ref = CallerRef.parse(event.callerRef());
+    if (ref instanceof GateRef gateRef) {
+      gateApplier.applyGroupCompletion(gateRef, status, null, null, event.tenancyId());
+      return;
+    }
     if (!(ref instanceof PlanItemRef piRef)) {
       return;
     }
