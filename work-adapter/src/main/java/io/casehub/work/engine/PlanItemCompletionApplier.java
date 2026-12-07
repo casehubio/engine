@@ -85,7 +85,7 @@ public class PlanItemCompletionApplier {
   }
 
   @Transactional
-  public void apply(
+  public CompletionResult apply(
       UUID caseId,
       String planItemId,
       WorkItemStatus status,
@@ -96,13 +96,20 @@ public class PlanItemCompletionApplier {
 
     if (item == null) {
       LOG.warnf("PlanItem %s not found in case %s — completion not applied", planItemId, caseId);
-      return;
+      return CompletionResult.NOT_FOUND;
     }
 
     CaseInstance instance = caseInstanceRepository.findByUuid(caseId).orElse(null);
     if (instance == null) {
       LOG.warnf("CaseInstance not found for caseId=%s — CONTEXT_CHANGED not fired", caseId);
-      return;
+      return CompletionResult.NOT_FOUND;
+    }
+
+    if (instance.getState() != null && instance.getState().isTerminal()) {
+      LOG.infof(
+          "Case %s is terminal (%s) — ignoring completion for PlanItem %s",
+          caseId, instance.getState(), planItemId);
+      return CompletionResult.CASE_TERMINAL;
     }
 
     if (status != WorkItemStatus.ESCALATED
@@ -121,13 +128,13 @@ public class PlanItemCompletionApplier {
             caseId,
             ref.resolutionTypeName());
         writeValidationFailedSignal(instance, item, ref, e);
-        return;
+        return CompletionResult.NOT_FOUND;
       }
     }
 
     TaskStatus previousStatus = item.getStatus();
     if (!applyStatus(item, status)) {
-      return;
+      return CompletionResult.ALREADY_TERMINAL;
     }
     planItemStore.updateStatus(planItemId, item.getStatus(), instance.tenancyId);
 
@@ -178,6 +185,7 @@ public class PlanItemCompletionApplier {
     contextChangedPublisher.accept(
         new CaseContextChangedEvent(
             instance, instance.getCaseContext().snapshot(), ContextLayer.WORKING));
+    return CompletionResult.APPLIED;
   }
 
   private boolean applyStatus(PlanItem item, WorkItemStatus status) {

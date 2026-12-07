@@ -19,6 +19,7 @@ import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.spi.CrossTenantPlanItemStore;
 import io.casehub.work.api.WorkItemRef;
 import io.casehub.work.api.spi.WorkItemCreator;
+import io.casehub.work.engine.CompletionResult;
 import io.casehub.work.engine.PlanItemCompletionApplier;
 import io.casehub.work.engine.PlanItemRef;
 import java.util.List;
@@ -92,10 +93,14 @@ public class HumanTaskRecoveryService
       return false;
     }
 
-    LOG.infof(
-        "Recovering PlanItem %s in case %s — WorkItem %s was %s during downtime",
-        r.planItemId(), r.caseId(), ref.id(), ref.status());
-    applier.apply(r.caseId(), r.planItemId(), ref.status(), ref, null);
-    return true;
+    CompletionResult result = applier.apply(r.caseId(), r.planItemId(), ref.status(), ref, null);
+    if (result == CompletionResult.APPLIED) {
+      LOG.infof(
+          "Recovered PlanItem %s in case %s — WorkItem %s was %s during downtime",
+          r.planItemId(), r.caseId(), ref.id(), ref.status());
+      return true;
+    }
+    LOG.debugf("PlanItem %s recovery result: %s", r.planItemId(), result);
+    return false;
   }
 }

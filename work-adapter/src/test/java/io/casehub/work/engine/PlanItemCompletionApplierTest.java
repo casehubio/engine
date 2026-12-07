@@ -226,4 +226,67 @@ class PlanItemCompletionApplierTest {
 
     registry.evict(outputCaseId);
   }
+
+  @Test
+  void apply_returns_CASE_TERMINAL_when_case_is_completed() {
+    CaseInstance instance = caseInstanceRepository.findByUuid(caseId, "test-tenant").orElseThrow();
+    instance.setState(io.casehub.api.model.CaseStatus.COMPLETED);
+    caseInstanceRepository.save(instance, "test-tenant");
+
+    UUID workItemId = UUID.randomUUID();
+    WorkItemRef ref =
+        new WorkItemRef(
+            workItemId,
+            WorkItemStatus.COMPLETED,
+            PlanItemRef.encode(caseId, planItemId),
+            null,
+            "{\"approved\": true}",
+            null,
+            null,
+            "test-tenant",
+            null,
+            null,
+            null,
+            null);
+
+    CompletionResult result =
+        applier.apply(caseId, planItemId, WorkItemStatus.COMPLETED, ref, null);
+
+    assertThat(result).isEqualTo(CompletionResult.CASE_TERMINAL);
+    assertThat(planItem.getStatus())
+        .as("PlanItem must remain DELEGATED — completion rejected for terminal case")
+        .isEqualTo(TaskStatus.DELEGATED);
+  }
+
+  @Test
+  void apply_returns_NOT_FOUND_when_planItem_missing() {
+    CompletionResult result =
+        applier.apply(caseId, "nonexistent", WorkItemStatus.COMPLETED, null, null);
+    assertThat(result).isEqualTo(CompletionResult.NOT_FOUND);
+  }
+
+  @Test
+  void apply_returns_ALREADY_TERMINAL_when_planItem_already_completed() {
+    planItem.markCompleted();
+
+    UUID workItemId = UUID.randomUUID();
+    WorkItemRef ref =
+        new WorkItemRef(
+            workItemId,
+            WorkItemStatus.COMPLETED,
+            PlanItemRef.encode(caseId, planItemId),
+            null,
+            null,
+            null,
+            null,
+            "test-tenant",
+            null,
+            null,
+            null,
+            null);
+
+    CompletionResult result =
+        applier.apply(caseId, planItemId, WorkItemStatus.COMPLETED, ref, null);
+    assertThat(result).isEqualTo(CompletionResult.ALREADY_TERMINAL);
+  }
 }
