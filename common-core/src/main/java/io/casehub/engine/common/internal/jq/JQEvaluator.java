@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.thisptr.jackson.jq.BuiltinFunctionLoader;
 import net.thisptr.jackson.jq.JsonQuery;
 import net.thisptr.jackson.jq.Scope;
 import net.thisptr.jackson.jq.Versions;
@@ -53,8 +52,7 @@ public class JQEvaluator {
   public JQEvaluator(SecretManager secretManager, ConfigManager configManager) {
     this.secretManager = secretManager;
     this.configManager = configManager;
-    this.rootScope = Scope.newEmptyScope();
-    BuiltinFunctionLoader.getInstance().loadFunctions(Versions.JQ_1_6, rootScope);
+    this.rootScope = io.casehub.api.jq.SafeJqScope.create();
   }
 
   /**
@@ -106,8 +104,18 @@ public class JQEvaluator {
 
       JsonQuery query = JsonQuery.compile(jqExpr, Versions.JQ_1_6);
 
+      int maxOutputNodes = 1000;
       List<JsonNode> out = new ArrayList<>();
-      query.apply(childScope, asNode, out::add);
+      query.apply(
+          childScope,
+          asNode,
+          node -> {
+            if (out.size() >= maxOutputNodes) {
+              throw new IllegalStateException(
+                  "JQ output limit exceeded (" + maxOutputNodes + " nodes)");
+            }
+            out.add(node);
+          });
 
       return ValidationResult.ok(out);
     } catch (Exception e) {

@@ -17,7 +17,6 @@ package io.casehub.api.spi.routing;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
-import net.thisptr.jackson.jq.BuiltinFunctionLoader;
 import net.thisptr.jackson.jq.JsonQuery;
 import net.thisptr.jackson.jq.Scope;
 import net.thisptr.jackson.jq.Versions;
@@ -35,8 +34,7 @@ public final class JqCandidateSetStrategy implements CandidateSetStrategy {
   private static final Scope ROOT_SCOPE;
 
   static {
-    ROOT_SCOPE = Scope.newEmptyScope();
-    BuiltinFunctionLoader.getInstance().loadFunctions(Versions.JQ_1_6, ROOT_SCOPE);
+    ROOT_SCOPE = io.casehub.api.jq.SafeJqScope.create();
   }
 
   private final String expression;

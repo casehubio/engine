@@ -18,7 +18,6 @@ package io.casehub.api.model.ai;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
-import net.thisptr.jackson.jq.BuiltinFunctionLoader;
 import net.thisptr.jackson.jq.JsonQuery;
 import net.thisptr.jackson.jq.Scope;
 import net.thisptr.jackson.jq.Versions;
@@ -33,8 +32,7 @@ public final class JqTransformer {
 
   public JqTransformer(String jqExpression) {
     try {
-      this.scope = Scope.newEmptyScope();
-      BuiltinFunctionLoader.getInstance().loadFunctions(Versions.JQ_1_6, this.scope);
+      this.scope = io.casehub.api.jq.SafeJqScope.create();
       this.query = JsonQuery.compile(jqExpression, Versions.JQ_1_6);
     } catch (JsonQueryException e) {
       throw new IllegalArgumentException("Invalid jq expression: " + jqExpression, e);

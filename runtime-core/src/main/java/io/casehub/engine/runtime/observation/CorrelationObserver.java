@@ -25,7 +25,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.thisptr.jackson.jq.BuiltinFunctionLoader;
 import net.thisptr.jackson.jq.Scope;
 import net.thisptr.jackson.jq.Versions;
 
@@ -34,8 +33,7 @@ public final class CorrelationObserver implements EnvironmentObserver {
   private static final Scope ROOT_SCOPE;
 
   static {
-    ROOT_SCOPE = Scope.newEmptyScope();
-    BuiltinFunctionLoader.getInstance().loadFunctions(Versions.JQ_1_6, ROOT_SCOPE);
+    ROOT_SCOPE = io.casehub.api.jq.SafeJqScope.create();
   }
 
   private final Set<String> keys;
