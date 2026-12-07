@@ -42,8 +42,9 @@ public final class AgentCardBridge {
                             null,
                             null,
                             null,
+                            null,
                             null))
-                .<AgentCapability>toList()
+                .toList()
             : List.of();
 
     return AgentDescriptor.builder()
