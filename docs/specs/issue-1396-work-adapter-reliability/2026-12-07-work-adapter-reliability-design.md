@@ -71,10 +71,11 @@ and `CrossTenantPlanItemStore` — never through implementation-specific classes
 ensures it works for both the in-process (work-adapter) and distributed (db-scheduler)
 paths.
 
-**Return value:** `PlanItemCompletionApplier.apply` currently returns void. Change to
-return an enum (`APPLIED`, `NOT_FOUND`, `ALREADY_TERMINAL`, `CASE_TERMINAL`) so callers
-can distinguish outcomes. The recovery log currently claims success even when nothing was
-applied (SURF-F4 sub-defect).
+**Return value:** The work-adapter `PlanItemCompletionApplier.apply` currently returns void.
+Change to return an enum (`APPLIED`, `NOT_FOUND`, `ALREADY_TERMINAL`, `CASE_TERMINAL`) so
+callers can distinguish outcomes. The recovery log currently claims success even when nothing
+was applied (SURF-F4 sub-defect). The planning-core `PlanItemCompletionApplier` also returns
+void — add the same return type for parity.
 
 ### 3. Terminal case guard and WorkItem cancellation (D2, fixes SURF-F5)
 
@@ -87,10 +88,15 @@ event signals a terminal case state (COMPLETED, CANCELLED, FAULTED, TIMED_OUT):
 3. Mark the plan item as CANCELLED in the store.
 4. Isolate failures per item — one cancel failure does not block others.
 
-**Guard in PlanItemCompletionApplier:**
-Before applying any completion, check whether the case is terminal. If so, log and
-return `CASE_TERMINAL`. This handles the race where a completion arrives between case
-termination and cancel propagation. The reconciliation job (§2) also covers this gap.
+**Guard in both PlanItemCompletionApplier classes:**
+There are two `PlanItemCompletionApplier` classes with different APIs:
+- `io.casehub.work.engine.PlanItemCompletionApplier` (work-adapter) — used by in-process path
+- `io.casehub.engine.planning.completion.PlanItemCompletionApplier` (planning-core) — used by CloudEvent consumer
+
+Both must check whether the case is terminal before applying any completion. If so, log
+and return early (or return `CASE_TERMINAL` for the work-adapter variant). This handles
+the race where a completion arrives between case termination and cancel propagation. The
+reconciliation job (§2) also covers this gap.
 
 **SPI usage:** Cancellation goes through `WorkItemLifecycle.cancel`, not direct scheduler
 calls. This works for both in-process and distributed paths.
@@ -218,6 +224,7 @@ independent of each other.
 - `engine-support-core/src/main/java/io/casehub/engine/work/cloudevent/CloudEventHumanTaskScheduler.java`
 - `engine-support-core/src/main/java/io/casehub/engine/work/cloudevent/CloudEventJudgmentScheduler.java`
 - `engine-support-core/src/main/java/io/casehub/engine/work/cloudevent/CloudEventActionGateScheduler.java`
+- `planning-core/src/main/java/io/casehub/engine/planning/completion/PlanItemCompletionApplier.java`
 - `engine-support-core/src/main/java/io/casehub/engine/work/cloudevent/WorkItemLifecycleCloudEventConsumer.java`
 - `work-cloudevent/src/main/java/io/casehub/engine/work/cloudevent/quarkus/WorkCloudEventBeans.java`
 - `engine-support-spring/src/main/java/io/casehub/engine/support/spring/EngineSupportAutoConfiguration.java`
