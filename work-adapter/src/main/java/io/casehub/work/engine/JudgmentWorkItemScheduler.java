@@ -32,6 +32,8 @@ import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.work.api.Outcome;
 import io.casehub.work.api.WorkItemCreateRequest;
 import io.casehub.work.api.spi.WorkItemCreator;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.time.Instant;
 import java.util.List;
@@ -39,7 +41,7 @@ import java.util.Set;
 import org.jboss.logging.Logger;
 
 @SuppressWarnings("removal")
-@jakarta.enterprise.context.ApplicationScoped
+@ApplicationScoped
 public class JudgmentWorkItemScheduler implements JudgmentScheduler {
 
   private static final Logger LOG = Logger.getLogger(JudgmentWorkItemScheduler.class);
@@ -49,7 +51,7 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
   private final WorkItemCreator workItemCreator;
   private final PlanItemStore planItemStore;
 
-  @jakarta.inject.Inject
+  @Inject
   public JudgmentWorkItemScheduler(
       BlackboardRegistry registry, WorkItemCreator workItemCreator, PlanItemStore planItemStore) {
     this.registry = registry;

@@ -133,7 +133,7 @@ public class PlanItemCompletionApplier {
             caseId,
             ref.resolutionTypeName());
         writeValidationFailedSignal(instance, item, ref, e);
-        return CompletionResult.NOT_FOUND;
+        return CompletionResult.VALIDATION_FAILED;
       }
     }
 

@@ -22,11 +22,13 @@ import io.casehub.work.api.spi.WorkItemCreator;
 import io.casehub.work.engine.CompletionResult;
 import io.casehub.work.engine.PlanItemCompletionApplier;
 import io.casehub.work.engine.PlanItemRef;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
 import org.jboss.logging.Logger;
 
-@jakarta.enterprise.context.ApplicationScoped
+@ApplicationScoped
 public class HumanTaskRecoveryService
     implements io.casehub.engine.common.spi.StartupRecoveryParticipant {
 
@@ -36,7 +38,7 @@ public class HumanTaskRecoveryService
   private final WorkItemCreator workItemCreator;
   private final PlanItemCompletionApplier applier;
 
-  @jakarta.inject.Inject
+  @Inject
   public HumanTaskRecoveryService(
       CrossTenantPlanItemStore planItemStore,
       WorkItemCreator workItemCreator,
