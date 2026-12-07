@@ -18,7 +18,7 @@ package io.casehub.api.view;
 import org.jspecify.annotations.Nullable;
 
 public record CbrRoutingView(
-    @Nullable Double similarityWeight,
-    @Nullable Double recencyWeight,
-    @Nullable Double frequencyWeight,
-    @Nullable Double outcomeWeight) {}
+    @Nullable Double successWeight,
+    @Nullable Double gateExpiredWeight,
+    @Nullable Double gateRejectedWeight,
+    @Nullable Double failureWeight) {}

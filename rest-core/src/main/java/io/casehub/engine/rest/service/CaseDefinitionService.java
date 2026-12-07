@@ -42,6 +42,7 @@ import io.casehub.api.view.CompletionView;
 import io.casehub.api.view.CoordinationPipelineView;
 import io.casehub.api.view.GoalView;
 import io.casehub.api.view.MilestoneView;
+import io.casehub.api.view.PatternView;
 import io.casehub.api.view.WorkerView;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
@@ -291,6 +292,12 @@ public class CaseDefinitionService {
       String namespace, String name, String version, String tenancyId) {
     var resolved = resolveDefinition(namespace, name, version);
     return new CoordinationPipelineProjection().project(resolved.def);
+  }
+
+  public List<PatternView> getPatternViews(
+      String namespace, String name, String version, String tenancyId) {
+    var resolved = resolveDefinition(namespace, name, version);
+    return new PatternProjection().project(resolved.def);
   }
 
   private ResolvedDefinition resolveDefinition(String namespace, String name, String version) {

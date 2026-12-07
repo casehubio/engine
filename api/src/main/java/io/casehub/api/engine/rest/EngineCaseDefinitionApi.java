@@ -19,6 +19,7 @@ import io.casehub.api.acl.AclCheck;
 import io.casehub.api.acl.EngineResourceTypes;
 import io.casehub.api.view.CaseDefinitionPage;
 import io.casehub.api.view.CaseDefinitionView;
+import io.casehub.api.view.PatternView;
 import io.casehub.platform.api.acl.AclAction;
 import io.casehub.platform.api.mcp.ContextParam;
 import io.casehub.platform.api.mcp.McpDomain;
@@ -53,6 +54,14 @@ public interface EngineCaseDefinitionApi {
   @AclCheck(resourceType = EngineResourceTypes.CASE_DEFINITION, action = AclAction.READ)
   @PlatformQuery("Get a specific definition by namespace, name, and version")
   CaseDefinitionView getDefinitionByKey(
+      @PathParam String namespace,
+      @PathParam String name,
+      @PathParam String version,
+      @ContextParam("tenancyId") String tenancyId);
+
+  @AclCheck(resourceType = EngineResourceTypes.CASE_DEFINITION, action = AclAction.READ)
+  @PlatformQuery("Get pattern views for a case definition")
+  List<PatternView> getPatternViews(
       @PathParam String namespace,
       @PathParam String name,
       @PathParam String version,
