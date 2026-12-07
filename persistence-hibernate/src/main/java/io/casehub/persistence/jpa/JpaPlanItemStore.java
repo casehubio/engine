@@ -90,6 +90,22 @@ public class JpaPlanItemStore implements PlanItemStore, CrossTenantPlanItemStore
 
   @Override
   @Transactional
+  public int incrementDispatchAttempts(String planItemId, String tenancyId) {
+    tcm.setTenantContext(tenancyId);
+    em.flush();
+    em.createQuery(
+            "UPDATE PlanItemEntity SET dispatchAttempts = dispatchAttempts + 1 WHERE planItemId = :planItemId")
+        .setParameter("planItemId", planItemId)
+        .executeUpdate();
+    return em.createQuery(
+            "SELECT e.dispatchAttempts FROM PlanItemEntity e WHERE e.planItemId = :planItemId",
+            Integer.class)
+        .setParameter("planItemId", planItemId)
+        .getSingleResult();
+  }
+
+  @Override
+  @Transactional
   public List<PlanItemRecord> findByCaseId(UUID caseId, String tenancyId) {
     tcm.setTenantContext(tenancyId);
     return em

@@ -36,4 +36,8 @@ public interface PlanItemStore {
   List<PlanItemRecord> findByCaseId(UUID caseId, String tenancyId);
 
   List<PlanItemRecord> findDelegated(UUID caseId, String tenancyId);
+
+  default int incrementDispatchAttempts(String planItemId, String tenancyId) {
+    return 0;
+  }
 }

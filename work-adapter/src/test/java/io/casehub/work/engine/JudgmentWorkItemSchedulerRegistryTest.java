@@ -50,7 +50,24 @@ class JudgmentWorkItemSchedulerRegistryTest {
     planItemStore = new RecordingPlanItemStore();
     registry = new BlackboardRegistry(planItemStore);
     workItemCreator = new RecordingWorkItemCreator();
-    scheduler = new JudgmentWorkItemScheduler(registry, workItemCreator, planItemStore);
+    scheduler =
+        new JudgmentWorkItemScheduler(
+            registry,
+            workItemCreator,
+            planItemStore,
+            new io.casehub.work.api.spi.WorkItemLifecycle() {
+              @Override
+              public void cancel(java.util.UUID id, String actorId, String reason) {}
+
+              @Override
+              public void complete(
+                  java.util.UUID id,
+                  String actorId,
+                  String resolution,
+                  String outcome,
+                  String rationale,
+                  String planRef) {}
+            });
   }
 
   @Test

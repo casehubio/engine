@@ -31,7 +31,9 @@ import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.work.api.Outcome;
 import io.casehub.work.api.WorkItemCreateRequest;
+import io.casehub.work.api.WorkItemRef;
 import io.casehub.work.api.spi.WorkItemCreator;
+import io.casehub.work.api.spi.WorkItemLifecycle;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -48,17 +50,23 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
 
   private static final Logger LOG = Logger.getLogger(HumanTaskScheduleHandler.class);
   private static final ObjectMapper MAPPER = new ObjectMapper();
+  private static final int MAX_DISPATCH_ATTEMPTS = 3;
 
   private final BlackboardRegistry registry;
   private final WorkItemCreator workItemCreator;
   private final PlanItemStore planItemStore;
+  private final WorkItemLifecycle workItemLifecycle;
 
   @Inject
   public HumanTaskScheduleHandler(
-      BlackboardRegistry registry, WorkItemCreator workItemCreator, PlanItemStore planItemStore) {
+      BlackboardRegistry registry,
+      WorkItemCreator workItemCreator,
+      PlanItemStore planItemStore,
+      WorkItemLifecycle workItemLifecycle) {
     this.registry = registry;
     this.workItemCreator = workItemCreator;
     this.planItemStore = planItemStore;
+    this.workItemLifecycle = workItemLifecycle;
   }
 
   @Override
@@ -134,77 +142,61 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
     if (target.outcomes() != null && !target.outcomes().isEmpty()) {
       requestBuilder.permittedOutcomes(toOutcomeList(target.outcomes()));
     }
+
+    final WorkItemRef created;
     try {
-      workItemCreator.create(requestBuilder.build());
+      created = workItemCreator.create(requestBuilder.build());
     } catch (final Exception e) {
-      LOG.warnf(
-          "Failed to create WorkItem from template '%s' binding '%s' case %s — reverting to PENDING: %s",
-          target.templateRef(), request.bindingName(), request.caseId(), e.getMessage());
-      item.revertDispatching();
+      handleCreateFailure(
+          item,
+          request,
+          e,
+          String.format(
+              "Failed to create WorkItem from template '%s' binding '%s' case %s",
+              target.templateRef(), request.bindingName(), request.caseId()));
       return;
     }
 
-    planItemStore.save(
-        PlanItemSaveRequest.primitive(
-            request.caseId(),
-            item.getPlanItemId(),
-            item.getBindingName(),
-            TaskStatus.DELEGATED,
-            item.getCreatedAt(),
-            TargetType.HUMAN_TASK,
-            extractOutputMappingExpression(request.target()),
-            request.tenancyId(),
-            null,
-            null,
-            null),
-        request.tenancyId());
-    item.markDelegated();
+    saveAndMarkDelegated(item, request, created, callerRef);
     LOG.infof("WorkItem created (template) for binding callerRef=%s", callerRef);
   }
 
   private void handleInlineMode(PlanItem item, HumanTaskScheduleRequest request) {
     String callerRef = PlanItemRef.encode(request.caseId(), item.getPlanItemId());
+
+    final WorkItemRef created;
     try {
-      createInline(
-          request.target(),
-          request.inputData(),
-          request.resolvedCandidateGroups(),
-          request.resolvedCandidateUsers(),
-          callerRef,
-          request.expiresAtDeadline(),
-          request.caseBudgetDeadline(),
-          request.payloadTypeName(),
-          request.resolutionTypeName(),
-          request.candidateScores(),
-          request.experiences(),
-          request.resolvedTitle(),
-          request.resolvedScope(),
-          request.tenancyId());
+      created =
+          createInline(
+              request.target(),
+              request.inputData(),
+              request.resolvedCandidateGroups(),
+              request.resolvedCandidateUsers(),
+              callerRef,
+              request.expiresAtDeadline(),
+              request.caseBudgetDeadline(),
+              request.payloadTypeName(),
+              request.resolutionTypeName(),
+              request.candidateScores(),
+              request.experiences(),
+              request.resolvedTitle(),
+              request.resolvedScope(),
+              request.tenancyId());
     } catch (Exception e) {
-      LOG.warnf(
-          "Failed to create inline WorkItem for binding '%s' case %s — reverting to PENDING: %s",
-          request.bindingName(), request.caseId(), e.getMessage());
-      item.revertDispatching();
+      handleCreateFailure(
+          item,
+          request,
+          e,
+          String.format(
+              "Failed to create inline WorkItem for binding '%s' case %s",
+              request.bindingName(), request.caseId()));
       return;
     }
-    planItemStore.save(
-        PlanItemSaveRequest.primitive(
-            request.caseId(),
-            item.getPlanItemId(),
-            item.getBindingName(),
-            TaskStatus.DELEGATED,
-            item.getCreatedAt(),
-            TargetType.HUMAN_TASK,
-            extractOutputMappingExpression(request.target()),
-            request.tenancyId(),
-            null,
-            null,
-            null),
-        request.tenancyId());
-    item.markDelegated();
+
+    saveAndMarkDelegated(item, request, created, callerRef);
   }
 
-  private void createInline(
+  private WorkItemRef createInline(
       HumanTaskTarget target,
       Map<String, Object> inputData,
       Set<String> resolvedGroups,
@@ -244,12 +236,64 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
     if (target.outcomes() != null && !target.outcomes().isEmpty()) {
       requestBuilder.permittedOutcomes(toOutcomeList(target.outcomes()));
     }
-    WorkItemCreateRequest workItemRequest = requestBuilder.build();
 
-    workItemCreator.create(workItemRequest);
+    WorkItemRef ref = workItemCreator.create(requestBuilder.build());
     LOG.infof(
         "WorkItem created (inline) for binding callerRef=%s title='%s' expiresAt=%s",
         callerRef, target.title(), effectiveDeadline);
+    return ref;
+  }
+
+  private void handleCreateFailure(
+      PlanItem item, HumanTaskScheduleRequest request, Exception e, String context) {
+    int attempts =
+        planItemStore.incrementDispatchAttempts(item.getPlanItemId(), request.tenancyId());
+    if (attempts >= MAX_DISPATCH_ATTEMPTS) {
+      planItemStore.updateStatus(item.getPlanItemId(), TaskStatus.FAULTED, request.tenancyId());
+      item.markFaulted();
+      LOG.errorf(
+          e,
+          "PlanItem %s faulted after %d dispatch attempts — %s",
+          item.getPlanItemId(),
+          attempts,
+          context);
+    } else {
+      item.revertDispatching();
+      LOG.warnf(
+          "%s — attempt %d/%d, reverting to PENDING: %s",
+          context, attempts, MAX_DISPATCH_ATTEMPTS, e.getMessage());
+    }
+  }
+
+  private void saveAndMarkDelegated(
+      PlanItem item, HumanTaskScheduleRequest request, WorkItemRef created, String callerRef) {
+    try {
+      planItemStore.save(
+          PlanItemSaveRequest.primitive(
+              request.caseId(),
+              item.getPlanItemId(),
+              item.getBindingName(),
+              TaskStatus.DELEGATED,
+              item.getCreatedAt(),
+              TargetType.HUMAN_TASK,
+              extractOutputMappingExpression(request.target()),
+              request.tenancyId(),
+              null,
+              null,
+              null),
+          request.tenancyId());
+    } catch (Exception e) {
+      LOG.warnf(
+          "Save failed after WorkItem created — compensating by cancelling WorkItem %s",
+          created.id());
+      try {
+        workItemLifecycle.cancel(created.id(), "casehub-engine", "save-failure-compensation");
+      } catch (Exception cancel) {
+        LOG.errorf(cancel, "Failed to cancel orphaned WorkItem %s", created.id());
+      }
+      throw e;
+    }
+    item.markDelegated();
   }
 
   private static Instant earliestOf(Instant a, Instant b) {

@@ -91,4 +91,7 @@ public class PlanItemEntity {
 
   @Column(name = "capability_name", length = 255)
   public String capabilityName;
+
+  @Column(name = "dispatch_attempts", nullable = false)
+  public int dispatchAttempts;
 }

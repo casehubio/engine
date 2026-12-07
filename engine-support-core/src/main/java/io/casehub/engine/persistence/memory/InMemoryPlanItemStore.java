@@ -33,10 +33,13 @@ public class InMemoryPlanItemStore
     implements PlanItemStore, CrossTenantPlanItemStore, io.casehub.engine.common.spi.Resettable {
 
   private final ConcurrentHashMap<String, PlanItemRecord> records = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>
+      dispatchAttempts = new ConcurrentHashMap<>();
 
   /** Clear all records — useful for test teardown. */
   public void clear() {
     records.clear();
+    dispatchAttempts.clear();
   }
 
   @Override
@@ -119,6 +122,13 @@ public class InMemoryPlanItemStore
   }
 
   @Override
+  public int incrementDispatchAttempts(String planItemId, String tenancyId) {
+    return dispatchAttempts
+        .computeIfAbsent(planItemId, k -> new java.util.concurrent.atomic.AtomicInteger(0))
+        .incrementAndGet();
+  }
+
+  @Override
   public List<PlanItemRecord> findDelegatedCrossTenant(UUID caseId) {
     return records.values().stream()
         .filter(r -> caseId.equals(r.caseId()) && r.status() == TaskStatus.DELEGATED)
@@ -164,5 +174,6 @@ public class InMemoryPlanItemStore
   @Override
   public void reset() {
     records.clear();
+    dispatchAttempts.clear();
   }
 }

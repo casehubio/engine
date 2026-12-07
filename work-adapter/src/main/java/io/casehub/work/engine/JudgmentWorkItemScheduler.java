@@ -31,7 +31,9 @@ import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.work.api.Outcome;
 import io.casehub.work.api.WorkItemCreateRequest;
+import io.casehub.work.api.WorkItemRef;
 import io.casehub.work.api.spi.WorkItemCreator;
+import io.casehub.work.api.spi.WorkItemLifecycle;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -46,17 +48,23 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
 
   private static final Logger LOG = Logger.getLogger(JudgmentWorkItemScheduler.class);
   private static final ObjectMapper MAPPER = new ObjectMapper();
+  private static final int MAX_DISPATCH_ATTEMPTS = 3;
 
   private final BlackboardRegistry registry;
   private final WorkItemCreator workItemCreator;
   private final PlanItemStore planItemStore;
+  private final WorkItemLifecycle workItemLifecycle;
 
   @Inject
   public JudgmentWorkItemScheduler(
-      BlackboardRegistry registry, WorkItemCreator workItemCreator, PlanItemStore planItemStore) {
+      BlackboardRegistry registry,
+      WorkItemCreator workItemCreator,
+      PlanItemStore planItemStore,
+      WorkItemLifecycle workItemLifecycle) {
     this.registry = registry;
     this.workItemCreator = workItemCreator;
     this.planItemStore = planItemStore;
+    this.workItemLifecycle = workItemLifecycle;
   }
 
   @Override
@@ -140,34 +148,65 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
       builder.permittedOutcomes(toOutcomeList(target.outcomes()));
     }
 
+    final WorkItemRef created;
     try {
-      workItemCreator.create(builder.build());
+      created = workItemCreator.create(builder.build());
     } catch (Exception e) {
-      LOG.warnf(
-          "Failed to create WorkItem for judgment binding '%s' case %s — reverting to PENDING: %s",
-          request.bindingName(), request.caseId(), e.getMessage());
-      if (item != null) {
-        item.revertDispatching();
+      String context =
+          String.format(
+              "Failed to create WorkItem for judgment binding '%s' case %s",
+              request.bindingName(), request.caseId());
+      int attempts = planItemStore.incrementDispatchAttempts(planItemId, request.tenancyId());
+      if (attempts >= MAX_DISPATCH_ATTEMPTS) {
+        planItemStore.updateStatus(planItemId, TaskStatus.FAULTED, request.tenancyId());
+        if (item != null) {
+          item.markFaulted();
+        }
+        LOG.errorf(
+            e,
+            "PlanItem %s faulted after %d dispatch attempts — %s",
+            planItemId,
+            attempts,
+            context);
       } else {
-        planItemStore.updateStatus(planItemId, TaskStatus.PENDING, request.tenancyId());
+        if (item != null) {
+          item.revertDispatching();
+        } else {
+          planItemStore.updateStatus(planItemId, TaskStatus.PENDING, request.tenancyId());
+        }
+        LOG.warnf(
+            "%s — attempt %d/%d, reverting to PENDING: %s",
+            context, attempts, MAX_DISPATCH_ATTEMPTS, e.getMessage());
       }
       return;
     }
 
-    planItemStore.save(
-        PlanItemSaveRequest.primitive(
-            request.caseId(),
-            planItemId,
-            bindingName,
-            TaskStatus.DELEGATED,
-            createdAt,
-            TargetType.JUDGMENT,
-            extractOutputMappingExpression(target),
-            request.tenancyId(),
-            null,
-            null,
-            null),
-        request.tenancyId());
+    try {
+      planItemStore.save(
+          PlanItemSaveRequest.primitive(
+              request.caseId(),
+              planItemId,
+              bindingName,
+              TaskStatus.DELEGATED,
+              createdAt,
+              TargetType.JUDGMENT,
+              extractOutputMappingExpression(target),
+              request.tenancyId(),
+              null,
+              null,
+              null),
+          request.tenancyId());
+    } catch (Exception e) {
+      LOG.warnf(
+          "Save failed after WorkItem created — compensating by cancelling WorkItem %s",
+          created.id());
+      try {
+        workItemLifecycle.cancel(created.id(), "casehub-engine", "save-failure-compensation");
+      } catch (Exception cancel) {
+        LOG.errorf(cancel, "Failed to cancel orphaned WorkItem %s", created.id());
+      }
+      throw e;
+    }
     if (item != null) {
       item.markDelegated();
     }
