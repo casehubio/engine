@@ -42,6 +42,11 @@ Consumer dependencies currently passed as `Consumer<T>` lambdas
 (`eventDispatcher::dispatch`, `planItemStateChangedEvents::fireAsync`) become `@Inject`
 fields on the new beans, injecting `EventDispatcher` or CDI `Event<T>` directly.
 
+**Spring side:** `EngineSupportAutoConfiguration` uses `@Bean` methods which Spring
+does intercept for `@Transactional`. The CloudEvent schedulers produced there don't have
+the same inertness issue. The Spring wiring changes only to reflect any constructor
+signature changes from the fixes in §5 and §6.
+
 ### 2. Periodic reconciliation (D1, fixes SURF-F4)
 
 **New class:** `DelegatedItemReconciler` in `work-adapter`, implementing a Quartz job
