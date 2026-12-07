@@ -48,10 +48,11 @@ public class CloudEventActionGateScheduler implements ActionGateScheduler {
     RiskDecision.GateRequired gate = request.gateRequired();
 
     if (gate.quorum() != null) {
-      LOG.warnf(
-          "Quorum gates not yet supported via CloudEvent — skipping gate for caseId=%s gateId=%d",
-          request.caseId(), request.gateId());
-      return;
+      throw new UnsupportedOperationException(
+          "Quorum gates not supported via CloudEvent — caseId="
+              + request.caseId()
+              + " gateId="
+              + request.gateId());
     }
 
     String callerRef = CallerRefParser.encodeGate(request.caseId(), request.gateId());
@@ -90,7 +91,9 @@ public class CloudEventActionGateScheduler implements ActionGateScheduler {
 
     CloudEvent cloudEvent =
         CloudEventBuilder.v1()
-            .withId(UUID.randomUUID().toString())
+            .withId(
+                UUID.nameUUIDFromBytes(callerRef.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .toString())
             .withType(WorkCloudEventTypes.CREATE)
             .withSource(
                 URI.create("/engine/cases/" + request.caseId() + "/gates/" + request.gateId()))

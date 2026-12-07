@@ -97,7 +97,9 @@ public class CloudEventHumanTaskScheduler implements HumanTaskScheduler {
 
     CloudEventBuilder builder =
         CloudEventBuilder.v1()
-            .withId(UUID.randomUUID().toString())
+            .withId(
+                UUID.nameUUIDFromBytes(callerRef.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .toString())
             .withType(WorkCloudEventTypes.CREATE)
             .withSource(URI.create("/engine/cases/" + request.caseId()))
             .withDataContentType("application/json")
@@ -107,9 +109,6 @@ public class CloudEventHumanTaskScheduler implements HumanTaskScheduler {
     if (target.isTemplateMode() && target.templateRef() != null) {
       builder.withExtension(WorkCloudEventTypes.EXT_TEMPLATE_ID, target.templateRef());
     }
-
-    CloudEvent cloudEvent = builder.build();
-    cloudEventConsumer.accept(cloudEvent);
 
     planItemStore.save(
         PlanItemSaveRequest.primitive(
@@ -126,6 +125,9 @@ public class CloudEventHumanTaskScheduler implements HumanTaskScheduler {
             null),
         request.tenancyId());
     item.markDelegated();
+
+    CloudEvent cloudEvent = builder.build();
+    cloudEventConsumer.accept(cloudEvent);
 
     LOG.infof(
         "CloudEvent emitted for HumanTask binding callerRef=%s type=%s",

@@ -200,15 +200,15 @@ public class CloudEventJudgmentScheduler implements JudgmentScheduler {
 
     CloudEvent cloudEvent =
         CloudEventBuilder.v1()
-            .withId(UUID.randomUUID().toString())
+            .withId(
+                UUID.nameUUIDFromBytes(callerRef.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .toString())
             .withType(WorkCloudEventTypes.CREATE)
             .withSource(URI.create("/engine/cases/" + request.caseId() + "/judgment"))
             .withDataContentType("application/json")
             .withData(data.toString().getBytes())
             .withExtension(WorkCloudEventTypes.EXT_TENANCY_ID, request.tenancyId())
             .build();
-
-    cloudEventConsumer.accept(cloudEvent);
 
     planItemStore.save(
         PlanItemSaveRequest.primitive(
@@ -226,6 +226,8 @@ public class CloudEventJudgmentScheduler implements JudgmentScheduler {
         request.tenancyId());
     item.markDelegated();
 
+    cloudEventConsumer.accept(cloudEvent);
+
     LOG.infof(
         "CloudEvent emitted for Judgment binding callerRef=%s caseId=%s",
         callerRef, request.caseId());
@@ -235,10 +237,11 @@ public class CloudEventJudgmentScheduler implements JudgmentScheduler {
     RiskDecision.GateRequired gate = gp.gateRequired();
 
     if (gate.quorum() != null) {
-      LOG.warnf(
-          "Quorum gates not yet supported via CloudEvent — skipping gate for caseId=%s gateId=%d",
-          request.caseId(), gp.gateId());
-      return;
+      throw new UnsupportedOperationException(
+          "Quorum gates not supported via CloudEvent — caseId="
+              + request.caseId()
+              + " gateId="
+              + gp.gateId());
     }
 
     String callerRef = CallerRefParser.encodeGate(request.caseId(), gp.gateId());

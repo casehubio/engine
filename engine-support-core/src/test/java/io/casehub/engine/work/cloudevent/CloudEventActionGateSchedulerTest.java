@@ -100,7 +100,7 @@ class CloudEventActionGateSchedulerTest {
   }
 
   @Test
-  void quorum_gate_logs_warning_and_skips() {
+  void quorum_gate_throws_unsupported() {
     PlannedAction action = PlannedAction.of("Quorum action", "quorum.type");
     QuorumConfig quorum = QuorumConfig.majority(3);
     RiskDecision.GateRequired gate =
@@ -117,7 +117,9 @@ class CloudEventActionGateSchedulerTest {
         new ActionGateScheduleRequest(
             CASE_ID, TENANCY_ID, GATE_ID, action, gate, Set.of("board"), null);
 
-    scheduler.schedule(request);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> scheduler.schedule(request))
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("Quorum gates not supported via CloudEvent");
 
     assertThat(emittedEvents).isEmpty();
   }
