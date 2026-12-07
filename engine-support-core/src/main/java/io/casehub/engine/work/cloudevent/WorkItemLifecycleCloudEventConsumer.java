@@ -31,18 +31,23 @@ public class WorkItemLifecycleCloudEventConsumer {
 
   private static final Logger LOG = Logger.getLogger(WorkItemLifecycleCloudEventConsumer.class);
   private static final ObjectMapper MAPPER = new ObjectMapper();
+  private static final int MAX_RETRY_ATTEMPTS = 3;
 
   private final PlanItemCompletionApplier planItemApplier;
   private final GateCompletionApplier gateApplier;
   private final BlackboardRegistry blackboardRegistry;
+  private final io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository
+      caseInstanceRepository;
 
   public WorkItemLifecycleCloudEventConsumer(
       PlanItemCompletionApplier planItemApplier,
       GateCompletionApplier gateApplier,
-      BlackboardRegistry blackboardRegistry) {
+      BlackboardRegistry blackboardRegistry,
+      io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository caseInstanceRepository) {
     this.planItemApplier = planItemApplier;
     this.gateApplier = gateApplier;
     this.blackboardRegistry = blackboardRegistry;
+    this.caseInstanceRepository = caseInstanceRepository;
   }
 
   public void onLifecycleCloudEvent(CloudEvent ce) {
@@ -88,7 +93,7 @@ public class WorkItemLifecycleCloudEventConsumer {
 
     switch (ref) {
       case CallerRefParser.PlanItemRef pi ->
-          handlePlanItem(pi, type, resolution, resolutionTypeName);
+          handlePlanItem(pi, tenancyId, type, resolution, resolutionTypeName);
       case CallerRefParser.GateRef gate -> handleGate(gate, tenancyId, type, resolution, actorId);
       case CallerRefParser.JudgmentRef jr ->
           handleJudgment(jr, tenancyId, type, resolution, resolutionTypeName, actorId);
@@ -96,14 +101,26 @@ public class WorkItemLifecycleCloudEventConsumer {
   }
 
   private void handlePlanItem(
-      CallerRefParser.PlanItemRef pi, String ceType, String resolution, String resolutionTypeName) {
+      CallerRefParser.PlanItemRef pi,
+      String tenancyId,
+      String ceType,
+      String resolution,
+      String resolutionTypeName) {
+
+    if (!verifyTenant(pi.caseId(), tenancyId)) {
+      return;
+    }
 
     if (ceType.equals(WorkCloudEventTypes.SUSPENDED)) {
-      planItemApplier.applySuspend(pi.caseId(), pi.planItemId());
+      withRetry(
+          () -> planItemApplier.applySuspend(pi.caseId(), pi.planItemId()),
+          "suspend PlanItem " + pi.planItemId());
       return;
     }
     if (ceType.equals(WorkCloudEventTypes.RESUMED)) {
-      planItemApplier.applyResume(pi.caseId(), pi.planItemId());
+      withRetry(
+          () -> planItemApplier.applyResume(pi.caseId(), pi.planItemId()),
+          "resume PlanItem " + pi.planItemId());
       return;
     }
 
@@ -112,7 +129,11 @@ public class WorkItemLifecycleCloudEventConsumer {
       return;
     }
 
-    planItemApplier.apply(pi.caseId(), pi.planItemId(), status, resolution, resolutionTypeName);
+    withRetry(
+        () ->
+            planItemApplier.apply(
+                pi.caseId(), pi.planItemId(), status, resolution, resolutionTypeName),
+        "apply " + status + " to PlanItem " + pi.planItemId());
   }
 
   private void handleGate(
@@ -122,12 +143,19 @@ public class WorkItemLifecycleCloudEventConsumer {
       String resolution,
       String actorId) {
 
+    if (!verifyTenant(gate.caseId(), tenancyId)) {
+      return;
+    }
+
     TaskStatus status = mapToTaskStatus(ceType);
     if (status == null) {
       return;
     }
 
-    gateApplier.apply(gate.caseId(), tenancyId, gate.gateId(), status, resolution, actorId);
+    withRetry(
+        () ->
+            gateApplier.apply(gate.caseId(), tenancyId, gate.gateId(), status, resolution, actorId),
+        "apply " + status + " to Gate " + gate.gateId());
   }
 
   private void handleJudgment(
@@ -137,6 +165,10 @@ public class WorkItemLifecycleCloudEventConsumer {
       String resolution,
       String resolutionTypeName,
       String actorId) {
+
+    if (!verifyTenant(jr.caseId(), tenancyId)) {
+      return;
+    }
 
     TaskStatus status = mapToTaskStatus(ceType);
     if (status == null) {
@@ -154,7 +186,9 @@ public class WorkItemLifecycleCloudEventConsumer {
       return;
     }
 
-    planItemApplier.apply(jr.caseId(), item.id(), status, resolution, resolutionTypeName);
+    withRetry(
+        () -> planItemApplier.apply(jr.caseId(), item.id(), status, resolution, resolutionTypeName),
+        "apply " + status + " to Judgment " + jr.bindingName());
   }
 
   private static TaskStatus mapToTaskStatus(String ceType) {
@@ -179,5 +213,36 @@ public class WorkItemLifecycleCloudEventConsumer {
         || type.equals(WorkCloudEventTypes.DELEGATED)
         || type.equals(WorkCloudEventTypes.RELEASED)
         || type.equals(WorkCloudEventTypes.SPAWNED);
+  }
+
+  private boolean verifyTenant(java.util.UUID caseId, String eventTenancyId) {
+    var instance = caseInstanceRepository.findByUuid(caseId).orElse(null);
+    if (instance == null) {
+      LOG.warnf("Case %s not found — cannot verify tenant", caseId);
+      return true;
+    }
+    if (!eventTenancyId.equals(instance.tenancyId)) {
+      LOG.errorf(
+          "Tenant mismatch: event=%s case=%s — rejecting completion for case %s",
+          eventTenancyId, instance.tenancyId, caseId);
+      return false;
+    }
+    return true;
+  }
+
+  private void withRetry(Runnable action, String context) {
+    for (int attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
+      try {
+        action.run();
+        return;
+      } catch (Exception e) {
+        if (attempt == MAX_RETRY_ATTEMPTS) {
+          LOG.errorf(e, "Exhausted %d retries for %s", MAX_RETRY_ATTEMPTS, context);
+        } else {
+          LOG.warnf(
+              e, "Attempt %d/%d failed for %s — retrying", attempt, MAX_RETRY_ATTEMPTS, context);
+        }
+      }
+    }
   }
 }

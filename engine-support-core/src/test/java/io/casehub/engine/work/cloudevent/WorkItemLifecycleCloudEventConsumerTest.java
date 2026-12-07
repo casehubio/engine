@@ -15,10 +15,12 @@
  */
 package io.casehub.engine.work.cloudevent;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -50,11 +52,18 @@ class WorkItemLifecycleCloudEventConsumerTest {
     planItemApplier = mock(PlanItemCompletionApplier.class);
     gateApplier = mock(GateCompletionApplier.class);
 
+    var caseInstanceRepo =
+        mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class);
+    var caseInstance = new io.casehub.engine.common.internal.model.CaseInstance();
+    caseInstance.tenancyId = TENANCY_ID;
+    when(caseInstanceRepo.findByUuid(any())).thenReturn(java.util.Optional.of(caseInstance));
+
     consumer =
         new WorkItemLifecycleCloudEventConsumer(
             planItemApplier,
             gateApplier,
-            mock(io.casehub.engine.planning.registry.BlackboardRegistry.class));
+            mock(io.casehub.engine.planning.registry.BlackboardRegistry.class),
+            caseInstanceRepo);
   }
 
   @Test

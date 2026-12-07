@@ -449,9 +449,10 @@ public class EngineSupportAutoConfiguration {
   public WorkItemLifecycleCloudEventConsumer workItemLifecycleCloudEventConsumer(
       PlanItemCompletionApplier planItemApplier,
       GateCompletionApplier gateApplier,
-      BlackboardRegistry blackboardRegistry) {
+      BlackboardRegistry blackboardRegistry,
+      io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository caseInstanceRepository) {
     return new WorkItemLifecycleCloudEventConsumer(
-        planItemApplier, gateApplier, blackboardRegistry);
+        planItemApplier, gateApplier, blackboardRegistry, caseInstanceRepository);
   }
 
   @Bean

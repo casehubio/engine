@@ -102,7 +102,8 @@ class DistributedHumanTaskRoundTripTest {
 
     // --- Inbound: simulate work-side COMPLETED response ---
     WorkItemLifecycleCloudEventConsumer consumer =
-        new WorkItemLifecycleCloudEventConsumer(planItemApplier, gateApplier, registry);
+        new WorkItemLifecycleCloudEventConsumer(
+            planItemApplier, gateApplier, registry, mockCaseInstanceRepo());
 
     com.fasterxml.jackson.databind.node.ObjectNode responseData = MAPPER.createObjectNode();
     responseData.put("callerRef", callerRef);
@@ -130,5 +131,17 @@ class DistributedHumanTaskRoundTripTest {
             TaskStatus.COMPLETED,
             "{\"outcome\":\"approved\"}",
             "java.util.Map");
+  }
+
+  private static io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository
+      mockCaseInstanceRepo() {
+    var repo =
+        org.mockito.Mockito.mock(
+            io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class);
+    var instance = new io.casehub.engine.common.internal.model.CaseInstance();
+    instance.tenancyId = TENANCY_ID;
+    org.mockito.Mockito.when(repo.findByUuid(org.mockito.ArgumentMatchers.any()))
+        .thenReturn(java.util.Optional.of(instance));
+    return repo;
   }
 }
