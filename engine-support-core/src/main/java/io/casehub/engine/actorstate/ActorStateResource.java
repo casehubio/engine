@@ -16,7 +16,7 @@
 package io.casehub.engine.actorstate;
 
 import io.casehub.platform.api.mcp.HandWrittenEndpoint;
-import jakarta.annotation.security.PermitAll;
+import io.quarkus.security.Authenticated;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -26,7 +26,7 @@ import jakarta.ws.rs.core.MediaType;
 /**
  * REST endpoint for GET /actors/{actorId}/state.
  *
- * <p>Authorization: inherits application-level security. No platform-level role restriction.
+ * <p>Authorization: requires authentication. Inherits application-level tenant scoping.
  *
  * <p>tenancyId is not an explicit parameter — each store handles tenant scoping implicitly (Panache
  * via security context; qhorus is single-tenant; trust scores are by actorId only; Quartz is
@@ -34,7 +34,7 @@ import jakarta.ws.rs.core.MediaType;
  */
 @jakarta.enterprise.inject.Vetoed
 @HandWrittenEndpoint("shared engine infrastructure")
-@PermitAll
+@Authenticated
 @Path("/actors")
 @Produces(MediaType.APPLICATION_JSON)
 public class ActorStateResource {
