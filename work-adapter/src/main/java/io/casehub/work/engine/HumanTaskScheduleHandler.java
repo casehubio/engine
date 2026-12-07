@@ -41,6 +41,7 @@ import java.util.UUID;
 import org.jboss.logging.Logger;
 
 @SuppressWarnings("removal")
+@jakarta.enterprise.context.ApplicationScoped
 public class HumanTaskScheduleHandler implements HumanTaskScheduler {
 
   private static final Logger LOG = Logger.getLogger(HumanTaskScheduleHandler.class);
@@ -50,6 +51,7 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
   private final WorkItemCreator workItemCreator;
   private final PlanItemStore planItemStore;
 
+  @jakarta.inject.Inject
   public HumanTaskScheduleHandler(
       BlackboardRegistry registry, WorkItemCreator workItemCreator, PlanItemStore planItemStore) {
     this.registry = registry;

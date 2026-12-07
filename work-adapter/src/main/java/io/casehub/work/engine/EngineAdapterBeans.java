@@ -15,19 +15,9 @@
  */
 package io.casehub.work.engine;
 
-import io.casehub.api.spi.event.EventDispatcher;
-import io.casehub.engine.common.internal.context.BridgeResolver;
 import io.casehub.engine.common.internal.event.ActionGateCancelledEvent;
 import io.casehub.engine.common.internal.event.EventBusAddresses;
-import io.casehub.engine.common.internal.jq.JQEvaluator;
-import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
-import io.casehub.engine.common.spi.CrossTenantPlanItemStore;
-import io.casehub.engine.common.spi.PlanItemStore;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
-import io.casehub.engine.common.spi.event.PlanItemObsoleteEvent;
-import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
-import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.engine.runtime.routing.EngineStrategyResolver;
 import io.casehub.platform.api.datasource.DataSourceRegistry;
 import io.casehub.platform.api.subscription.EventTypeRegistry;
@@ -47,7 +37,6 @@ import io.quarkus.vertx.ConsumeEvent;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.enterprise.inject.Any;
@@ -60,10 +49,9 @@ import java.util.Optional;
 @ApplicationScoped
 public class EngineAdapterBeans {
 
-  @Inject EventDispatcher eventDispatcher;
   @Inject ActionGateCancelledHandler actionGateCancelledHandlerRef;
 
-  // --- Producers: already-cleaned POJOs from prior session ---
+  // --- Producers: POJOs not yet converted to CDI beans ---
 
   @Produces
   public ActionGateWorkItemHandler actionGateWorkItemHandler(
@@ -75,22 +63,6 @@ public class EngineAdapterBeans {
   public WorkActorStateContributor workActorStateContributor(final WorkItemStore workItemStore) {
     return new WorkActorStateContributor(workItemStore);
   }
-
-  @Produces
-  @ApplicationScoped
-  public HumanTaskScheduleHandler humanTaskScheduleHandler(
-      BlackboardRegistry registry, WorkItemCreator workItemCreator, PlanItemStore planItemStore) {
-    return new HumanTaskScheduleHandler(registry, workItemCreator, planItemStore);
-  }
-
-  @Produces
-  @ApplicationScoped
-  public JudgmentWorkItemScheduler judgmentWorkItemScheduler(
-      BlackboardRegistry registry, WorkItemCreator workItemCreator, PlanItemStore planItemStore) {
-    return new JudgmentWorkItemScheduler(registry, workItemCreator, planItemStore);
-  }
-
-  // --- Producers: newly-cleaned POJOs ---
 
   @Produces
   @ApplicationScoped
@@ -125,13 +97,6 @@ public class EngineAdapterBeans {
 
   @Produces
   @ApplicationScoped
-  public ActionGateCompletionApplier actionGateCompletionApplier() {
-    return new ActionGateCompletionApplier(
-        eventDispatcher::dispatch, eventDispatcher::dispatch, eventDispatcher::dispatch);
-  }
-
-  @Produces
-  @ApplicationScoped
   public WorkStrategyContributor workStrategyContributor(
       EngineStrategyResolver resolver,
       @Any Instance<WorkerSelectionStrategy> workerStrategies,
@@ -146,50 +111,7 @@ public class EngineAdapterBeans {
         assignmentStrategies.stream().toList());
   }
 
-  @Produces
-  @ApplicationScoped
-  public PlanItemCompletionApplier planItemCompletionApplier(
-      BlackboardRegistry registry,
-      CaseDefinitionRegistry caseDefinitionRegistry,
-      CrossTenantCaseInstanceRepository caseInstanceRepository,
-      JQEvaluator jqEvaluator,
-      BridgeResolver bridgeResolver,
-      Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
-      Event<PlanItemObsoleteEvent> planItemObsoleteEvents,
-      PlanItemStore planItemStore) {
-    return new PlanItemCompletionApplier(
-        registry,
-        caseDefinitionRegistry,
-        caseInstanceRepository,
-        eventDispatcher::dispatch,
-        jqEvaluator,
-        bridgeResolver,
-        planItemStateChangedEvents::fireAsync,
-        planItemObsoleteEvents::fireAsync,
-        planItemStore);
-  }
-
-  @Produces
-  @ApplicationScoped
-  public WorkItemLifecycleAdapter workItemLifecycleAdapter(
-      BlackboardRegistry registry,
-      CrossTenantCaseInstanceRepository caseInstanceRepository,
-      PlanItemCompletionApplier applier,
-      ActionGateCompletionApplier gateApplier) {
-    return new WorkItemLifecycleAdapter(
-        registry, caseInstanceRepository, eventDispatcher::dispatch, applier, gateApplier);
-  }
-
-  @Produces
-  @ApplicationScoped
-  public HumanTaskRecoveryService humanTaskRecoveryService(
-      CrossTenantPlanItemStore planItemStore,
-      WorkItemCreator workItemCreator,
-      PlanItemCompletionApplier applier) {
-    return new HumanTaskRecoveryService(planItemStore, workItemCreator, applier);
-  }
-
-  // --- CDI observers bridging to POJOs ---
+  // --- CDI observers ---
 
   @Transactional
   void onWorkItemLifecycle(@ObservesAsync WorkItemEvent event, WorkItemLifecycleAdapter adapter) {

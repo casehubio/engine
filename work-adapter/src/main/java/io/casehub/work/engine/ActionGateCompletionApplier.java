@@ -15,32 +15,29 @@
  */
 package io.casehub.work.engine;
 
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.ActionGateApprovedEvent;
 import io.casehub.engine.common.internal.event.ActionGateExpiredEvent;
 import io.casehub.engine.common.internal.event.ActionGateRejectedEvent;
 import io.casehub.work.api.WorkItemRef;
 import io.casehub.work.api.WorkItemStatus;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
+@ApplicationScoped
 public class ActionGateCompletionApplier {
 
   private static final Logger LOG = Logger.getLogger(ActionGateCompletionApplier.class);
   private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
       new com.fasterxml.jackson.databind.ObjectMapper();
 
-  private final Consumer<ActionGateApprovedEvent> gateApprovedPublisher;
-  private final Consumer<ActionGateRejectedEvent> gateRejectedPublisher;
-  private final Consumer<ActionGateExpiredEvent> gateExpiredPublisher;
+  private final EventDispatcher eventDispatcher;
 
-  public ActionGateCompletionApplier(
-      Consumer<ActionGateApprovedEvent> gateApprovedPublisher,
-      Consumer<ActionGateRejectedEvent> gateRejectedPublisher,
-      Consumer<ActionGateExpiredEvent> gateExpiredPublisher) {
-    this.gateApprovedPublisher = gateApprovedPublisher;
-    this.gateRejectedPublisher = gateRejectedPublisher;
-    this.gateExpiredPublisher = gateExpiredPublisher;
+  @Inject
+  public ActionGateCompletionApplier(EventDispatcher eventDispatcher) {
+    this.eventDispatcher = eventDispatcher;
   }
 
   public void apply(
@@ -69,7 +66,7 @@ public class ActionGateCompletionApplier {
       final String tenancyId) {
     switch (status) {
       case COMPLETED -> {
-        gateApprovedPublisher.accept(
+        eventDispatcher.dispatch(
             new ActionGateApprovedEvent(
                 gateRef.caseId(),
                 tenancyId,
@@ -82,7 +79,7 @@ public class ActionGateCompletionApplier {
             gateRef.caseId(), gateRef.gateId(), approvedBy);
       }
       case REJECTED -> {
-        gateRejectedPublisher.accept(
+        eventDispatcher.dispatch(
             new ActionGateRejectedEvent(gateRef.caseId(), tenancyId, gateRef.gateId(), null, null));
         LOG.infof(
             "Gate rejected (group quorum failed): caseId=%s gateId=%d",
@@ -98,7 +95,7 @@ public class ActionGateCompletionApplier {
   private void handleApproved(
       final GateRef gateRef, final WorkItemRef ref, final String tenancyId) {
     final String approvedBy = resolveActorId(ref);
-    gateApprovedPublisher.accept(
+    eventDispatcher.dispatch(
         new ActionGateApprovedEvent(
             gateRef.caseId(),
             tenancyId,
@@ -114,7 +111,7 @@ public class ActionGateCompletionApplier {
   private void handleRejected(
       final GateRef gateRef, final WorkItemRef ref, final String tenancyId) {
     final String rejectedBy = resolveActorId(ref);
-    gateRejectedPublisher.accept(
+    eventDispatcher.dispatch(
         new ActionGateRejectedEvent(
             gateRef.caseId(),
             tenancyId,
@@ -127,7 +124,7 @@ public class ActionGateCompletionApplier {
   }
 
   private void handleExpired(final GateRef gateRef, final String tenancyId) {
-    gateExpiredPublisher.accept(
+    eventDispatcher.dispatch(
         new ActionGateExpiredEvent(gateRef.caseId(), tenancyId, gateRef.gateId()));
     LOG.infof("Gate expired: caseId=%s gateId=%d", gateRef.caseId(), gateRef.gateId());
   }

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import org.jboss.logging.Logger;
 
+@jakarta.enterprise.context.ApplicationScoped
 public class HumanTaskRecoveryService
     implements io.casehub.engine.common.spi.StartupRecoveryParticipant {
 
@@ -35,6 +36,7 @@ public class HumanTaskRecoveryService
   private final WorkItemCreator workItemCreator;
   private final PlanItemCompletionApplier applier;
 
+  @jakarta.inject.Inject
   public HumanTaskRecoveryService(
       CrossTenantPlanItemStore planItemStore,
       WorkItemCreator workItemCreator,

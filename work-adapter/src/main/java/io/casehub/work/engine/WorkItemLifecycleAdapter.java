@@ -17,6 +17,7 @@ package io.casehub.work.engine;
 
 import io.casehub.api.context.ContextLayer;
 import io.casehub.api.model.TaskStatus;
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
@@ -28,28 +29,31 @@ import io.casehub.work.api.WorkItemEvent;
 import io.casehub.work.api.WorkItemGroupLifecycleEvent;
 import io.casehub.work.api.WorkItemRef;
 import io.casehub.work.api.WorkItemStatus;
-import java.util.function.Consumer;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
+@ApplicationScoped
 public class WorkItemLifecycleAdapter {
 
   private static final Logger LOG = Logger.getLogger(WorkItemLifecycleAdapter.class);
 
   private final BlackboardRegistry registry;
   private final CrossTenantCaseInstanceRepository caseInstanceRepository;
-  private final Consumer<CaseContextChangedEvent> contextChangedPublisher;
+  private final EventDispatcher eventDispatcher;
   private final PlanItemCompletionApplier applier;
   private final ActionGateCompletionApplier gateApplier;
 
+  @Inject
   public WorkItemLifecycleAdapter(
       BlackboardRegistry registry,
       CrossTenantCaseInstanceRepository caseInstanceRepository,
-      Consumer<CaseContextChangedEvent> contextChangedPublisher,
+      EventDispatcher eventDispatcher,
       PlanItemCompletionApplier applier,
       ActionGateCompletionApplier gateApplier) {
     this.registry = registry;
     this.caseInstanceRepository = caseInstanceRepository;
-    this.contextChangedPublisher = contextChangedPublisher;
+    this.eventDispatcher = eventDispatcher;
     this.applier = applier;
     this.gateApplier = gateApplier;
   }
@@ -129,7 +133,7 @@ public class WorkItemLifecycleAdapter {
     }
     CaseInstance instance = instanceOpt.get();
 
-    contextChangedPublisher.accept(
+    eventDispatcher.dispatch(
         new CaseContextChangedEvent(
             instance, instance.getCaseContext().snapshot(), ContextLayer.WORKING));
   }

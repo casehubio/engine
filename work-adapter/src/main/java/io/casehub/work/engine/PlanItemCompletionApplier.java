@@ -27,6 +27,7 @@ import io.casehub.api.model.HumanTaskTarget;
 import io.casehub.api.model.JudgmentTarget;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.api.model.evaluator.JQExpressionEvaluator;
+import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
 import io.casehub.engine.common.internal.jq.JQEvaluator;
 import io.casehub.engine.common.internal.jq.ValidationResult;
@@ -40,13 +41,16 @@ import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.work.api.WorkItemRef;
 import io.casehub.work.api.WorkItemStatus;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
+@ApplicationScoped
 public class PlanItemCompletionApplier {
 
   private static final Logger LOG = Logger.getLogger(PlanItemCompletionApplier.class);
@@ -56,31 +60,32 @@ public class PlanItemCompletionApplier {
   private final BlackboardRegistry registry;
   private final CaseDefinitionRegistry caseDefinitionRegistry;
   private final CrossTenantCaseInstanceRepository caseInstanceRepository;
-  private final Consumer<CaseContextChangedEvent> contextChangedPublisher;
+  private final EventDispatcher eventDispatcher;
   private final JQEvaluator jqEvaluator;
   private final io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver;
-  private final Consumer<PlanItemStateChangedEvent> planItemStateChangedPublisher;
-  private final Consumer<PlanItemObsoleteEvent> planItemObsoletePublisher;
+  private final Event<PlanItemStateChangedEvent> planItemStateChangedEvents;
+  private final Event<PlanItemObsoleteEvent> planItemObsoleteEvents;
   private final PlanItemStore planItemStore;
 
+  @Inject
   public PlanItemCompletionApplier(
       BlackboardRegistry registry,
       CaseDefinitionRegistry caseDefinitionRegistry,
       CrossTenantCaseInstanceRepository caseInstanceRepository,
-      Consumer<CaseContextChangedEvent> contextChangedPublisher,
+      EventDispatcher eventDispatcher,
       JQEvaluator jqEvaluator,
       io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver,
-      Consumer<PlanItemStateChangedEvent> planItemStateChangedPublisher,
-      Consumer<PlanItemObsoleteEvent> planItemObsoletePublisher,
+      Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
+      Event<PlanItemObsoleteEvent> planItemObsoleteEvents,
       PlanItemStore planItemStore) {
     this.registry = registry;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
     this.caseInstanceRepository = caseInstanceRepository;
-    this.contextChangedPublisher = contextChangedPublisher;
+    this.eventDispatcher = eventDispatcher;
     this.jqEvaluator = jqEvaluator;
     this.bridgeResolver = bridgeResolver;
-    this.planItemStateChangedPublisher = planItemStateChangedPublisher;
-    this.planItemObsoletePublisher = planItemObsoletePublisher;
+    this.planItemStateChangedEvents = planItemStateChangedEvents;
+    this.planItemObsoleteEvents = planItemObsoleteEvents;
     this.planItemStore = planItemStore;
   }
 
@@ -146,7 +151,7 @@ public class PlanItemCompletionApplier {
 
     final String bindingName = item.getBindingName();
     if (status == WorkItemStatus.COMPLETED) {
-      planItemStateChangedPublisher.accept(
+      planItemStateChangedEvents.fireAsync(
           new PlanItemStateChangedEvent(
               caseId,
               planItemId,
@@ -156,7 +161,7 @@ public class PlanItemCompletionApplier {
               instance.tenancyId));
     }
     if (status == WorkItemStatus.REJECTED) {
-      planItemStateChangedPublisher.accept(
+      planItemStateChangedEvents.fireAsync(
           new PlanItemStateChangedEvent(
               caseId,
               planItemId,
@@ -168,7 +173,7 @@ public class PlanItemCompletionApplier {
     if (status == WorkItemStatus.FAULTED
         || status == WorkItemStatus.EXPIRED
         || status == WorkItemStatus.ESCALATED) {
-      planItemStateChangedPublisher.accept(
+      planItemStateChangedEvents.fireAsync(
           new PlanItemStateChangedEvent(
               caseId,
               planItemId,
@@ -178,11 +183,11 @@ public class PlanItemCompletionApplier {
               instance.tenancyId));
     }
     if (status == WorkItemStatus.OBSOLETE) {
-      planItemObsoletePublisher.accept(
+      planItemObsoleteEvents.fireAsync(
           new PlanItemObsoleteEvent(caseId, planItemId, bindingName, instance.tenancyId));
     }
 
-    contextChangedPublisher.accept(
+    eventDispatcher.dispatch(
         new CaseContextChangedEvent(
             instance, instance.getCaseContext().snapshot(), ContextLayer.WORKING));
     return CompletionResult.APPLIED;
@@ -315,7 +320,7 @@ public class PlanItemCompletionApplier {
                 ref.resolutionTypeName(),
                 "error",
                 cause.getMessage() != null ? cause.getMessage() : cause.getClass().getName()));
-    contextChangedPublisher.accept(
+    eventDispatcher.dispatch(
         new CaseContextChangedEvent(
             instance, instance.getCaseContext().snapshot(), ContextLayer.WORKING));
   }
