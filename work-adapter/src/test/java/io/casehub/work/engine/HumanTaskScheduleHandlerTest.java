@@ -54,14 +54,14 @@ import org.junit.jupiter.api.Test;
  */
 @QuarkusTest
 class HumanTaskScheduleHandlerTest {
-  private static final String TENANCY_ID = "test-tenant";
+  private static final String TENANCY_ID =
+      io.casehub.platform.api.identity.TenancyConstants.DEFAULT_TENANT_ID;
 
   @Inject HumanTaskScheduleHandler handler;
   @Inject BlackboardRegistry registry;
   @Inject WorkItemStore workItemStore;
   @Inject WorkItemTemplateStore templateStore;
   @Inject PlanItemStore planItemStore;
-
   private UUID caseId;
   private PlanItem planItem;
 
@@ -80,7 +80,7 @@ class HumanTaskScheduleHandlerTest {
     planItem =
         PlanItem.create("irb-binding", io.casehub.api.model.ExecutorRef.of("unused-worker"), 5);
     assertThat(planItem.tryMarkDispatching()).isTrue();
-    registry.getOrCreate(caseId, "test-tenant").addPlanItem(planItem);
+    registry.getOrCreate(caseId, TENANCY_ID).addPlanItem(planItem);
   }
 
   @AfterEach
@@ -128,7 +128,7 @@ class HumanTaskScheduleHandlerTest {
     assertThat(created.status()).isEqualTo(WorkItemStatus.PENDING);
     assertThat(created.title()).isEqualTo("IRB Ethics Review");
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    assertThat(planItemStore.findByCaseId(caseId, "test-tenant"))
+    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())
@@ -170,7 +170,7 @@ class HumanTaskScheduleHandlerTest {
     assertThat(created.title()).isEqualTo("IRB Ethics Review Template");
     assertThat(created.assigneeId()).isNull(); // callerRef must not be passed as assigneeIdOverride
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    assertThat(planItemStore.findByCaseId(caseId, "test-tenant"))
+    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())
@@ -204,7 +204,7 @@ class HumanTaskScheduleHandlerTest {
     assertThat(created.payload()).contains("trialId").contains("T-99");
     assertThat(created.payload()).contains("\"type\":\"default\"");
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    assertThat(planItemStore.findByCaseId(caseId, "test-tenant"))
+    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())
@@ -237,7 +237,7 @@ class HumanTaskScheduleHandlerTest {
     assertThat(created).isNotNull();
     assertThat(created.payload()).isEqualTo("{\"type\":\"loan\"}");
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    assertThat(planItemStore.findByCaseId(caseId, "test-tenant"))
+    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())

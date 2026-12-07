@@ -117,6 +117,7 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
             .templateId(templateId)
             .title(request.resolvedTitle() != null ? request.resolvedTitle() : target.title())
             .createdBy("casehub-engine")
+            .tenancyId(request.tenancyId())
             .callerRef(callerRef)
             .scope(request.resolvedScope() != null ? request.resolvedScope() : target.scope())
             .payload(payload)
@@ -175,7 +176,8 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
           request.candidateScores(),
           request.experiences(),
           request.resolvedTitle(),
-          request.resolvedScope());
+          request.resolvedScope(),
+          request.tenancyId());
     } catch (Exception e) {
       LOG.warnf(
           "Failed to create inline WorkItem for binding '%s' case %s — reverting to PENDING: %s",
@@ -213,7 +215,8 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
       Map<String, Double> candidateScores,
       List<RetrievedExperience> experiences,
       String resolvedTitle,
-      String resolvedScope) {
+      String resolvedScope,
+      String tenancyId) {
     String payload = serializePayload(inputData);
     Instant taskDeadline =
         target.expiresIn() != null ? Instant.now().plus(target.expiresIn()) : null;
@@ -226,6 +229,7 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
             .candidateGroups(toCsv(resolvedGroups))
             .candidateUsers(toCsv(resolvedUsers))
             .createdBy("casehub-engine")
+            .tenancyId(tenancyId)
             .payload(payload)
             .expiresAt(effectiveDeadline)
             .claimDeadlineBusinessHours(target.claimDeadlineHours())

@@ -16,11 +16,14 @@
 package io.casehub.work.engine;
 
 import io.casehub.platform.api.identity.CurrentPrincipal;
-import io.casehub.platform.api.identity.TenancyConstants;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
 import java.util.Set;
 
 @ApplicationScoped
+@Alternative
+@Priority(300)
 public class NoOpCurrentPrincipal implements CurrentPrincipal {
 
   @Override
@@ -35,7 +38,7 @@ public class NoOpCurrentPrincipal implements CurrentPrincipal {
 
   @Override
   public String tenancyId() {
-    return TenancyConstants.DEFAULT_TENANT_ID;
+    return "test-tenant";
   }
 
   @Override
