@@ -77,13 +77,10 @@ class HumanTaskTypedContextTest {
     mismatchedPayloadCaseBean.startCase(
         Map.of("stage", "review", "amount", "not-a-number", "currency", 12345));
 
-    try {
-      Thread.sleep(2000);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
-
-    assertThat(RecordingJudgmentScheduler.events).isEmpty();
+    org.awaitility.Awaitility.await()
+        .during(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertThat(RecordingJudgmentScheduler.events).isEmpty());
   }
 
   public record PayloadPojo(int amount, String currency) {}

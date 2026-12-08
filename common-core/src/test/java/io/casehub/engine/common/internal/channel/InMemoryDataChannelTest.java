@@ -210,7 +210,7 @@ class InMemoryDataChannelTest {
                   result.set(channel.receive());
                 });
 
-    Thread.sleep(100);
+    org.awaitility.Awaitility.await().atMost(1, TimeUnit.SECONDS).until(() -> consumer.getState() == Thread.State.WAITING || consumer.getState() == Thread.State.TIMED_WAITING);
     channel.close();
     consumer.join(2000);
 
@@ -239,7 +239,7 @@ class InMemoryDataChannelTest {
                 });
 
     sendStarted.await(1, TimeUnit.SECONDS);
-    Thread.sleep(100);
+    org.awaitility.Awaitility.await().atMost(1, TimeUnit.SECONDS).until(() -> producer.getState() == Thread.State.WAITING || producer.getState() == Thread.State.TIMED_WAITING);
     channel.close();
     producer.join(2000);
 
@@ -265,7 +265,7 @@ class InMemoryDataChannelTest {
     channel.send(Exchange.of("fill"));
 
     Thread producer = Thread.ofVirtual().start(() -> channel.send(Exchange.of("second")));
-    Thread.sleep(100);
+    org.awaitility.Awaitility.await().atMost(1, TimeUnit.SECONDS).until(() -> producer.getState() == Thread.State.WAITING || producer.getState() == Thread.State.TIMED_WAITING);
     Exchange<String> received = channel.receive();
     producer.join(2000);
 

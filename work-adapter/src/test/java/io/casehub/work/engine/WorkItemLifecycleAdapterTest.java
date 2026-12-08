@@ -310,11 +310,10 @@ class WorkItemLifecycleAdapterTest {
     lifecycleEvents.fireAsync(
         WorkItemLifecycleEvent.of("workitem.completed", workItem, "system", null));
 
-    try {
-      Thread.sleep(500);
-    } catch (InterruptedException ignored) {
-    }
-    assertThat(planItem.getStatus()).isEqualTo(TaskStatus.RUNNING);
+    org.awaitility.Awaitility.await()
+        .during(200, java.util.concurrent.TimeUnit.MILLISECONDS)
+        .atMost(1, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertThat(planItem.getStatus()).isEqualTo(TaskStatus.RUNNING));
   }
 
   @Test
@@ -325,11 +324,10 @@ class WorkItemLifecycleAdapterTest {
     lifecycleEvents.fireAsync(
         WorkItemLifecycleEvent.of("workitem.completed", workItem, "system", null));
 
-    try {
-      Thread.sleep(500);
-    } catch (InterruptedException ignored) {
-    }
-    assertThat(planItem.getStatus()).isEqualTo(TaskStatus.RUNNING);
+    org.awaitility.Awaitility.await()
+        .during(200, java.util.concurrent.TimeUnit.MILLISECONDS)
+        .atMost(1, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertThat(planItem.getStatus()).isEqualTo(TaskStatus.RUNNING));
   }
 
   @Test

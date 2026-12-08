@@ -48,7 +48,7 @@ class PlanItemTest {
   @Test
   void equal_priority_earlier_creation_sorts_first() throws InterruptedException {
     PlanItem first = PlanItem.create("binding-a", ExecutorRef.of("worker-a"), 5);
-    Thread.sleep(2);
+    { long t = System.nanoTime(); while (System.nanoTime() == t) { Thread.onSpinWait(); } }
     PlanItem second = PlanItem.create("binding-b", ExecutorRef.of("worker-b"), 5);
     List<PlanItem> items = new ArrayList<>(List.of(second, first));
     Collections.sort(items);
@@ -834,8 +834,9 @@ class PlanItemTest {
     }
     ready.await();
     go.countDown();
-    Thread.sleep(100);
-    assertThat(winners.get()).isEqualTo(1);
+    org.awaitility.Awaitility.await()
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertThat(winners.get()).isEqualTo(1));
     assertThat(item.getStatus()).isEqualTo(TaskStatus.DISPATCHING);
   }
 
@@ -975,8 +976,9 @@ class PlanItemTest {
     }
     ready.await();
     go.countDown();
-    Thread.sleep(100);
-    assertThat(winners.get()).isEqualTo(1);
+    org.awaitility.Awaitility.await()
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertThat(winners.get()).isEqualTo(1));
     assertThat(item.getStatus()).isEqualTo(TaskStatus.ESCALATED);
   }
 

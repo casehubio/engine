@@ -125,12 +125,15 @@ class PoisonPillDetectorTest {
 
     shortWindowDetector.recordFailure("worker-f");
     shortWindowDetector.recordFailure("worker-f");
-    Thread.sleep(100); // let the window expire
+    // Window is 50ms — wait for it to expire then verify new failures start a fresh window
+    org.awaitility.Awaitility.await()
+        .pollDelay(java.time.Duration.ofMillis(80))
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> {});
 
     // These two are within the new window — below threshold of 3
     shortWindowDetector.recordFailure("worker-f");
     shortWindowDetector.recordFailure("worker-f");
-
     assertThat(shortWindowDetector.isQuarantined("worker-f")).isFalse();
   }
 
@@ -146,9 +149,9 @@ class PoisonPillDetectorTest {
     shortQuarantineDetector.recordFailure("worker-g");
     assertThat(shortQuarantineDetector.isQuarantined("worker-g")).isTrue();
 
-    Thread.sleep(150); // wait for quarantine to expire
-
-    assertThat(shortQuarantineDetector.isQuarantined("worker-g")).isFalse();
+    org.awaitility.Awaitility.await()
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .until(() -> !shortQuarantineDetector.isQuarantined("worker-g"));
   }
 
   // ---- Quarantine status reporting ------------------------------------------

@@ -299,9 +299,12 @@ class CompoundPlanModelTest {
               });
     }
 
-    Thread.sleep(200);
-    assertThat(successes.get()).isEqualTo(1);
-    assertThat(model.getDefinitionStatus("pi-1")).isEqualTo(TaskStatus.RUNNING);
+    org.awaitility.Awaitility.await()
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> {
+          assertThat(successes.get()).isEqualTo(1);
+          assertThat(model.getDefinitionStatus("pi-1")).isEqualTo(TaskStatus.RUNNING);
+        });
   }
 
   @Test

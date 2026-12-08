@@ -166,8 +166,10 @@ class ExecutionStateSpringBroadcasterTest {
             caseId, "pi-1", "analysis", TaskStatus.PENDING, TaskStatus.RUNNING, tenancyId));
 
     // Should not throw — failure is logged and swallowed
-    Thread.sleep(200);
-    assertEquals(0, collector.items.size());
+    org.awaitility.Awaitility.await()
+        .during(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+        .atMost(1, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertEquals(0, collector.items.size()));
   }
 
   private static class EventCollector<T> implements Flow.Subscriber<T> {

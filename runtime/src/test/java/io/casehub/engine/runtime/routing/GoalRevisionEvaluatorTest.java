@@ -458,7 +458,6 @@ class GoalRevisionEvaluatorTest {
     }
 
     assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
-    Thread.sleep(200);
     AgentDescriptor registered = registeredDescriptors.get(0);
     assertThat(
             registered.goals().stream()

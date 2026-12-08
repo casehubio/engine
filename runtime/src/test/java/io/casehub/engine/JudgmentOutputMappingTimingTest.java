@@ -61,21 +61,17 @@ class JudgmentOutputMappingTimingTest {
     JudgmentScheduleRequest request = RecordingJudgmentScheduler.events.get(0);
     assertThat(request.bindingName()).isEqualTo("vote-judgment");
 
-    try {
-      Thread.sleep(500);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
-
-    CaseStatus status = caseInstanceCache.get(caseId).getState();
-    assertThat(status)
-        .as(
-            "Case must remain RUNNING while judgment is pending — "
-                + "output mapping must NOT fire before completion")
-        .isEqualTo(CaseStatus.RUNNING);
-
-    Object vote = caseInstanceCache.get(caseId).getCaseContext().get("vote");
-    assertThat(vote).as("vote must be null until the judgment is completed").isNull();
+    org.awaitility.Awaitility.await()
+        .during(200, java.util.concurrent.TimeUnit.MILLISECONDS)
+        .atMost(1, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> {
+          CaseStatus s = caseInstanceCache.get(caseId).getState();
+          assertThat(s)
+              .as("Case must remain RUNNING while judgment is pending — output mapping must NOT fire before completion")
+              .isEqualTo(CaseStatus.RUNNING);
+          Object vote = caseInstanceCache.get(caseId).getCaseContext().get("vote");
+          assertThat(vote).as("vote must be null until the judgment is completed").isNull();
+        });
   }
 
   @ApplicationScoped

@@ -412,9 +412,10 @@ class GoalFormationEvaluatorTest {
     assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
 
     withCooldown.evaluate("worker-1", instance, List.of("insight-2"));
-    Thread.sleep(300);
-
-    assertThat(registeredDescriptors).hasSize(1);
+    org.awaitility.Awaitility.await()
+        .during(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+        .atMost(1, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertThat(registeredDescriptors).hasSize(1));
   }
 
   private AgentGoal goal(String name) {

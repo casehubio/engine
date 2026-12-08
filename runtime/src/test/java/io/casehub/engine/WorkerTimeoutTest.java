@@ -223,8 +223,8 @@ class WorkerTimeoutTest {
                       (ctx, scope) -> {
                         executionCount.incrementAndGet();
                         try {
-                          // Sleep longer than default timeout (2000ms in tests)
-                          Thread.sleep(10000); // 10 seconds
+                          // intentional: simulates slow worker for timeout test
+                          Thread.sleep(10000);
                         } catch (InterruptedException e) {
                           Thread.currentThread().interrupt();
                         }
@@ -279,7 +279,7 @@ class WorkerTimeoutTest {
                       (ctx, scope) -> {
                         executionCount.incrementAndGet();
                         try {
-                          // Sleep 3 seconds - within custom timeout
+                          // intentional: simulates slow worker within custom timeout
                           Thread.sleep(3000);
                         } catch (InterruptedException e) {
                           Thread.currentThread().interrupt();
@@ -335,7 +335,7 @@ class WorkerTimeoutTest {
                       (ctx, scope) -> {
                         executionCount.incrementAndGet();
                         try {
-                          // Sleep 500ms - exceeds short timeout
+                          // intentional: simulates slow worker exceeding short timeout
                           Thread.sleep(500);
                         } catch (InterruptedException e) {
                           Thread.currentThread().interrupt();

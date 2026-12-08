@@ -58,8 +58,8 @@ class DefaultSignalSpaceTest {
   @Test
   void perceiveFiltersExpired() throws InterruptedException {
     registry.deposit(caseId, "old", 0.001, Duration.ofMillis(1), "agent-1", 100);
-    Thread.sleep(10);
-    var signals = signalSpace.perceive();
-    assertFalse(signals.containsKey("old"));
+    org.awaitility.Awaitility.await()
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertFalse(signalSpace.perceive().containsKey("old")));
   }
 }

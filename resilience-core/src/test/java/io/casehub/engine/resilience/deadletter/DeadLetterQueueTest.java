@@ -108,7 +108,7 @@ class DeadLetterQueueTest {
   void query_arrivedAfter_excludesOlderEntries() throws InterruptedException {
     queue.add(UUID.randomUUID(), "w1", "h1", Map.of(), null);
     Instant cutoff = Instant.now();
-    Thread.sleep(5); // ensure next entry has a later timestamp
+    while (!Instant.now().isAfter(cutoff)) { Thread.onSpinWait(); }
     queue.add(UUID.randomUUID(), "w2", "h2", Map.of(), null);
 
     List<DeadLetterEntry> results = queue.query(DeadLetterQuery.arrivedAfter(cutoff));

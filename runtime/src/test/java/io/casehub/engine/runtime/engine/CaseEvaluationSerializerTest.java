@@ -79,7 +79,6 @@ class CaseEvaluationSerializerTest {
                 null);
           });
 
-      Thread.sleep(100);
       firstCanProceed.countDown();
       assertThat(secondCompleted.await(2, TimeUnit.SECONDS)).isTrue();
 
@@ -172,8 +171,10 @@ class CaseEvaluationSerializerTest {
               executor);
       assertThat(resetStarted.await(2, TimeUnit.SECONDS)).isTrue();
 
-      Thread.sleep(100);
-      assertThat(resetCompleted).isFalse();
+      org.awaitility.Awaitility.await()
+          .during(50, TimeUnit.MILLISECONDS)
+          .atMost(500, TimeUnit.MILLISECONDS)
+          .untilAsserted(() -> assertThat(resetCompleted).isFalse());
 
       CompletableFuture<Void> second =
           CompletableFuture.runAsync(
@@ -279,12 +280,12 @@ class CaseEvaluationSerializerTest {
       firstCanProceed.countDown();
       assertThat(allDone.await(2, TimeUnit.SECONDS)).isTrue();
 
-      // Wait for executor thread to finish collecting
-      Thread.sleep(100);
     }
 
     // signal1 returned from first submit; signal2 + signal3 accumulated and returned from drain
-    assertThat(collectedSignals).containsExactlyInAnyOrder(signal1, signal2, signal3);
+    org.awaitility.Awaitility.await()
+        .atMost(2, TimeUnit.SECONDS)
+        .untilAsserted(() -> assertThat(collectedSignals).containsExactlyInAnyOrder(signal1, signal2, signal3));
   }
 
   @Test
