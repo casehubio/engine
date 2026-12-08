@@ -59,6 +59,7 @@ Architecture, module structure, SPI details, and implementation conventions are 
 | Test patterns & gotchas | `docs/guides/contributor-guide.md` | §Test Conventions |
 | Persistence & tenancy | `docs/guides/contributor-guide.md` | §Tenancy Enforcement |
 | Cross-repo dependencies | `docs/guides/contributor-guide.md` | §Dependencies |
+| CDI event dispatch patterns | `docs/guides/cdi-event-dispatch-classification.md` | — |
 | App-level usage, APIs, quick start | `docs/guides/consumer-guide.md` | — |
 | DSL conventions | `docs/guides/yaml-dsl-conventions.md` | — |
 | Platform boundaries & ownership | remote: [PLATFORM.md](https://raw.githubusercontent.com/casehubio/parent/main/docs/PLATFORM.md) | — |
