@@ -153,7 +153,7 @@ public class DefaultGoalDecomposer implements io.casehub.engine.common.spi.GoalD
         experiences =
             cbrRetrievalServiceInstance.get().retrieve(definition, instance).experiences();
       } catch (Exception e) {
-        LOG.debugf("CBR retrieval for decomposition failed — proceeding without learned costs");
+        LOG.debugf(e, "CBR retrieval for decomposition failed — proceeding without learned costs");
       }
     }
 

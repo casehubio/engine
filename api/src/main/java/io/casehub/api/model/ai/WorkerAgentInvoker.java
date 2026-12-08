@@ -117,17 +117,8 @@ public final class WorkerAgentInvoker {
       throw new AgentException("LLM invocation failed: " + e.getMessage(), e);
     }
 
-    String responseText = invocationResult.text();
-    if (responseText == null || responseText.isEmpty()) {
-      throw new AgentException("LLM returned empty response");
-    }
-
-    JsonNode responseJson;
-    try {
-      responseJson = MAPPER.readTree(responseText);
-    } catch (Exception e) {
-      throw new AgentException("LLM returned invalid JSON: " + responseText, e);
-    }
+    JsonNode responseJson =
+        LlmResponseParser.parseJson(invocationResult.text(), "WorkerAgentInvoker");
 
     Map<String, Object> output =
         MAPPER.convertValue(outputTransformer.apply(responseJson), MAP_TYPE);

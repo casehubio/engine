@@ -253,4 +253,70 @@ class WorkerAgentInvokerTest {
 
     assertEquals("ok", result.output().get("result"));
   }
+
+  @Test
+  void fencedJsonResponseIsParsed() {
+    var provider = stubProvider("```json\n{\"answer\": \"fenced\"}\n```");
+    var invoker =
+        new WorkerAgentInvoker(
+            provider,
+            "system",
+            null,
+            UnaryOperator.identity(),
+            UnaryOperator.identity(),
+            null,
+            null,
+            TIMEOUT);
+
+    WorkerResult<Map<String, Object>> result = invoker.execute(Map.of("prompt", "test"));
+    assertEquals("fenced", result.output().get("answer"));
+  }
+
+  @Test
+  void fencedResponseWithoutLangTag() {
+    var provider = stubProvider("```\n{\"answer\": \"nolang\"}\n```");
+    var invoker =
+        new WorkerAgentInvoker(
+            provider,
+            "system",
+            null,
+            UnaryOperator.identity(),
+            UnaryOperator.identity(),
+            null,
+            null,
+            TIMEOUT);
+
+    WorkerResult<Map<String, Object>> result = invoker.execute(Map.of("prompt", "test"));
+    assertEquals("nolang", result.output().get("answer"));
+  }
+
+  @Test
+  void nullCompletionDoesNotThrow() {
+    AgentProvider provider =
+        new AgentProvider() {
+          @Override
+          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
+            return Multi.createFrom().items(new AgentEvent.TextDelta("{\"ok\": true}"));
+          }
+
+          @Override
+          public AgentSession openSession(AgentSessionInit init) {
+            throw new UnsupportedOperationException();
+          }
+        };
+    var invoker =
+        new WorkerAgentInvoker(
+            provider,
+            "system",
+            null,
+            UnaryOperator.identity(),
+            UnaryOperator.identity(),
+            null,
+            null,
+            TIMEOUT);
+
+    WorkerAgentResponse response = invoker.executeDetailed(Map.of("input", "test"));
+    assertNotNull(response.result());
+    // completion can be null — no NPE
+  }
 }

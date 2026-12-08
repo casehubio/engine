@@ -111,12 +111,9 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
       var invocationResult =
           io.casehub.api.model.ai.AgentInvocation.invoke(agentProvider.get(), config, LLM_TIMEOUT);
 
-      JsonNode responseJson;
-      try {
-        responseJson = MAPPER.readTree(invocationResult.text());
-      } catch (Exception e) {
-        throw new AgentException("Failed to parse LLM decomposition response", e);
-      }
+      JsonNode responseJson =
+          io.casehub.api.model.ai.LlmResponseParser.parseJson(
+              invocationResult.text(), "LLM decomposition");
 
       var stepsNode = responseJson.get("steps");
       if (stepsNode == null || !stepsNode.isArray() || stepsNode.isEmpty()) {
@@ -127,8 +124,11 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
       for (var stepNode : stepsNode) {
         var stepId =
             stepNode.has("id") ? stepNode.get("id").asText() : UUID.randomUUID().toString();
-        var desc = stepNode.get("description").asText();
-        var capName = stepNode.get("capabilityName").asText();
+        var descNode = stepNode.get("description");
+        var desc = descNode != null ? descNode.asText() : stepId;
+        var capNode = stepNode.get("capabilityName");
+        var capName = capNode != null ? capNode.asText() : null;
+        if (capName == null) continue;
         var dependsOn = new HashSet<String>();
         if (stepNode.has("dependsOn") && stepNode.get("dependsOn").isArray()) {
           for (var dep : stepNode.get("dependsOn")) {
@@ -222,12 +222,9 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
       var invocationResult =
           io.casehub.api.model.ai.AgentInvocation.invoke(agentProvider.get(), config, LLM_TIMEOUT);
 
-      JsonNode responseJson;
-      try {
-        responseJson = MAPPER.readTree(invocationResult.text());
-      } catch (Exception e) {
-        throw new AgentException("Failed to parse LLM replan response", e);
-      }
+      JsonNode responseJson =
+          io.casehub.api.model.ai.LlmResponseParser.parseJson(
+              invocationResult.text(), "LLM replan");
 
       var stepsNode = responseJson.get("steps");
       if (stepsNode == null || !stepsNode.isArray() || stepsNode.isEmpty()) {
@@ -238,8 +235,11 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
       for (var stepNode : stepsNode) {
         var stepId =
             stepNode.has("id") ? stepNode.get("id").asText() : UUID.randomUUID().toString();
-        var desc = stepNode.get("description").asText();
-        var capName = stepNode.get("capabilityName").asText();
+        var descNode = stepNode.get("description");
+        var desc = descNode != null ? descNode.asText() : stepId;
+        var capNode = stepNode.get("capabilityName");
+        var capName = capNode != null ? capNode.asText() : null;
+        if (capName == null) continue;
         var dependsOn = new HashSet<String>();
         if (stepNode.has("dependsOn") && stepNode.get("dependsOn").isArray()) {
           for (var dep : stepNode.get("dependsOn")) {
