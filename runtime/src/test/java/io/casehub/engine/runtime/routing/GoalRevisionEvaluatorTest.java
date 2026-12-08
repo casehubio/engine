@@ -17,9 +17,11 @@ package io.casehub.engine.runtime.routing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -259,8 +261,7 @@ class GoalRevisionEvaluatorTest {
       evaluator.record(instance, "worker-1", "cap-x", WorkerOutcome.success());
     }
 
-    Thread.sleep(500);
-    verify(agentRegistry, never()).register(any());
+    verify(agentRegistry, after(500).never()).register(any());
   }
 
   @Test
@@ -279,8 +280,7 @@ class GoalRevisionEvaluatorTest {
       evaluator.record(instance, "worker-1", "cap-x", WorkerOutcome.success());
     }
 
-    Thread.sleep(500);
-    verify(agentRegistry, never()).register(any());
+    verify(agentRegistry, after(500).never()).register(any());
     assertThat(goalSignalStore.outcomeCounts("agent-1", "tenant-1").get("g1").successCount())
         .isLessThan(3);
   }
@@ -368,8 +368,8 @@ class GoalRevisionEvaluatorTest {
     }
 
     assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
-    Thread.sleep(200);
-    verify(goalRemovalService).removeGoals("agent-1", "tenant-1", List.of("g2"), "goal revised");
+    verify(goalRemovalService, timeout(2000))
+        .removeGoals("agent-1", "tenant-1", List.of("g2"), "goal revised");
   }
 
   @Test
@@ -411,8 +411,8 @@ class GoalRevisionEvaluatorTest {
     }
 
     assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
-    Thread.sleep(200);
-    verify(goalRemovalService).removeGoals("agent-1", "tenant-1", List.of("g2"), "goal revised");
+    verify(goalRemovalService, timeout(2000))
+        .removeGoals("agent-1", "tenant-1", List.of("g2"), "goal revised");
   }
 
   @Test
@@ -521,8 +521,7 @@ class GoalRevisionEvaluatorTest {
     }
 
     assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
-    Thread.sleep(200);
-    verify(eventLogRepository).append(logCaptor.capture(), any());
+    verify(eventLogRepository, timeout(2000)).append(logCaptor.capture(), any());
 
     com.fasterxml.jackson.databind.JsonNode payload = logCaptor.getValue().getPayload();
     assertThat(payload.get("abandonedGoals").toString()).contains("g2");

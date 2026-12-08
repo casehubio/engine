@@ -169,11 +169,15 @@ class CaseCancelSuspendResumeTest {
     // Signal should be ignored while suspended
     suspendableBean.signal(caseId, "status", "active");
 
-    // Brief wait for any async event delivery, then verify no worker was scheduled
-    Thread.sleep(1000);
-    assertThat(findAllEvents(caseId))
-        .as("No worker must be scheduled while the case is SUSPENDED")
-        .noneMatch(e -> e.getEventType() == CaseHubEventType.WORKER_SCHEDULED);
+    // Verify no worker was scheduled — negative assertion needs a bounded wait
+    org.awaitility.Awaitility.await()
+        .during(java.time.Duration.ofMillis(500))
+        .atMost(java.time.Duration.ofSeconds(2))
+        .untilAsserted(
+            () ->
+                assertThat(findAllEvents(caseId))
+                    .as("No worker must be scheduled while the case is SUSPENDED")
+                    .noneMatch(e -> e.getEventType() == CaseHubEventType.WORKER_SCHEDULED));
   }
 
   @Test

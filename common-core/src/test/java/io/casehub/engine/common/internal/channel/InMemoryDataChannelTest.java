@@ -155,8 +155,10 @@ class InMemoryDataChannelTest {
                 });
 
     sendStarted.await(1, TimeUnit.SECONDS);
-    Thread.sleep(100);
-    assertThat(sendCompleted.get()).isFalse();
+    org.awaitility.Awaitility.await()
+        .during(java.time.Duration.ofMillis(100))
+        .atMost(java.time.Duration.ofSeconds(2))
+        .untilAsserted(() -> assertThat(sendCompleted.get()).isFalse());
 
     channel.receive();
     producer.join(1000);

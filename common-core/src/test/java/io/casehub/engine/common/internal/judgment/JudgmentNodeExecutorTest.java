@@ -52,8 +52,9 @@ class JudgmentNodeExecutorTest {
     CompletableFuture<JudgmentResponse> future =
         CompletableFuture.supplyAsync(() -> executor.execute(request, Duration.ofSeconds(5)));
 
-    Thread.sleep(50);
-    assertThat(executor.hasPending(caseId, binding)).isTrue();
+    org.awaitility.Awaitility.await()
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertThat(executor.hasPending(caseId, binding)).isTrue());
     assertThat(scheduler.lastRequest).isNotNull();
 
     JudgmentResponse response =
@@ -103,11 +104,14 @@ class JudgmentNodeExecutorTest {
     CompletableFuture<JudgmentResponse> future =
         CompletableFuture.supplyAsync(() -> executor.execute(request, Duration.ofMillis(200)));
 
-    Thread.sleep(50);
+    org.awaitility.Awaitility.await()
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .until(() -> executor.hasPending(caseId, binding));
     executor.enqueue(caseId, binding, new JudgmentNodeResult.ReYielded());
 
-    Thread.sleep(100);
-    assertThat(executor.hasPending(caseId, binding)).isTrue();
+    org.awaitility.Awaitility.await()
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .untilAsserted(() -> assertThat(executor.hasPending(caseId, binding)).isTrue());
 
     JudgmentResponse response =
         new JudgmentResponse(caseId, binding, "t1", "approve", Map.of(), null, null);

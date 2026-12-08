@@ -151,8 +151,9 @@ class AgentExperienceRecorderTest {
     for (int i = 0; i < 4; i++) {
       recorder.record(instance, "agent-1", "cap", new WorkerOutcome.Failed<>("err"), "b");
     }
-    Thread.sleep(200);
-    assertThat(reflectionCount.get()).isEqualTo(1);
+    org.awaitility.Awaitility.await()
+        .atMost(java.time.Duration.ofSeconds(2))
+        .untilAsserted(() -> assertThat(reflectionCount.get()).isEqualTo(1));
   }
 
   @Test
@@ -174,8 +175,9 @@ class AgentExperienceRecorderTest {
     for (int i = 0; i < 3; i++) {
       recorder.record(instance, "agent-1", "cap", new WorkerOutcome.Success<>(null), "b");
     }
-    Thread.sleep(200);
-    assertThat(reflectionCount.get()).isEqualTo(1);
+    org.awaitility.Awaitility.await()
+        .atMost(java.time.Duration.ofSeconds(2))
+        .untilAsserted(() -> assertThat(reflectionCount.get()).isEqualTo(1));
   }
 
   @Test

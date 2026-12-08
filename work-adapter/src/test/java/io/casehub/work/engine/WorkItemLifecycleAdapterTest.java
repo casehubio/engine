@@ -292,12 +292,10 @@ class WorkItemLifecycleAdapterTest {
   void nonTerminalStatus_ignored() {
     lifecycleEvents.fireAsync(buildEvent(WorkItemStatus.IN_PROGRESS, null));
 
-    // Give the async observer time to run if it were going to
-    try {
-      Thread.sleep(500);
-    } catch (InterruptedException ignored) {
-    }
-    assertThat(planItem.getStatus()).isEqualTo(TaskStatus.RUNNING);
+    org.awaitility.Awaitility.await()
+        .during(java.time.Duration.ofMillis(200))
+        .atMost(java.time.Duration.ofSeconds(2))
+        .untilAsserted(() -> assertThat(planItem.getStatus()).isEqualTo(TaskStatus.RUNNING));
   }
 
   @Test
@@ -506,13 +504,14 @@ class WorkItemLifecycleAdapterTest {
   void workItemGroupInProgress_isIgnored() {
     groupLifecycleEvents.fireAsync(buildGroupEvent(GroupStatus.IN_PROGRESS));
 
-    try {
-      Thread.sleep(500);
-    } catch (InterruptedException ignored) {
-    }
-    assertThat(planItem.getStatus())
-        .as("IN_PROGRESS group event must not change PlanItem status")
-        .isEqualTo(TaskStatus.RUNNING);
+    org.awaitility.Awaitility.await()
+        .during(java.time.Duration.ofMillis(200))
+        .atMost(java.time.Duration.ofSeconds(2))
+        .untilAsserted(
+            () ->
+                assertThat(planItem.getStatus())
+                    .as("IN_PROGRESS group event must not change PlanItem status")
+                    .isEqualTo(TaskStatus.RUNNING));
   }
 
   @Test
@@ -531,13 +530,14 @@ class WorkItemLifecycleAdapterTest {
 
     groupLifecycleEvents.fireAsync(event);
 
-    try {
-      Thread.sleep(500);
-    } catch (InterruptedException ignored) {
-    }
-    assertThat(planItem.getStatus())
-        .as("Unknown callerRef must be ignored for group events")
-        .isEqualTo(TaskStatus.RUNNING);
+    org.awaitility.Awaitility.await()
+        .during(java.time.Duration.ofMillis(200))
+        .atMost(java.time.Duration.ofSeconds(2))
+        .untilAsserted(
+            () ->
+                assertThat(planItem.getStatus())
+                    .as("Unknown callerRef must be ignored for group events")
+                    .isEqualTo(TaskStatus.RUNNING));
   }
 
   private WorkItemLifecycleEvent buildEvent(WorkItemStatus status, String resolution) {
