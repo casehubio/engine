@@ -31,7 +31,7 @@ public record Signal(
     Set<String> sources) {
 
   public Signal {
-    if (strength < 0.0 || strength > 1.0)
+    if (!Double.isFinite(strength) || strength < 0.0 || strength > 1.0)
       throw new IllegalArgumentException("strength must be in [0.0, 1.0], got: " + strength);
     if (halfLife.isNegative() || halfLife.isZero())
       throw new IllegalArgumentException("halfLife must be positive, got: " + halfLife);

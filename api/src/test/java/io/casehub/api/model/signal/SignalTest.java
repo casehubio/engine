@@ -95,4 +95,36 @@ class SignalTest {
     Signal signal = new Signal("test", 1.0, now, now, Duration.ofMinutes(5), null, 1, false);
     assertThat(signal.sources()).isEmpty();
   }
+
+  @Test
+  void strength_NaN_throws() {
+    assertThatIllegalArgumentException()
+        .isThrownBy(
+            () ->
+                new Signal(
+                    "x",
+                    Double.NaN,
+                    Instant.now(),
+                    Instant.now(),
+                    Duration.ofMinutes(1),
+                    "a",
+                    1,
+                    false));
+  }
+
+  @Test
+  void strength_positiveInfinity_throws() {
+    assertThatIllegalArgumentException()
+        .isThrownBy(
+            () ->
+                new Signal(
+                    "x",
+                    Double.POSITIVE_INFINITY,
+                    Instant.now(),
+                    Instant.now(),
+                    Duration.ofMinutes(1),
+                    "a",
+                    1,
+                    false));
+  }
 }

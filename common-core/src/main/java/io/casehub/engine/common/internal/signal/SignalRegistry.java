@@ -79,6 +79,8 @@ public class SignalRegistry implements Resettable {
     double[] recordStrength = {0};
     int[] recordReinforcement = {0};
 
+    double effectiveZero = 0.01;
+
     caseSignals.compute(
         name,
         (k, existing) -> {
@@ -86,6 +88,13 @@ public class SignalRegistry implements Resettable {
             double currentEffective =
                 SignalDecay.effectiveStrength(
                     existing.strength(), existing.lastReinforced(), existing.halfLife(), now);
+            if (currentEffective < effectiveZero) {
+              deposited[0] = true;
+              recordStrength[0] = strength;
+              recordReinforcement[0] = 1;
+              return new Signal(
+                  name, strength, now, now, halfLife, source, 1, false, Set.of(source));
+            }
             double newStrength = Math.max(currentEffective, strength);
             Set<String> mergedSources = new HashSet<>(existing.sources());
             mergedSources.add(source);
@@ -111,6 +120,8 @@ public class SignalRegistry implements Resettable {
             return new Signal(name, strength, now, now, halfLife, source, 1, false, Set.of(source));
           }
 
+          sweepDecayed(caseSignals, now, effectiveZero);
+
           if (caseSignals.size() >= maxPerCase) {
             LOG.warnf(
                 "Signal cap reached for case=%s (max=%d), dropping signal=%s",
@@ -128,6 +139,23 @@ public class SignalRegistry implements Resettable {
       recordSignalDeposit(caseId, name, recordStrength[0], recordReinforcement[0], source);
     }
     return deposited[0];
+  }
+
+  private void sweepDecayed(
+      ConcurrentHashMap<String, Signal> caseSignals, Instant now, double threshold) {
+    caseSignals
+        .entrySet()
+        .removeIf(
+            e -> {
+              Signal s = e.getValue();
+              if (s.expired()) {
+                return true;
+              }
+              double eff =
+                  SignalDecay.effectiveStrength(
+                      s.strength(), s.lastReinforced(), s.halfLife(), now);
+              return eff < threshold;
+            });
   }
 
   private void recordSignalDeposit(

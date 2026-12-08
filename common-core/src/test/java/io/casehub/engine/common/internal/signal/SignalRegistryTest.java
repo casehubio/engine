@@ -256,4 +256,32 @@ class SignalRegistryTest {
     registry.markExpired(caseId, "trail");
     assertThat(registry.signalCount(caseId)).isZero();
   }
+
+  @Test
+  void deposit_decayedSignal_resetsSources() {
+    Instant start = Instant.parse("2026-01-01T00:00:00Z");
+    registry.deposit(caseId, "trail", 0.8, Duration.ofMillis(1), "ant-1", 100, start);
+    registry.deposit(caseId, "trail", 0.8, Duration.ofMillis(1), "ant-2", 100, start.plusMillis(1));
+    assertThat(registry.getAllSignals(caseId).get("trail").sources())
+        .containsExactlyInAnyOrder("ant-1", "ant-2");
+
+    Instant afterDecay = start.plusMillis(100);
+    registry.deposit(caseId, "trail", 0.9, Duration.ofMinutes(5), "ant-3", 100, afterDecay);
+    Signal refreshed = registry.getAllSignals(caseId).get("trail");
+    assertThat(refreshed.sources()).containsExactly("ant-3");
+    assertThat(refreshed.reinforcementCount()).isEqualTo(1);
+  }
+
+  @Test
+  void deposit_capCheckSweepsDecayedSignals() {
+    Instant start = Instant.parse("2026-01-01T00:00:00Z");
+    registry.deposit(caseId, "decayed1", 0.02, Duration.ofMillis(1), "a", 2, start);
+    registry.deposit(caseId, "decayed2", 0.02, Duration.ofMillis(1), "a", 2, start);
+
+    Instant afterDecay = start.plusMillis(100);
+    boolean result =
+        registry.deposit(caseId, "fresh", 0.8, Duration.ofMinutes(5), "a", 2, afterDecay);
+    assertThat(result).isTrue();
+    assertThat(registry.getAllSignals(caseId)).containsKey("fresh");
+  }
 }
