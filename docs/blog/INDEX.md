@@ -12,3 +12,4 @@
 | [2026-12-04-mdp01-dead-code-that-killed-the-reactor.md](2026-12-04-mdp01-dead-code-that-killed-the-reactor.md) | 2026-12-04 | Dead findById in QuartzWorkerExecutionManager broke agency tests in the casehub-all reactor |
 | [2026-12-07-mdp01-the-transactional-that-wasnt.md](2026-12-07-mdp01-the-transactional-that-wasnt.md) | 2026-12-07 | CDI bean conversion, terminal case guard, quorum gate routing, and tenancy fix in work-adapter |
 | [2026-12-07-mdp02-the-data-was-already-there.md](2026-12-07-mdp02-the-data-was-already-there.md) | 2026-12-07 | PatternView API projection — projecting the pattern data the engine already had |
+| [2026-12-08-mdp01-the-data-was-already-there.md](2026-12-08-mdp01-the-data-was-already-there.md) | 2026-12-08 | Engine hardening: signal NaN validation, LLM fence stripping, SQLite typed filters, REST endpoint correctness, CDI event adapter classification |
