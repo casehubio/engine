@@ -81,4 +81,97 @@ class SqliteTypedDataStoreContractTest extends DataStoreContractTest {
     assertThat(result.records()).hasSize(1);
     assertThat(result.records().get(0).get("status").asText()).isEqualTo("OPEN");
   }
+
+  @Test
+  void numericFilter_matchesIntegerValues() {
+    store.register(
+        new CollectionDescriptor(
+            "nums",
+            List.of(
+                new FieldDescriptor("name", FieldType.STRING, false, null),
+                new FieldDescriptor("score", FieldType.INTEGER, false, null)),
+            List.of(),
+            List.of(),
+            StorageHint.TYPED));
+
+    DataCollection col = store.collection("nums");
+    com.fasterxml.jackson.databind.ObjectMapper mapper =
+        new com.fasterxml.jackson.databind.ObjectMapper();
+    var low = mapper.createObjectNode().put("name", "low").put("score", 10);
+    var high = mapper.createObjectNode().put("name", "high").put("score", 90);
+    col.insert(low, testContext());
+    col.insert(high, testContext());
+
+    Query q = new Query(List.of(new Filter("score", FilterOp.GT, 50)), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(1);
+    assertThat(result.records().get(0).get("name").asText()).isEqualTo("high");
+  }
+
+  @Test
+  void existsFilter_matchesNonNullFields() {
+    store.register(
+        new CollectionDescriptor(
+            "exist_col",
+            List.of(
+                new FieldDescriptor("name", FieldType.STRING, false, null),
+                new FieldDescriptor("email", FieldType.STRING, false, null)),
+            List.of(),
+            List.of(),
+            StorageHint.TYPED));
+
+    DataCollection col = store.collection("exist_col");
+    col.insert(record("name", "has-email", "email", "a@b.com"), testContext());
+    col.insert(record("name", "no-email"), testContext());
+
+    Query q = new Query(List.of(new Filter("email", FilterOp.EXISTS, true)), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(1);
+    assertThat(result.records().get(0).get("name").asText()).isEqualTo("has-email");
+  }
+
+  @Test
+  void inFilter_matchesMultipleValues() {
+    store.register(
+        new CollectionDescriptor(
+            "in_col",
+            List.of(new FieldDescriptor("status", FieldType.STRING, false, null)),
+            List.of(),
+            List.of(),
+            StorageHint.TYPED));
+
+    DataCollection col = store.collection("in_col");
+    col.insert(record("status", "OPEN"), testContext());
+    col.insert(record("status", "CLOSED"), testContext());
+    col.insert(record("status", "PENDING"), testContext());
+
+    Query q =
+        new Query(
+            List.of(new Filter("status", FilterOp.IN, List.of("OPEN", "PENDING"))),
+            List.of(),
+            0,
+            20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(2);
+  }
+
+  @Test
+  void containsFilter_escapesWildcards() {
+    store.register(
+        new CollectionDescriptor(
+            "esc_col",
+            List.of(new FieldDescriptor("tag", FieldType.STRING, false, null)),
+            List.of(),
+            List.of(),
+            StorageHint.TYPED));
+
+    DataCollection col = store.collection("esc_col");
+    col.insert(record("tag", "100% complete"), testContext());
+    col.insert(record("tag", "10 items"), testContext());
+
+    Query q = new Query(List.of(new Filter("tag", FilterOp.CONTAINS, "100%")), List.of(), 0, 20);
+    QueryResult result = col.query(q, testContext());
+    assertThat(result.records()).hasSize(1);
+    assertThat(result.records().get(0).get("tag").asText()).isEqualTo("100% complete");
+  }
 }

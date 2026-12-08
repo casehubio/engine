@@ -28,6 +28,7 @@ public class SqliteDataStoreFactory {
     HikariConfig config = new HikariConfig();
     config.setJdbcUrl("jdbc:sqlite::memory:");
     config.setMaximumPoolSize(1);
+    config.setMaxLifetime(0);
     HikariDataSource ds = new HikariDataSource(config);
     migrate(ds);
     return new SqliteDocumentDataStore(ds);
@@ -37,6 +38,7 @@ public class SqliteDataStoreFactory {
     HikariConfig config = new HikariConfig();
     config.setJdbcUrl("jdbc:sqlite::memory:");
     config.setMaximumPoolSize(1);
+    config.setMaxLifetime(0);
     HikariDataSource ds = new HikariDataSource(config);
     migrate(ds);
     return new SqliteTypedDataStore(ds);

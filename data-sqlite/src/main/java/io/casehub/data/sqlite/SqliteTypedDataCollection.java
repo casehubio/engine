@@ -111,37 +111,56 @@ public class SqliteTypedDataCollection extends SqliteDocumentDataCollection {
   private void appendFilters(StringBuilder sql, List<Object> params, List<Filter> filters) {
     for (Filter f : filters) {
       String field = validateFieldName(f.field());
-      sql.append(" AND json_extract(data, '$.").append(field).append("')");
+      String jsonPath = "json_extract(data, '$." + field + "')";
       switch (f.op()) {
         case EQ -> {
-          sql.append(" = ?");
-          params.add(f.value().toString());
+          sql.append(" AND ").append(jsonPath).append(" = ?");
+          params.add(typedValue(f.value()));
         }
         case NEQ -> {
-          sql.append(" != ?");
-          params.add(f.value().toString());
+          sql.append(" AND ").append(jsonPath).append(" != ?");
+          params.add(typedValue(f.value()));
         }
         case GT -> {
-          sql.append(" > ?");
-          params.add(f.value().toString());
+          sql.append(" AND ").append(jsonPath).append(" > ?");
+          params.add(typedValue(f.value()));
         }
         case GTE -> {
-          sql.append(" >= ?");
-          params.add(f.value().toString());
+          sql.append(" AND ").append(jsonPath).append(" >= ?");
+          params.add(typedValue(f.value()));
         }
         case LT -> {
-          sql.append(" < ?");
-          params.add(f.value().toString());
+          sql.append(" AND ").append(jsonPath).append(" < ?");
+          params.add(typedValue(f.value()));
         }
         case LTE -> {
-          sql.append(" <= ?");
-          params.add(f.value().toString());
+          sql.append(" AND ").append(jsonPath).append(" <= ?");
+          params.add(typedValue(f.value()));
         }
         case CONTAINS -> {
-          sql.append(" LIKE ?");
-          params.add("%" + f.value() + "%");
+          sql.append(" AND ").append(jsonPath).append(" LIKE ? ESCAPE '\\'");
+          String escaped =
+              f.value().toString().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+          params.add("%" + escaped + "%");
         }
-        default -> {}
+        case EXISTS -> {
+          sql.append(" AND ").append(jsonPath).append(" IS NOT NULL");
+        }
+        case IN -> {
+          if (f.value() instanceof java.util.Collection<?> values) {
+            sql.append(" AND ").append(jsonPath).append(" IN (");
+            boolean first = true;
+            for (Object v : values) {
+              if (!first) {
+                sql.append(", ");
+              }
+              sql.append("?");
+              params.add(typedValue(v));
+              first = false;
+            }
+            sql.append(")");
+          }
+        }
       }
     }
   }
@@ -151,6 +170,13 @@ public class SqliteTypedDataCollection extends SqliteDocumentDataCollection {
       throw new DataStoreException("Invalid field name: " + field);
     }
     return field;
+  }
+
+  private static Object typedValue(Object value) {
+    if (value instanceof Number || value instanceof Boolean) {
+      return value;
+    }
+    return value.toString();
   }
 
   private String toCountSql(String selectSql) {
