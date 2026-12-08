@@ -81,6 +81,8 @@ public class SignalRegistry implements Resettable {
 
     double effectiveZero = 0.01;
 
+    sweepDecayed(caseSignals, now, effectiveZero);
+
     caseSignals.compute(
         name,
         (k, existing) -> {
@@ -119,8 +121,6 @@ public class SignalRegistry implements Resettable {
             recordReinforcement[0] = 1;
             return new Signal(name, strength, now, now, halfLife, source, 1, false, Set.of(source));
           }
-
-          sweepDecayed(caseSignals, now, effectiveZero);
 
           if (caseSignals.size() >= maxPerCase) {
             LOG.warnf(

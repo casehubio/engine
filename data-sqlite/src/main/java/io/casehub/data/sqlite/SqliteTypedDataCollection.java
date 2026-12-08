@@ -147,7 +147,7 @@ public class SqliteTypedDataCollection extends SqliteDocumentDataCollection {
           sql.append(" AND ").append(jsonPath).append(" IS NOT NULL");
         }
         case IN -> {
-          if (f.value() instanceof java.util.Collection<?> values) {
+          if (f.value() instanceof java.util.Collection<?> values && !values.isEmpty()) {
             sql.append(" AND ").append(jsonPath).append(" IN (");
             boolean first = true;
             for (Object v : values) {
@@ -159,6 +159,8 @@ public class SqliteTypedDataCollection extends SqliteDocumentDataCollection {
               first = false;
             }
             sql.append(")");
+          } else if (f.value() instanceof java.util.Collection<?>) {
+            sql.append(" AND 1 = 0");
           }
         }
       }
@@ -173,6 +175,9 @@ public class SqliteTypedDataCollection extends SqliteDocumentDataCollection {
   }
 
   private static Object typedValue(Object value) {
+    if (value == null) {
+      return null;
+    }
     if (value instanceof Number || value instanceof Boolean) {
       return value;
     }
