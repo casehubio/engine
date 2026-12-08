@@ -48,7 +48,12 @@ class PlanItemTest {
   @Test
   void equal_priority_earlier_creation_sorts_first() throws InterruptedException {
     PlanItem first = PlanItem.create("binding-a", ExecutorRef.of("worker-a"), 5);
-    { long t = System.nanoTime(); while (System.nanoTime() == t) { Thread.onSpinWait(); } }
+    {
+      long t = System.nanoTime();
+      while (System.nanoTime() == t) {
+        Thread.onSpinWait();
+      }
+    }
     PlanItem second = PlanItem.create("binding-b", ExecutorRef.of("worker-b"), 5);
     List<PlanItem> items = new ArrayList<>(List.of(second, first));
     Collections.sort(items);

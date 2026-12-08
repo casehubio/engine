@@ -64,14 +64,16 @@ class JudgmentOutputMappingTimingTest {
     org.awaitility.Awaitility.await()
         .during(200, java.util.concurrent.TimeUnit.MILLISECONDS)
         .atMost(1, java.util.concurrent.TimeUnit.SECONDS)
-        .untilAsserted(() -> {
-          CaseStatus s = caseInstanceCache.get(caseId).getState();
-          assertThat(s)
-              .as("Case must remain RUNNING while judgment is pending — output mapping must NOT fire before completion")
-              .isEqualTo(CaseStatus.RUNNING);
-          Object vote = caseInstanceCache.get(caseId).getCaseContext().get("vote");
-          assertThat(vote).as("vote must be null until the judgment is completed").isNull();
-        });
+        .untilAsserted(
+            () -> {
+              CaseStatus s = caseInstanceCache.get(caseId).getState();
+              assertThat(s)
+                  .as(
+                      "Case must remain RUNNING while judgment is pending — output mapping must NOT fire before completion")
+                  .isEqualTo(CaseStatus.RUNNING);
+              Object vote = caseInstanceCache.get(caseId).getCaseContext().get("vote");
+              assertThat(vote).as("vote must be null until the judgment is completed").isNull();
+            });
   }
 
   @ApplicationScoped

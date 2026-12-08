@@ -221,14 +221,15 @@ class MilestoneLifecycleTest {
     org.awaitility.Awaitility.await()
         .during(1, java.util.concurrent.TimeUnit.SECONDS)
         .atMost(3, java.util.concurrent.TimeUnit.SECONDS)
-        .untilAsserted(() -> {
-          java.util.List<EventLog> slaEvents =
-              eventLogRepository.findByCaseAndTypes(
-                  caseId,
-                  java.util.EnumSet.of(CaseHubEventType.MILESTONE_SLA_VIOLATED),
-                  TenancyConstants.DEFAULT_TENANT_ID);
-          assertThat(slaEvents).isEmpty();
-        });
+        .untilAsserted(
+            () -> {
+              java.util.List<EventLog> slaEvents =
+                  eventLogRepository.findByCaseAndTypes(
+                      caseId,
+                      java.util.EnumSet.of(CaseHubEventType.MILESTONE_SLA_VIOLATED),
+                      TenancyConstants.DEFAULT_TENANT_ID);
+              assertThat(slaEvents).isEmpty();
+            });
   }
 
   private void updateContext(UUID caseId, String key, Object value) {

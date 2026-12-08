@@ -168,8 +168,11 @@ class PropagationContextTest {
   @Test
   void createChild_withBudget_hasLessRemainingThanParent() throws InterruptedException {
     PropagationContext parent = PropagationContext.createRoot(Map.of(), Duration.ofSeconds(10));
-    while (parent.getRemainingBudget().orElseThrow().equals(Duration.ofSeconds(10))) {
-      Thread.onSpinWait();
+    {
+      long t = System.nanoTime();
+      while (System.nanoTime() - t < 1_000_000) {
+        Thread.onSpinWait();
+      }
     }
     PropagationContext child = parent.createChild();
 
@@ -309,8 +312,11 @@ class PropagationContextTest {
       throws InterruptedException {
     Duration budget = Duration.ofSeconds(10);
     PropagationContext root = PropagationContext.createRoot(Map.of(), budget);
-    while (root.getRemainingBudget().orElseThrow().equals(budget)) {
-      Thread.onSpinWait();
+    {
+      long t = System.nanoTime();
+      while (System.nanoTime() - t < 1_000_000) {
+        Thread.onSpinWait();
+      }
     }
     PropagationContext child = root.createChild();
 

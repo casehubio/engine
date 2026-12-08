@@ -301,10 +301,11 @@ class CompoundPlanModelTest {
 
     org.awaitility.Awaitility.await()
         .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
-        .untilAsserted(() -> {
-          assertThat(successes.get()).isEqualTo(1);
-          assertThat(model.getDefinitionStatus("pi-1")).isEqualTo(TaskStatus.RUNNING);
-        });
+        .untilAsserted(
+            () -> {
+              assertThat(successes.get()).isEqualTo(1);
+              assertThat(model.getDefinitionStatus("pi-1")).isEqualTo(TaskStatus.RUNNING);
+            });
   }
 
   @Test

@@ -279,13 +279,14 @@ class CaseEvaluationSerializerTest {
 
       firstCanProceed.countDown();
       assertThat(allDone.await(2, TimeUnit.SECONDS)).isTrue();
-
     }
 
     // signal1 returned from first submit; signal2 + signal3 accumulated and returned from drain
     org.awaitility.Awaitility.await()
         .atMost(2, TimeUnit.SECONDS)
-        .untilAsserted(() -> assertThat(collectedSignals).containsExactlyInAnyOrder(signal1, signal2, signal3));
+        .untilAsserted(
+            () ->
+                assertThat(collectedSignals).containsExactlyInAnyOrder(signal1, signal2, signal3));
   }
 
   @Test

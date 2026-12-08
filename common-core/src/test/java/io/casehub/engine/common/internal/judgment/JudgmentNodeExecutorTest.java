@@ -87,7 +87,9 @@ class JudgmentNodeExecutorTest {
     CompletableFuture<JudgmentResponse> future =
         CompletableFuture.supplyAsync(() -> executor.execute(request, Duration.ofSeconds(5)));
 
-    org.awaitility.Awaitility.await().atMost(2, java.util.concurrent.TimeUnit.SECONDS).until(() -> !future.isDone());
+    org.awaitility.Awaitility.await()
+        .atMost(2, java.util.concurrent.TimeUnit.SECONDS)
+        .until(() -> !future.isDone());
     executor.enqueue(caseId, binding, new JudgmentNodeResult.Faulted("max escalations reached"));
 
     assertThatThrownBy(() -> future.get(2, TimeUnit.SECONDS))
