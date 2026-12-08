@@ -17,7 +17,6 @@ package io.casehub.engine.rest.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.api.acl.EngineResourceTypes;
-import io.casehub.api.context.CaseContext;
 import io.casehub.api.engine.CaseHubRuntime;
 import io.casehub.api.engine.EntityNotFoundException;
 import io.casehub.api.engine.ExpressionEngineRegistry;
@@ -160,8 +159,9 @@ public class CaseService {
       Integer offset,
       Integer limit,
       String query) {
-    int page = offset != null ? offset : 0;
+    int rowOffset = offset != null ? offset : 0;
     int size = limit != null ? limit : 20;
+    int page = size > 0 ? rowOffset / size : 0;
     var q =
         CaseInstanceQuery.builder()
             .status(status)
@@ -169,11 +169,11 @@ public class CaseService {
             .name(name)
             .query(query)
             .page(page)
-            .size(size)
+            .size(size + 1)
             .build();
     String resolvedTenancyId = tenancyId != null ? tenancyId : currentPrincipal.tenancyId();
     String actorId = currentPrincipal.actorId();
-    var items =
+    var allItems =
         instanceRepository.query(q, resolvedTenancyId).stream()
             .filter(
                 ci ->
@@ -183,8 +183,9 @@ public class CaseService {
                         AclAction.READ))
             .map(this::mapInstance)
             .toList();
-    long total = items.size();
-    return new CasePage(items, total, total > (long) page * size + size);
+    boolean hasMore = allItems.size() > size;
+    var items = hasMore ? allItems.subList(0, size) : allItems;
+    return new CasePage(items, items.size(), hasMore);
   }
 
   public CaseInstanceView startCaseAndMap(StartCaseRequest request, String tenancyId) {
@@ -278,7 +279,8 @@ public class CaseService {
       throw new EntityNotFoundException("Case definition not found for case: " + caseId);
     }
 
-    CaseContext caseContext = (CaseContext) runtime.query(caseId, ".");
+    Object contextData = runtime.query(caseId, ".");
+    com.fasterxml.jackson.databind.JsonNode contextNode = objectMapper.valueToTree(contextData);
 
     List<GoalStatusView> goals = new ArrayList<>();
     Set<String> reachedGoalNames = new HashSet<>();
@@ -291,7 +293,7 @@ public class CaseService {
 
       boolean satisfied = false;
       try {
-        satisfied = expressionEngineRegistry.evaluate(goal.getCondition(), caseContext);
+        satisfied = expressionEngineRegistry.evaluate(goal.getCondition(), contextNode);
       } catch (Exception ignored) {
       }
 
@@ -303,13 +305,15 @@ public class CaseService {
     }
 
     CompletionSummaryView completion =
-        buildCompletionSummary(definition.getCompletion(), reachedGoalNames, caseContext);
+        buildCompletionSummary(definition.getCompletion(), reachedGoalNames, contextNode);
 
     return new GoalEvaluationView(goals, completion);
   }
 
   private CompletionSummaryView buildCompletionSummary(
-      CaseCompletion caseCompletion, Set<String> reachedGoalNames, CaseContext caseContext) {
+      CaseCompletion caseCompletion,
+      Set<String> reachedGoalNames,
+      com.fasterxml.jackson.databind.JsonNode contextNode) {
     if (caseCompletion == null) {
       return null;
     }
@@ -329,7 +333,7 @@ public class CaseService {
     if (caseCompletion instanceof PredicateBasedCompletion predBased) {
       boolean sat = false;
       try {
-        sat = expressionEngineRegistry.evaluate(predBased.getDoneWhen(), caseContext);
+        sat = expressionEngineRegistry.evaluate(predBased.getDoneWhen(), contextNode);
       } catch (Exception ignored) {
       }
       return new CompletionSummaryView(sat, sat ? 1 : 0, 1, "predicate-based");

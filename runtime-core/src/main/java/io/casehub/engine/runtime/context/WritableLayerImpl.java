@@ -732,6 +732,9 @@ public class WritableLayerImpl implements WritableLayer {
   }
 
   private Object getPathInternal(String path) {
+    if (path == null || path.isEmpty() || path.equals(".")) {
+      return store.snapshot();
+    }
     String[] parts = path.split("[.]");
     Object current = store.get(parts[0]);
     for (int i = 1; i < parts.length; i++) {

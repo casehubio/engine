@@ -57,10 +57,11 @@ public class EventLogService {
       List<String> streamTypes) {
     caseService.requireCaseAccess(caseId, AclAction.READ);
     String resolvedTenancyId = tenancyId != null ? tenancyId : currentPrincipal.tenancyId();
-    int page = offset != null ? offset : 0;
+    int rowOffset = offset != null ? offset : 0;
     int size = limit != null ? limit : 50;
+    int page = size > 0 ? rowOffset / size : 0;
 
-    var queryBuilder = EventLogQuery.builder(caseId).page(page).size(size);
+    var queryBuilder = EventLogQuery.builder(caseId).page(page).size(size + 1);
 
     if (eventTypes != null && !eventTypes.isEmpty()) {
       queryBuilder.eventTypes(eventTypes.stream().map(CaseHubEventType::valueOf).toList());
@@ -70,8 +71,10 @@ public class EventLogService {
     }
 
     var logs = eventLogRepository.query(queryBuilder.build(), resolvedTenancyId);
+    boolean hasMore = logs.size() > size;
+    var truncated = hasMore ? logs.subList(0, size) : logs;
     var items =
-        logs.stream()
+        truncated.stream()
             .map(
                 log ->
                     new EventLogEntryView(
@@ -80,7 +83,7 @@ public class EventLogService {
                         log.getTimestamp(),
                         jsonNodeToMap(log.getPayload())))
             .toList();
-    return new EventLogPage(items, items.size(), false);
+    return new EventLogPage(items, items.size(), hasMore);
   }
 
   @SuppressWarnings("unchecked")
@@ -96,10 +99,13 @@ public class EventLogService {
     String resolvedTenancyId = tenancyId != null ? tenancyId : currentPrincipal.tenancyId();
     var sinceInstant = java.time.Instant.parse(since);
 
-    var query = EventLogQuery.builder(caseId).since(sinceInstant).size(200).build();
+    int maxResults = 200;
+    var query = EventLogQuery.builder(caseId).since(sinceInstant).size(maxResults + 1).build();
     var logs = eventLogRepository.query(query, resolvedTenancyId);
+    boolean hasMore = logs.size() > maxResults;
+    var truncated = hasMore ? logs.subList(0, maxResults) : logs;
     var items =
-        logs.stream()
+        truncated.stream()
             .map(
                 log ->
                     new EventLogEntryView(
@@ -108,6 +114,6 @@ public class EventLogService {
                         log.getTimestamp(),
                         jsonNodeToMap(log.getPayload())))
             .toList();
-    return new EventLogPage(items, items.size(), false);
+    return new EventLogPage(items, items.size(), hasMore);
   }
 }

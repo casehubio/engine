@@ -42,9 +42,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * REST test against the real {@code CaseHubRuntimeImpl}. Proves that REST endpoints are wired to
- * the actual engine, not the test double. The context and overview endpoints hit {@code
- * runtime.query(caseId, ".")} which crashes with {@code ArrayIndexOutOfBoundsException} — this is
- * SURF-F3 (Phase 6 fix). Refs casehubio/engine#1376.
+ * the actual engine, not the test double.
  */
 @QuarkusTest
 @TestProfile(RealRuntimeTestProfile.class)
@@ -103,11 +101,12 @@ class RealRuntimeRestTest {
 
     await().atMost(10, TimeUnit.SECONDS).until(() -> caseInstanceCache.get(caseId) != null);
 
-    // getCaseContext calls runtime.query(caseId, ".") — the real runtime's
-    // WritableLayerImpl.getPathInternal does not handle the root path, producing 500.
-    // TestCaseHubRuntime.query ignores the path and returns the full context (always 200).
-    // A 500 here proves we're hitting the real runtime (SURF-F3, Phase 6 fix).
-    given().when().get("/api/engine/cases/get-case-context/" + caseId).then().statusCode(500);
+    given()
+        .when()
+        .get("/api/engine/cases/get-case-context/" + caseId)
+        .then()
+        .statusCode(200)
+        .body("context", notNullValue());
   }
 
   @ApplicationScoped
