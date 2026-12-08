@@ -21,7 +21,6 @@ import io.casehub.api.view.CaseDefinitionView;
 import io.casehub.api.view.PatternView;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -49,10 +48,9 @@ public class DefaultEngineCaseDefinitionApi implements EngineCaseDefinitionApi {
     return caseDefinitionService.getDefinitionByKey(namespace, name, version, tenancyId);
   }
 
-    @Override
-    public List<PatternView> getPatternViews(
-            String namespace, String name, String version, String tenancyId) {
-        return caseDefinitionService.getPatternViews(namespace, name, version, tenancyId);
-    }
-
+  @Override
+  public List<PatternView> getPatternViews(
+      String namespace, String name, String version, String tenancyId) {
+    return caseDefinitionService.getPatternViews(namespace, name, version, tenancyId);
+  }
 }

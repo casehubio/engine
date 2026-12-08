@@ -162,6 +162,7 @@ public class CaseService {
     int rowOffset = offset != null ? offset : 0;
     int size = limit != null ? limit : 20;
     int page = size > 0 ? rowOffset / size : 0;
+    int fetchSize = size * 2 + 1;
     var q =
         CaseInstanceQuery.builder()
             .status(status)
@@ -169,12 +170,14 @@ public class CaseService {
             .name(name)
             .query(query)
             .page(page)
-            .size(size + 1)
+            .size(fetchSize)
             .build();
     String resolvedTenancyId = tenancyId != null ? tenancyId : currentPrincipal.tenancyId();
     String actorId = currentPrincipal.actorId();
+    var dbRows = instanceRepository.query(q, resolvedTenancyId);
+    boolean dbExhausted = dbRows.size() < q.size();
     var allItems =
-        instanceRepository.query(q, resolvedTenancyId).stream()
+        dbRows.stream()
             .filter(
                 ci ->
                     accessControlProvider.canAccess(
@@ -183,8 +186,13 @@ public class CaseService {
                         AclAction.READ))
             .map(this::mapInstance)
             .toList();
-    boolean hasMore = allItems.size() > size;
-    var items = hasMore ? allItems.subList(0, size) : allItems;
+    boolean hasMore;
+    if (allItems.size() > size) {
+      hasMore = true;
+    } else {
+      hasMore = !dbExhausted;
+    }
+    var items = allItems.size() > size ? allItems.subList(0, size) : allItems;
     return new CasePage(items, items.size(), hasMore);
   }
 
