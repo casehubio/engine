@@ -21,6 +21,7 @@ import io.casehub.api.context.ContextLayer;
 import io.casehub.api.context.MutableCaseContext;
 import io.casehub.api.context.PropagationContext;
 import io.casehub.api.engine.SettlementTimeoutException;
+import io.casehub.api.engine.StateTransitionException;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.CaseStatus;
 import io.casehub.api.model.EpisodicMemoryConfig;
@@ -396,7 +397,7 @@ class CaseHubReactor {
     final CaseInstance instance = requireInstance(caseId);
     final CaseStatus current = instance.getState();
     if (current.isTerminal()) {
-      throw new IllegalStateException(
+      throw new StateTransitionException(
           "Cannot cancel case in terminal state " + current + ": caseId=" + caseId);
     }
     eventDispatcher.dispatch(
@@ -406,7 +407,7 @@ class CaseHubReactor {
   void suspendCase(UUID caseId) {
     final CaseInstance instance = requireInstance(caseId);
     if (instance.getState() != CaseStatus.RUNNING) {
-      throw new IllegalStateException(
+      throw new StateTransitionException(
           "Can only suspend a RUNNING case, current state: "
               + instance.getState()
               + ": caseId="
@@ -419,7 +420,7 @@ class CaseHubReactor {
   void resumeCase(UUID caseId) {
     final CaseInstance instance = requireInstance(caseId);
     if (instance.getState() != CaseStatus.SUSPENDED) {
-      throw new IllegalStateException(
+      throw new StateTransitionException(
           "Can only resume a SUSPENDED case, current state: "
               + instance.getState()
               + ": caseId="

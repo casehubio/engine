@@ -15,6 +15,7 @@
  */
 package io.casehub.engine.rest.exception;
 
+import io.casehub.api.engine.StateTransitionException;
 import io.casehub.engine.rest.dto.ProblemDetail;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
@@ -28,23 +29,14 @@ public class IllegalStateExceptionMapper implements ExceptionMapper<IllegalState
 
   @Override
   public Response toResponse(IllegalStateException exception) {
-    if (isClientError(exception)) {
-      return Response.status(400)
-          .entity(new ProblemDetail("Bad request", 400, exception.getMessage()))
+    if (exception instanceof StateTransitionException) {
+      return Response.status(409)
+          .entity(new ProblemDetail("Conflict", 409, exception.getMessage()))
           .build();
     }
     LOG.error("Unhandled IllegalStateException in REST endpoint", exception);
     return Response.status(500)
         .entity(new ProblemDetail("Internal server error", 500, "An unexpected error occurred"))
         .build();
-  }
-
-  private static boolean isClientError(IllegalStateException e) {
-    String msg = e.getMessage();
-    if (msg == null) {
-      return false;
-    }
-    return msg.startsWith("Invalid state transition")
-        || msg.startsWith("Case is not in a valid state");
   }
 }

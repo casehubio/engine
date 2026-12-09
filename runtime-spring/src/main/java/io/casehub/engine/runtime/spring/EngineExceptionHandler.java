@@ -16,6 +16,7 @@
 package io.casehub.engine.runtime.spring;
 
 import io.casehub.api.engine.EntityNotFoundException;
+import io.casehub.api.engine.StateTransitionException;
 import io.casehub.platform.api.acl.AccessDeniedException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -54,8 +55,8 @@ public class EngineExceptionHandler {
     return problem;
   }
 
-  @ExceptionHandler(IllegalStateException.class)
-  public ProblemDetail handleIllegalState(IllegalStateException ex) {
+  @ExceptionHandler(StateTransitionException.class)
+  public ProblemDetail handleStateTransition(StateTransitionException ex) {
     ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.CONFLICT);
     problem.setTitle("Invalid state transition");
     problem.setDetail(ex.getMessage());

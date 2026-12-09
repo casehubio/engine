@@ -15,6 +15,7 @@
  */
 package io.casehub.engine.queue.service;
 
+import io.casehub.api.engine.StateTransitionException;
 import io.casehub.engine.queue.event.CaseQueueEntryClaimed;
 import io.casehub.engine.queue.event.CaseQueueEntryEscalated;
 import io.casehub.engine.queue.event.CaseQueueEntryReleased;
@@ -51,7 +52,7 @@ public class CaseQueueService {
             .claimIfPending(entryId, userId)
             .orElseThrow(
                 () ->
-                    new IllegalStateException(
+                    new StateTransitionException(
                         "Entry "
                             + entryId
                             + " is not PENDING (status: "
@@ -64,7 +65,7 @@ public class CaseQueueService {
   public CaseQueueEntry release(UUID entryId, String tenancyId) {
     CaseQueueEntry entry = loadAndVerifyTenancy(entryId, tenancyId);
     if (entry.getStatus() != QueueEntryStatus.CLAIMED) {
-      throw new IllegalStateException(
+      throw new StateTransitionException(
           "Entry " + entryId + " is not CLAIMED (status: " + entry.getStatus() + ")");
     }
     entry.setStatus(QueueEntryStatus.PENDING);
