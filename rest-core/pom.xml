@@ -35,11 +35,13 @@
             <groupId>io.casehub</groupId>
             <artifactId>casehub-agency-engine-adapter-core</artifactId>
             <version>${version.io.casehub}</version>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>io.casehub</groupId>
             <artifactId>casehub-agency-agentic-yaml</artifactId>
             <version>${version.io.casehub}</version>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
