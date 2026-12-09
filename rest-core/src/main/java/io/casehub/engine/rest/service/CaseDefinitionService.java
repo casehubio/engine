@@ -42,6 +42,7 @@ import io.casehub.api.view.CompletionView;
 import io.casehub.api.view.CoordinationPipelineView;
 import io.casehub.api.view.GoalView;
 import io.casehub.api.view.MilestoneView;
+import io.casehub.api.view.PatternProjectionProvider;
 import io.casehub.api.view.PatternView;
 import io.casehub.api.view.WorkerView;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
@@ -55,6 +56,7 @@ import io.casehub.platform.api.acl.ResourceId;
 import io.casehub.platform.api.expression.ExpressionEvaluator;
 import io.casehub.platform.api.identity.CurrentPrincipal;
 import io.casehub.worker.api.Capability;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,16 +68,32 @@ public class CaseDefinitionService {
   private final CaseDefinitionRegistry definitionRegistry;
   private final CurrentPrincipal currentPrincipal;
   private final AccessControlProvider accessControlProvider;
+  private final List<PatternProjectionProvider> patternProjectionProviders;
 
   public CaseDefinitionService(
       CaseMetaModelRepository metaModelRepository,
       CaseDefinitionRegistry definitionRegistry,
       CurrentPrincipal currentPrincipal,
       AccessControlProvider accessControlProvider) {
+    this(
+        metaModelRepository,
+        definitionRegistry,
+        currentPrincipal,
+        accessControlProvider,
+        List.of());
+  }
+
+  public CaseDefinitionService(
+      CaseMetaModelRepository metaModelRepository,
+      CaseDefinitionRegistry definitionRegistry,
+      CurrentPrincipal currentPrincipal,
+      AccessControlProvider accessControlProvider,
+      List<PatternProjectionProvider> patternProjectionProviders) {
     this.metaModelRepository = metaModelRepository;
     this.definitionRegistry = definitionRegistry;
     this.currentPrincipal = currentPrincipal;
     this.accessControlProvider = accessControlProvider;
+    this.patternProjectionProviders = List.copyOf(patternProjectionProviders);
   }
 
   private static String expressionString(ExpressionEvaluator eval) {
@@ -297,7 +315,11 @@ public class CaseDefinitionService {
   public List<PatternView> getPatternViews(
       String namespace, String name, String version, String tenancyId) {
     var resolved = resolveDefinition(namespace, name, version);
-    return new PatternProjection().project(resolved.def);
+    List<PatternView> views = new ArrayList<>();
+    for (PatternProjectionProvider provider : patternProjectionProviders) {
+      views.addAll(provider.project(resolved.def));
+    }
+    return views;
   }
 
   private ResolvedDefinition resolveDefinition(String namespace, String name, String version) {
