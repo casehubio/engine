@@ -18,6 +18,7 @@ package io.casehub.engine.rest.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.api.engine.CaseHubRuntime;
 import io.casehub.api.engine.ExpressionEngineRegistry;
+import io.casehub.api.view.PatternProjectionProvider;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.CaseMetaModelRepository;
@@ -29,6 +30,7 @@ import io.casehub.engine.plan.execution.CasePlanModelSnapshotProvider;
 import io.casehub.platform.api.acl.AccessControlProvider;
 import io.casehub.platform.api.identity.CurrentPrincipal;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
 
@@ -48,6 +50,7 @@ public class RestServiceBeans {
   @Inject CasePlanModelSnapshotProvider planModelProvider;
   @Inject ExecutionSnapshotStore snapshotStore;
   @Inject SubCaseGroupRepository subCaseGroupRepository;
+  @Inject Instance<PatternProjectionProvider> patternProjectionProviders;
 
   @Produces
   @ApplicationScoped
@@ -68,7 +71,11 @@ public class RestServiceBeans {
   @ApplicationScoped
   public CaseDefinitionService caseDefinitionService() {
     return new CaseDefinitionService(
-        metaModelRepository, definitionRegistry, currentPrincipal, accessControlProvider);
+        metaModelRepository,
+        definitionRegistry,
+        currentPrincipal,
+        accessControlProvider,
+        patternProjectionProviders.stream().toList());
   }
 
   @Produces
