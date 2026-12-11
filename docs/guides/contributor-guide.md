@@ -82,7 +82,7 @@ Activated by adding to the consumer's classpath — same CDI/Spring discovery pa
 
 ### Cross-Repo Adapter Modules
 
-- `casehub-engine-work-adapter` (`work-adapter`) — engine-side human task and compensation bridge; casehub-work also has `casehub-work-engine-adapter`
+- `casehub-engine-work-adapter` (`work-adapter`) — engine-side human task and compensation bridge; casehub-work also has `casehub-engine-work-adapter` (relocated from engine)
 - `casehub-agency-engine-adapter` — lives in the casehub-agency repo (not in engine)
 
 ---
@@ -475,7 +475,7 @@ Label-driven case queue operational layer:
 | Repo | Module | How |
 |---|---|---|
 | `claudony` | `claudony-casehub` | Implements the 4 worker provisioner SPIs, provides `ClaudonyReactiveCaseChannelProvider` |
-| `devtown` | `app` | Runtime dep — `casehub-work-engine-adapter` + `casehub-engine-planning` for HITL |
+| `devtown` | `app` | Runtime dep — `casehub-engine-work-adapter` + `casehub-engine-planning` for HITL |
 | `casehub-clinical` | `runtime` | Runtime dep — adverse event case coordination |
 
 ---
