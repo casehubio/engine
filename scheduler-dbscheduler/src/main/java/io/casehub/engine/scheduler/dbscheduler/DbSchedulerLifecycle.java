@@ -76,6 +76,9 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
   @Inject DbSchedulerRetryService retryService;
   @Inject DbSchedulerWorkerExecutionManager executionManager;
 
+  @Inject @io.casehub.engine.common.qualifier.CrossTenant
+  io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository crossTenantRepository;
+
   @ConfigProperty(name = "casehub.scheduler.dbscheduler.threads", defaultValue = "4")
   int threads;
 
@@ -221,11 +224,28 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
     if (cron == null) {
       return;
     }
+
+    String caseIdStr = inst.getData().data().get("caseId");
+    if (caseIdStr != null) {
+      try {
+        java.util.UUID caseId = java.util.UUID.fromString(caseIdStr);
+        boolean skip =
+            crossTenantRepository
+                .findByUuid(caseId)
+                .map(ci -> ci.getState().isTerminal())
+                .orElse(true);
+        if (skip) {
+          LOG.infof("Skipping cron reschedule — case %s is terminal or not found", caseId);
+          return;
+        }
+      } catch (IllegalArgumentException e) {
+        LOG.debugf("Could not parse caseId '%s' — proceeding with reschedule", caseIdStr);
+      }
+    }
+
     Optional<Instant> next = CronUtils.nextExecution(cron);
     if (next.isPresent()) {
       OneTimeTask<ScheduledJobData> task = findTask(inst.getTaskName());
-      // Use a fresh instance ID — the current row is still in the table (picked=true)
-      // and will be deleted by db-scheduler's completion handler after we return.
       String baseId =
           inst.getId().contains("#")
               ? inst.getId().substring(0, inst.getId().lastIndexOf('#'))

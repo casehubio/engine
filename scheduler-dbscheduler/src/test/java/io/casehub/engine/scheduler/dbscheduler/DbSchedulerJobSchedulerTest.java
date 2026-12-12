@@ -27,9 +27,12 @@ import io.casehub.engine.common.internal.scheduler.ScheduledJobRequest;
 import io.casehub.engine.common.spi.scheduler.JobScheduler;
 import io.casehub.engine.common.spi.scheduler.JobSchedulerContractTest;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -170,5 +173,93 @@ class DbSchedulerJobSchedulerTest extends JobSchedulerContractTest {
             .build());
 
     assertThat(scheduler.exists(jobId)).isTrue();
+  }
+
+  @Test
+  void cancel_afterSimulatedCronMutation_findsByPrefix() throws Exception {
+    JobIdentifier jobId = JobIdentifier.of("cron-mut", "case-mut");
+    String instanceId = DbSchedulerJobScheduler.toInstanceId(jobId);
+    String mutatedId = instanceId + "#" + System.currentTimeMillis();
+
+    // Insert only the mutated-id row (simulates post-cron-fire state:
+    // original row deleted by db-scheduler, new row from rescheduleIfCron)
+    try (Connection conn = dataSource.getConnection();
+        PreparedStatement ps =
+            conn.prepareStatement(
+                "INSERT INTO scheduled_tasks (task_name, task_instance, execution_time, picked, version) "
+                    + "VALUES (?, ?, ?, false, 0)")) {
+      ps.setString(1, DbSchedulerLifecycle.TASK_SCHEDULED_TRIGGER);
+      ps.setString(2, mutatedId);
+      ps.setTimestamp(3, java.sql.Timestamp.from(Instant.now().plusSeconds(3600)));
+      ps.execute();
+    }
+
+    // exists should find the mutated row via prefix
+    assertThat(scheduler.exists(jobId)).isTrue();
+
+    // cancel should find and remove the mutated row
+    boolean cancelled = scheduler.cancel(jobId);
+    assertThat(cancelled).isTrue();
+    assertThat(scheduler.exists(jobId)).isFalse();
+  }
+
+  @Test
+  void exists_afterSimulatedCronMutation_findsByPrefix() throws Exception {
+    JobIdentifier jobId = JobIdentifier.of("cron-exist-mut", "case-exist-mut");
+    String instanceId = DbSchedulerJobScheduler.toInstanceId(jobId);
+    String mutatedId = instanceId + "#" + System.currentTimeMillis();
+
+    // Insert only the mutated-id row (no original)
+    try (Connection conn = dataSource.getConnection();
+        PreparedStatement ps =
+            conn.prepareStatement(
+                "INSERT INTO scheduled_tasks (task_name, task_instance, execution_time, picked, version) "
+                    + "VALUES (?, ?, ?, false, 0)")) {
+      ps.setString(1, DbSchedulerLifecycle.TASK_SCHEDULED_TRIGGER);
+      ps.setString(2, mutatedId);
+      ps.setTimestamp(3, java.sql.Timestamp.from(Instant.now().plusSeconds(3600)));
+      ps.execute();
+    }
+
+    assertThat(scheduler.exists(jobId)).isTrue();
+  }
+
+  @Test
+  void schedule_onExistingId_replaces_executionTime() throws Exception {
+    JobIdentifier jobId = JobIdentifier.of("replace-time", "case-replace");
+    scheduler.schedule(
+        ScheduledJobRequest.builder()
+            .jobId(jobId)
+            .schedule(new ScheduleStrategy.DelaySchedule(60_000))
+            .jobType(JobType.SCHEDULED_TRIGGER_UNCONDITIONAL)
+            .data(Map.of("caseId", "replace", "bindingName", "b1"))
+            .build());
+
+    Instant firstExecTime = getExecutionTime(jobId);
+
+    scheduler.schedule(
+        ScheduledJobRequest.builder()
+            .jobId(jobId)
+            .schedule(new ScheduleStrategy.DelaySchedule(3_600_000))
+            .jobType(JobType.SCHEDULED_TRIGGER_UNCONDITIONAL)
+            .data(Map.of("caseId", "replace", "bindingName", "b1"))
+            .build());
+
+    Instant secondExecTime = getExecutionTime(jobId);
+    assertThat(secondExecTime).isAfter(firstExecTime);
+  }
+
+  private Instant getExecutionTime(JobIdentifier jobId) throws Exception {
+    String instanceId = DbSchedulerJobScheduler.toInstanceId(jobId);
+    try (Connection conn = dataSource.getConnection();
+        PreparedStatement ps =
+            conn.prepareStatement(
+                "SELECT execution_time FROM scheduled_tasks WHERE task_instance = ?")) {
+      ps.setString(1, instanceId);
+      try (ResultSet rs = ps.executeQuery()) {
+        assertThat(rs.next()).isTrue();
+        return rs.getTimestamp("execution_time").toInstant();
+      }
+    }
   }
 }

@@ -56,6 +56,7 @@ public class DbSchedulerJobScheduler implements JobScheduler {
     OneTimeTask<ScheduledJobData> task = lifecycle.findTask(taskName);
     Instant executionTime = computeExecutionTime(request.getSchedule());
 
+    cancel(request.getJobId());
     scheduler.schedule(task.instance(instanceId, jobData), executionTime);
     LOG.debugf("Scheduled %s:%s at %s", taskName, instanceId, executionTime);
   }
@@ -67,27 +68,40 @@ public class DbSchedulerJobScheduler implements JobScheduler {
 
   @Override
   public boolean cancel(JobIdentifier jobId) {
+    DataSource ds = lifecycle.getDataSource();
     Scheduler scheduler = lifecycle.getScheduler();
     String instanceId = toInstanceId(jobId);
+    boolean cancelled = false;
 
-    for (String taskName :
-        new String[] {
-          DbSchedulerLifecycle.TASK_SCHEDULED_TRIGGER,
-          DbSchedulerLifecycle.TASK_CONDITIONAL_TRIGGER,
-          DbSchedulerLifecycle.TASK_MILESTONE_SLA,
-          DbSchedulerLifecycle.TASK_SIGNAL_TRIGGER,
-          DbSchedulerLifecycle.TASK_WORKER_EXECUTION
-        }) {
-      try {
-        scheduler.cancel(TaskInstanceId.of(taskName, instanceId));
-        LOG.debugf("Cancelled %s:%s", taskName, instanceId);
-        return true;
-      } catch (Exception ignored) {
-        // task not found for this type, try next
+    try (Connection conn = ds.getConnection();
+        PreparedStatement ps =
+            conn.prepareStatement(
+                "SELECT task_name, task_instance FROM scheduled_tasks "
+                    + "WHERE task_instance = ? OR task_instance LIKE ?")) {
+      ps.setString(1, instanceId);
+      ps.setString(2, instanceId + "#%");
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          String taskName = rs.getString("task_name");
+          String taskInstance = rs.getString("task_instance");
+          try {
+            scheduler.cancel(TaskInstanceId.of(taskName, taskInstance));
+            cancelled = true;
+          } catch (Exception ignored) {
+            // already picked or completed
+          }
+        }
       }
+    } catch (SQLException e) {
+      throw new RuntimeException("Failed to cancel: " + jobId, e);
     }
-    LOG.debugf("No task found to cancel: %s", instanceId);
-    return false;
+
+    if (cancelled) {
+      LOG.debugf("Cancelled %s (prefix match)", instanceId);
+    } else {
+      LOG.debugf("No task found to cancel: %s", instanceId);
+    }
+    return cancelled;
   }
 
   @Override
@@ -132,8 +146,10 @@ public class DbSchedulerJobScheduler implements JobScheduler {
     try (Connection conn = ds.getConnection();
         PreparedStatement ps =
             conn.prepareStatement(
-                "SELECT 1 FROM scheduled_tasks WHERE task_instance = ? LIMIT 1")) {
+                "SELECT 1 FROM scheduled_tasks "
+                    + "WHERE (task_instance = ? OR task_instance LIKE ?) LIMIT 1")) {
       ps.setString(1, instanceId);
+      ps.setString(2, instanceId + "#%");
       try (ResultSet rs = ps.executeQuery()) {
         return rs.next();
       }
