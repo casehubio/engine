@@ -10,7 +10,7 @@ For high-level architecture and design decisions, see `ARC42STORIES.md` in the w
 
 ## Module Structure
 
-The reactor contains 60+ modules organised in five groups: framework layers, foundation, schedulers/persistence, optional modules, and examples.
+The reactor contains 76 modules (52 non-example, 24 examples) organised in six groups: framework layers, foundation, schedulers/persistence, data storage, optional modules, and examples.
 
 ### Multi-Framework Layers
 
@@ -45,6 +45,22 @@ Each core layer ships as three modules — `-core` (framework-neutral, all logic
 | `casehub-engine-persistence-hibernate` | `persistence-hibernate` | Quarkus JPA/Panache persistence. 7 repos, 5 entities, RLS policy applicator, tenant-aware base |
 | `casehub-engine-persistence-spring-jpa` | `persistence-spring-jpa` | Spring Data JPA implementations of all 9 persistence SPIs. `PersistenceAutoConfiguration`, `@EntityScan`, `CommandLineRunner` for RLS |
 | `casehub-engine-persistence-memory` | `persistence-memory` | In-memory thread-safe persistence for `@QuarkusTest` without Docker |
+| `casehub-engine-persistence-datastore` | `persistence-datastore` | Generic datastore persistence backend |
+| `casehub-engine-persistence-json` | `persistence-json` | JSON file-based persistence for lightweight deployments |
+
+### Data Storage
+
+| Module | Folder | Purpose |
+|--------|--------|---------|
+| `casehub-engine-data-api` | `data-api` | Data storage abstraction SPI — pluggable storage backends for case data |
+| `casehub-engine-data-sqlite` | `data-sqlite` | SQLite data storage implementation |
+
+### Cross-Repo Adapters
+
+| Module | Folder | Purpose |
+|--------|--------|---------|
+| `casehub-engine-desiredstate-adapter` | `desiredstate-adapter` | Engine ↔ casehub-desiredstate bridge: goal compilation integration, reconciliation case trigger |
+| `casehub-engine-rest-core` | `rest-core` | Framework-neutral REST layer (shared DTOs, path constants, response mappers) |
 
 ### Optional Modules
 
@@ -212,6 +228,7 @@ All per-case-selectable strategies extend `NamedStrategy` (from `casehub-platfor
 - **Scheduler SPIs** (`JobScheduler`, `WorkerExecutionManager`, `WorkerExecutionRoutingStrategy`) → `common-core/spi/scheduler/`
 - **CDI-specific SPIs** (CDI qualifiers like `@WorkerBackend`) → `common/spi/scheduler/` (Quarkus module, not `-core`)
 - **CDI events** for optional observers → `common-core/spi/event/`
+- **View SPIs** (`PatternProjectionProvider` in `api/view/`) → pluggable pattern-aware projections for plan item views. Agency implements via `engine-adapter-core` (#1436)
 - **Optional module SPIs** (e.g. `AgentEmbeddingProvider` in `engine-ai`, `CaseQueueEntryStore` in `queue`) → within the optional module's own `spi/` package
 - **Exception:** if an operational SPI takes `CaseInstance` or other `common-core/internal/` types as parameters, it must go in `common-core/spi/` to avoid circular dependency (`api` ← `common-core` ← `api`). `WorkOrchestrator` is the current example.
 
