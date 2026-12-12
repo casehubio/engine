@@ -628,7 +628,7 @@ Lower if the domain is diverse and even weak matches are useful.
 | Outcome weighting | `casehub-neocortex-memory` (config property, default on) |
 | Document ingestion | Consumer implements `CorpusSourceAdapter` |
 | Work queues | `casehub-engine-queue` + `casehub-platform-view` (classpath) |
-| Judgment scheduling | `casehub-engine-work-cloudevent` or `casehub-work-engine-adapter` (classpath) |
+| Judgment scheduling | `casehub-engine-work-cloudevent` or `casehub-engine-work-adapter` (classpath) |
 
 All feedback components are transparent no-ops when their dependencies are
 absent — the pipeline works at every level of dependency.
