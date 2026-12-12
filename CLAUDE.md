@@ -50,6 +50,7 @@ CI syncs local guides into parent's copies automatically.
 ## Project Type
 
 **Type:** java
+**Stack:** Java 21 (on Java 26 JVM), Quarkus 3.39.3
 
 ---
 
@@ -95,6 +96,14 @@ check for an active issue. If none, run issue-workflow Phase 1 first.
 | CDI event dispatch patterns | `docs/guides/cdi-event-dispatch-classification.md` | — |
 | App-level usage, APIs, quick start | `docs/guides/consumer-guide.md` | — |
 | DSL conventions | `docs/guides/yaml-dsl-conventions.md` | — |
+| Oversight gate architecture | `docs/guides/contributor-guide.md` | §Oversight Gate Architecture |
+| CBR integration | `docs/guides/contributor-guide.md` | §Case-Based Reasoning Integration |
+| Expression engine | `docs/guides/contributor-guide.md` | §Expression Engine |
+| Queue module | `docs/guides/contributor-guide.md` | §Queue Module Architecture |
+| CaseDefinition YAML DSL | `docs/guides/consumer-guide.md` | §CaseDefinition (YAML DSL) |
+| SPIs to implement | `docs/guides/consumer-guide.md` | §SPIs to Implement |
+| REST API | `docs/guides/consumer-guide.md` | §REST API |
+| Configuration reference | `docs/guides/consumer-guide.md` | §Configuration |
 
 ---
 
@@ -105,8 +114,6 @@ mvn install -DskipTests -q                                    # install all modu
 TESTCONTAINERS_RYUK_DISABLED=true mvn clean test               # full test suite
 TESTCONTAINERS_RYUK_DISABLED=true mvn clean test -pl planning  # single module
 ```
-
-**Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`. Bump together across all repos.
 
 **GitHub Packages:** `server-id: github` at `https://maven.pkg.github.com/casehubio/*`
 
@@ -132,7 +139,6 @@ quarkus.hibernate-orm.schema-management.strategy=drop-and-create
 ```
 Exception: `casehub-engine-ledger` ships V2000 at `db/engine-ledger/migration/`.
 
----
 
 ---
 
@@ -145,7 +151,6 @@ Classpath YAML bootstrap via `casehub-platform-bootstrap` SPI. Registrars in `ru
 | CaseHubClassRegistrar | — | 150 (StartupEvent) | CaseDefinitionRegistry (Jandex scan, non-CDI only) |
 | CaseYamlRegistrar | `cases` | 200 | CaseDefinitionRegistry |
 
----
 
 ---
 

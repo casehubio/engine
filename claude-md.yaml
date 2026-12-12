@@ -1,4 +1,5 @@
 name: casehub-engine
+stack: Java 21 (on Java 26 JVM), Quarkus 3.39.3
 github: casehubio/engine
 work_tracking: true
 routing:
@@ -65,13 +66,36 @@ documentation_index:
 - topic: DSL conventions
   document: docs/guides/yaml-dsl-conventions.md
   section: —
+- topic: Oversight gate architecture
+  document: docs/guides/contributor-guide.md
+  section: §Oversight Gate Architecture
+- topic: CBR integration
+  document: docs/guides/contributor-guide.md
+  section: §Case-Based Reasoning Integration
+- topic: Expression engine
+  document: docs/guides/contributor-guide.md
+  section: §Expression Engine
+- topic: Queue module
+  document: docs/guides/contributor-guide.md
+  section: §Queue Module Architecture
+- topic: CaseDefinition YAML DSL
+  document: docs/guides/consumer-guide.md
+  section: §CaseDefinition (YAML DSL)
+- topic: SPIs to implement
+  document: docs/guides/consumer-guide.md
+  section: §SPIs to Implement
+- topic: REST API
+  document: docs/guides/consumer-guide.md
+  section: §REST API
+- topic: Configuration reference
+  document: docs/guides/consumer-guide.md
+  section: §Configuration
 build:
   commands:
   - 'mvn install -DskipTests -q                                    # install all modules'
   - 'TESTCONTAINERS_RYUK_DISABLED=true mvn clean test               # full test suite'
   - 'TESTCONTAINERS_RYUK_DISABLED=true mvn clean test -pl planning  # single module'
   notes:
-  - '**Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`. Bump together across all repos.'
   - '**GitHub Packages:** `server-id: github` at `https://maven.pkg.github.com/casehubio/*`'
   - '**Publishing:** `maven.deploy.skip=false` is the default — the root parent POM IS published.'
 repo_sections:
@@ -94,8 +118,7 @@ repo_sections:
 
     Exception: `casehub-engine-ledger` ships V2000 at `db/engine-ledger/migration/`.
 
-
-    ---'
+    '
 - title: Bootstrap Registrars
   content: 'Classpath YAML bootstrap via `casehub-platform-bootstrap` SPI. Registrars in `runtime/src/main/java/.../bootstrap/`:
 
@@ -108,8 +131,7 @@ repo_sections:
 
     | CaseYamlRegistrar | `cases` | 200 | CaseDefinitionRegistry |
 
-
-    ---'
+    '
 critical_gotchas:
 - '**Inject repos by SPI interface, not concrete class.** `@Inject CaseInstanceRepository`, never `InMemoryCaseInstanceRepository`.
   Concrete-class injection creates two separate stores → silent tenant mismatches.'
