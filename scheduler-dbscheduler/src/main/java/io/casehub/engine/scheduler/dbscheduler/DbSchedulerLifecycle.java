@@ -166,6 +166,7 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
   private void createTasks() {
     workerExecutionTask =
         Tasks.oneTime(TASK_WORKER_EXECUTION, ScheduledJobData.class)
+            .onFailure((complete, ops) -> ops.stop())
             .execute(
                 (inst, ctx) -> {
                   WorkerTaskData taskData = inst.getData().toWorkerTaskData();
@@ -179,6 +180,7 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
 
     scheduledTriggerTask =
         Tasks.oneTime(TASK_SCHEDULED_TRIGGER, ScheduledJobData.class)
+            .onFailure((complete, ops) -> ops.stop())
             .execute(
                 (inst, ctx) -> {
                   triggerOrchestrator.executeUnconditionalTrigger(
@@ -188,6 +190,7 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
 
     conditionalTriggerTask =
         Tasks.oneTime(TASK_CONDITIONAL_TRIGGER, ScheduledJobData.class)
+            .onFailure((complete, ops) -> ops.stop())
             .execute(
                 (inst, ctx) -> {
                   triggerOrchestrator.executeConditionalTrigger(
@@ -197,6 +200,7 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
 
     milestoneSlaTask =
         Tasks.oneTime(TASK_MILESTONE_SLA, ScheduledJobData.class)
+            .onFailure((complete, ops) -> ops.stop())
             .execute(
                 (inst, ctx) -> {
                   milestoneOrchestrator.execute(inst.getData().toMilestoneSLAData());
@@ -204,6 +208,7 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
 
     signalTriggerTask =
         Tasks.oneTime(TASK_SIGNAL_TRIGGER, ScheduledJobData.class)
+            .onFailure((complete, ops) -> ops.stop())
             .execute(
                 (inst, ctx) -> {
                   triggerOrchestrator.executeSignalTrigger(inst.getData().toScheduledSignalData());
