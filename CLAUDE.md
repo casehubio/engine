@@ -2,6 +2,40 @@
 
 **Name:** casehub-engine
 
+## CaseHub Platform Context
+
+This repo is one of 31 in the CaseHub platform — a multi-repo Quarkus/Java
+infrastructure stack for accountable multi-agent AI systems. You are working
+in ONE repo. Other repos own adjacent capabilities. Before designing anything,
+check what already exists and where boundaries are.
+
+**Pre-release discipline:**
+- Best design is paramount — APIs can change across repos. No backward compatibility constraints.
+- Right work in the right repo. Check platform docs first: does this already exist? Is this the right owner?
+- Check decisions against the platform for coherence. Don't reinvent what another repo provides.
+
+**Documentation — read via parent, write locally:**
+
+Read all docs — including this repo's — through parent:
+- `../parent/docs/INDEX.md` — start here, links to every repo and topic
+- `../parent/docs/brief/PLATFORM-BRIEF.md` — full capability catalog
+- `../parent/docs/repos/<name>/` — any repo's guides via submodule
+- GitHub fallback: `https://raw.githubusercontent.com/casehubio/parent/main/docs/`
+
+Parent aggregates all 31 repos as submodules under `docs/repos/<name>/`.
+That includes this repo — don't follow links back into your own repo
+through parent; you're already here.
+
+Parent is READ-ONLY. Never commit or write to parent.
+
+Write guide updates to this repo's local copies:
+- `docs/guides/consumer-guide.md`
+- `docs/guides/contributor-guide.md`
+
+CI syncs local guides into parent's copies automatically.
+
+---
+
 ## Project Type
 
 **Type:** java
@@ -13,39 +47,29 @@
 ## Work Tracking
 
 **Issue tracking:** enabled
-
-All implementation work must be linked to a GitHub issue:
-- Before starting implementation, create an epic + child issues (or confirm an existing issue)
-- All commits reference an issue: `Refs #N` (work in progress) or `Closes #N` (completes the issue)
-- When staged changes span multiple concerns, split into separate commits with separate issue references
-
-**Automatic behaviors:**
-- Phase 1 (Pre-Implementation): Create epic + child issues before coding begins
-- Phase 2 (Task Intake): Detect cross-cutting concerns and suggest breaking into separate issues
-- Phase 3 (Pre-Commit): Verify issue linkage; suggest commit splits when staged changes span multiple concerns
-
 **Repository:** casehubio/engine
+
+All commits reference an issue: `Refs #N` or `Closes #N`. Before implementation,
+create an epic + child issues or confirm an existing issue.
 
 ---
 
 ## Routing
 
-| Artifact   | Destination | Notes |
-|------------|-------------|-------|
-| adr        | project     | lands in `docs/adr/` — promoted at epic close |
-| specs      | project     | lands in `docs/specs/` — promoted at epic close |
-| blog       | project     | lands in `docs/blog/` — promoted at work end |
-| plans      | workspace   | stay in workspace permanently |
-| design journal | workspace | JOURNAL.md (epic artifact) stays in workspace permanently |
-| DESIGN.md  | project     | canonical design doc — `docs/DESIGN.md` in the project repo |
-| snapshots  | workspace   | stay in workspace permanently |
-| handover   | workspace   | |
+| Artifact       | Destination | Notes |
+|----------------|-------------|-------|
+| adr            | project     | `docs/adr/` — promoted at epic close |
+| specs          | project     | `docs/specs/` — promoted at epic close |
+| blog           | project     | `docs/blog/` — promoted at work end |
+| plans          | workspace   | stay permanently |
+| design journal | workspace   | JOURNAL.md stays permanently |
+| DESIGN.md      | project     | canonical design doc — `docs/DESIGN.md` |
+| snapshots      | workspace   | stay permanently |
+| handover       | workspace   | |
 
 ---
 
 ## Documentation Index
-
-Architecture, module structure, SPI details, and implementation conventions are documented in the references below — not inline here. Read on demand for the task at hand.
 
 | Topic | Document | Section |
 |-------|----------|---------|
@@ -62,13 +86,8 @@ Architecture, module structure, SPI details, and implementation conventions are 
 | CDI event dispatch patterns | `docs/guides/cdi-event-dispatch-classification.md` | — |
 | App-level usage, APIs, quick start | `docs/guides/consumer-guide.md` | — |
 | DSL conventions | `docs/guides/yaml-dsl-conventions.md` | — |
-| Platform boundaries & ownership | remote: [PLATFORM.md](https://raw.githubusercontent.com/casehubio/parent/main/docs/PLATFORM.md) | — |
-| Platform discovery index | remote: [INDEX.md](https://raw.githubusercontent.com/casehubio/parent/main/docs/INDEX.md) | — |
-| Protocol index | remote: [FOUNDATION-INDEX.md](https://raw.githubusercontent.com/casehubio/garden/main/docs/protocols/casehub/FOUNDATION-INDEX.md) | — |
 
 Workspace state (queue, plans, work notes) lives in `.notes/` — a git worktree on an orphan `notes` branch, independent of code branches.
-
-Update the relevant guide in the same session when implementation changes modules, SPIs, or public APIs. Do not defer — drift compounds.
 
 ---
 
@@ -80,13 +99,11 @@ TESTCONTAINERS_RYUK_DISABLED=true mvn clean test               # full test suite
 TESTCONTAINERS_RYUK_DISABLED=true mvn clean test -pl planning  # single module
 ```
 
-Quarkus version: `3.39.3` (`quarkus.platform.version` from `casehub-parent`). All ecosystem projects must match — bump together.
+**Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`. Bump together across all repos.
 
-Cross-project versions in root `pom.xml`: `version.io.casehub` (`0.4-SNAPSHOT` via `casehub.version` from parent), `version.io.casehub.ledger` (`0.4-SNAPSHOT`).
+**GitHub Packages:** `server-id: github` at `https://maven.pkg.github.com/casehubio/*`
 
-GitHub Packages: `<repositories>` with `id=github` at `https://maven.pkg.github.com/casehubio/*`. CI uses `server-id: github` + `GITHUB_TOKEN`.
-
-**Publishing:** `maven.deploy.skip=false` is the default — the root parent POM IS published. Modules that should not be published override in their own `<properties>`.
+**Publishing:** `maven.deploy.skip=false` is the default — the root parent POM IS published.
 
 ---
 
@@ -94,23 +111,15 @@ GitHub Packages: `<repositories>` with `id=github` at `https://maven.pkg.github.
 
 YAML deserialization records (`io.casehub.api.model.converter.yaml`) are generated at build time by `CasehubRecordCodegen` (codegen module). The generator reads `schema/src/main/resources/schema/CaseDefinition.yaml` + `schema/src/main/resources/schema/yaml-record-mappings.yaml` and emits Java records to `api/target/generated-sources/yaml-records/`.
 
-To add a new YAML record field: add the property to `CaseDefinition.yaml` (if schema-sourced) and/or add the field to `yaml-record-mappings.yaml` (type overrides, aliases, extra fields). Records regenerate on `mvn compile`.
-
-Hand-written exceptions: `YamlAgentDescriptor` (inner records pattern), `JsonNodeForEachAdapter` (utility).
+To add a new YAML record field: add the property to `CaseDefinition.yaml` and/or `yaml-record-mappings.yaml`. Records regenerate on `mvn compile`.
 
 ## No Migration Tooling
 
-This project has no installed instances to migrate. Do not add:
-
-- Flyway or Liquibase dependencies
-- SQL migration files in the generic `db/migration/` path. Exception: `casehub-engine-ledger` ships V2000 at `db/engine-ledger/migration/` (scoped per PP-20260525-607b33)
-- `quarkus.flyway.*` or `quarkus.liquibase.*` properties
-- JDBC-only dependencies (`quarkus-jdbc-postgresql`, `quarkus-agroal`) unless required for a non-migration reason
-
-Schema is managed by Hibernate directly:
+This project has no installed instances to migrate. Schema is managed by Hibernate directly:
 ```properties
 quarkus.hibernate-orm.schema-management.strategy=drop-and-create
 ```
+Exception: `casehub-engine-ledger` ships V2000 at `db/engine-ledger/migration/`.
 
 ---
 
@@ -141,13 +150,11 @@ Classpath YAML bootstrap via `casehub-platform-bootstrap` SPI. Registrars in `ru
 
 ## IntelliJ MCP Tools
 
-Two IntelliJ MCP servers are available (`mcp__intellij__*` and `mcp__intellij-index__*`).
-Before using Bash tools, check whether the operation can be performed via IntelliJ — it is
-often more correct, faster, and less error-prone (symbol lookup, rename refactoring, diagnostics,
-file search).
+Two servers available: `mcp__intellij__*` and `mcp__intellij-index__*`. Prefer
+IntelliJ over Bash for all code navigation. Check availability at session start.
 
 ---
 
 ## Writing Style Guide
 
-**The writing style guide at `~/claude-workspace/writing-styles/blog-technical.md` is mandatory for all blog and diary entries.** Load it in full before drafting. Complete the pre-draft voice classification (I / we / Claude-named) before generating any prose.
+Blog and diary entries: load `~/claude-workspace/writing-styles/blog-technical.md` before drafting.
