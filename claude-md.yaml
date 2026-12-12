@@ -1,0 +1,130 @@
+name: casehub-engine
+github: casehubio/engine
+work_tracking: true
+routing:
+- artifact: adr
+  destination: project
+  notes: '`docs/adr/` — promoted at epic close'
+- artifact: specs
+  destination: project
+  notes: '`docs/specs/` — promoted at epic close'
+- artifact: blog
+  destination: project
+  notes: '`docs/blog/` — promoted at work end'
+- artifact: plans
+  destination: workspace
+  notes: stay permanently
+- artifact: design journal
+  destination: workspace
+  notes: JOURNAL.md stays permanently
+- artifact: DESIGN.md
+  destination: project
+  notes: canonical design doc — `docs/DESIGN.md`
+- artifact: snapshots
+  destination: workspace
+  notes: stay permanently
+- artifact: handover
+  destination: workspace
+documentation_index:
+- topic: Architecture & design decisions
+  document: .notes/ARC42STORIES.md
+  section: §4 Solution Strategy, §10 Decisions
+- topic: Module structure & framework split
+  document: docs/guides/contributor-guide.md
+  section: §Module Structure
+- topic: SPI landscape & placement rules
+  document: docs/guides/contributor-guide.md
+  section: §SPI Architecture
+- topic: Routing pipeline
+  document: docs/guides/contributor-guide.md
+  section: §Routing Architecture
+- topic: Worker execution lifecycle
+  document: docs/guides/contributor-guide.md
+  section: §Worker Execution Lifecycle
+- topic: Planning, compounds, adaptation
+  document: docs/guides/contributor-guide.md
+  section: §Planning Module Architecture
+- topic: CDI & dependency injection
+  document: docs/guides/contributor-guide.md
+  section: §CDI Conventions
+- topic: Test patterns & gotchas
+  document: docs/guides/contributor-guide.md
+  section: §Test Conventions
+- topic: Persistence & tenancy
+  document: docs/guides/contributor-guide.md
+  section: §Tenancy Enforcement
+- topic: Cross-repo dependencies
+  document: docs/guides/contributor-guide.md
+  section: §Dependencies
+- topic: CDI event dispatch patterns
+  document: docs/guides/cdi-event-dispatch-classification.md
+  section: —
+- topic: App-level usage, APIs, quick start
+  document: docs/guides/consumer-guide.md
+  section: —
+- topic: DSL conventions
+  document: docs/guides/yaml-dsl-conventions.md
+  section: —
+build:
+  commands:
+  - 'mvn install -DskipTests -q                                    # install all modules'
+  - 'TESTCONTAINERS_RYUK_DISABLED=true mvn clean test               # full test suite'
+  - 'TESTCONTAINERS_RYUK_DISABLED=true mvn clean test -pl planning  # single module'
+  notes:
+  - '**Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`. Bump together across all repos.'
+  - '**GitHub Packages:** `server-id: github` at `https://maven.pkg.github.com/casehubio/*`'
+  - '**Publishing:** `maven.deploy.skip=false` is the default — the root parent POM IS published.'
+repo_sections:
+- title: Generated YAML Records
+  content: 'YAML deserialization records (`io.casehub.api.model.converter.yaml`) are generated at build time by `CasehubRecordCodegen`
+    (codegen module). The generator reads `schema/src/main/resources/schema/CaseDefinition.yaml` + `schema/src/main/resources/schema/yaml-record-mappings.yaml`
+    and emits Java records to `api/target/generated-sources/yaml-records/`.
+
+
+    To add a new YAML record field: add the property to `CaseDefinition.yaml` and/or `yaml-record-mappings.yaml`. Records
+    regenerate on `mvn compile`.'
+- title: No Migration Tooling
+  content: 'This project has no installed instances to migrate. Schema is managed by Hibernate directly:
+
+    ```properties
+
+    quarkus.hibernate-orm.schema-management.strategy=drop-and-create
+
+    ```
+
+    Exception: `casehub-engine-ledger` ships V2000 at `db/engine-ledger/migration/`.
+
+
+    ---'
+- title: Bootstrap Registrars
+  content: 'Classpath YAML bootstrap via `casehub-platform-bootstrap` SPI. Registrars in `runtime/src/main/java/.../bootstrap/`:
+
+
+    | Registrar | Section | Priority | Registers via |
+
+    |-----------|---------|----------|---------------|
+
+    | CaseHubClassRegistrar | — | 150 (StartupEvent) | CaseDefinitionRegistry (Jandex scan, non-CDI only) |
+
+    | CaseYamlRegistrar | `cases` | 200 | CaseDefinitionRegistry |
+
+
+    ---'
+critical_gotchas:
+- '**Inject repos by SPI interface, not concrete class.** `@Inject CaseInstanceRepository`, never `InMemoryCaseInstanceRepository`.
+  Concrete-class injection creates two separate stores → silent tenant mismatches.'
+- '**Test classes must be `*Test.java`, never `*IT.java`.** Failsafe picks up `*IT` instead of surefire → `Tests run: 0` with
+  no error.'
+- '**`@ObservesAsync` is unreliable in `@QuarkusTest`.** Observer methods are silently never invoked. Inject the listener
+  bean and call the observer method directly.'
+- '**JQ evaluates the working layer only.** All JQ expressions evaluate against `context.layer(ContextLayer.WORKING).asJsonNode()`,
+  NOT the full layer document.'
+- '**casehub-ledger on test classpath causes silent timeouts.** If transitive, add `quarkus-jdbc-h2`, configure H2 datasource,
+  add `NoOpLedgerEntryRepository` (`@Alternative @Priority(1)`), and exclude `CaseLedgerEventCapture` + `WorkerDecisionEventCapture`
+  from CDI.'
+- '**`casehub-engine-common-core` index-dependency.** Any test needing `JQEvaluator` must add `quarkus.index-dependency` for
+  this module — it''s a library JAR, not auto-discovered.'
+- '**Workers return `WorkerResult`, not `Map`.** `WorkerScope` is a parameter, not a ThreadLocal — cast to `WorkerRuntime`
+  for engine-specific methods.'
+repo_key: engine
+project_type: java
