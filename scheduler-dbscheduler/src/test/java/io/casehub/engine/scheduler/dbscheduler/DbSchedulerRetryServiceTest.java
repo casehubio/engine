@@ -135,6 +135,27 @@ class DbSchedulerRetryServiceTest {
   }
 
   @Test
+  void handleFailure_retryUsesFreshInstanceId() {
+    WorkerTaskData taskData =
+        new WorkerTaskData(42L, inputDataHash, caseId, workerId, tenancyId, null, null);
+
+    CaseInstance instance = caseInstanceWithWorker(3, 1000, BackoffStrategy.FIXED);
+    stubPersistAndRecovery(instance);
+    when(eventLogRepository.findByCaseAndWorkerAndType(
+            eq(caseId), eq(workerId), any(), eq(tenancyId)))
+        .thenReturn(List.of());
+
+    retryService.handleFailure(taskData, new RuntimeException("boom"), "boom");
+
+    ArgumentCaptor<TaskInstance<ScheduledJobData>> instanceCaptor = taskInstanceCaptor();
+    verify(scheduler).schedule(instanceCaptor.capture(), any(Instant.class));
+
+    String scheduledId = instanceCaptor.getValue().getId();
+    String baseId = caseId + ":" + inputDataHash;
+    assertThat(scheduledId).startsWith(baseId + "#").isNotEqualTo(baseId);
+  }
+
+  @Test
   void handleFailure_atMaxAttempts_publishesExhaustion() {
     WorkerTaskData taskData =
         new WorkerTaskData(42L, inputDataHash, caseId, workerId, tenancyId, null, null);

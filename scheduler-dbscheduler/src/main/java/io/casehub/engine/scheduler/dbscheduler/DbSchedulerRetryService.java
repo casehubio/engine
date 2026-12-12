@@ -44,9 +44,10 @@ public class DbSchedulerRetryService implements RetryHandler {
     OneTimeTask<ScheduledJobData> task =
         lifecycle.findTask(DbSchedulerLifecycle.TASK_WORKER_EXECUTION);
 
-    String instanceId = taskData.caseId() + ":" + taskData.inputDataHash();
-    ScheduledJobData jobData = ScheduledJobData.forWorkerExecution(taskData);
     Instant executionTime = Instant.now().plus(delay);
+    String instanceId =
+        taskData.caseId() + ":" + taskData.inputDataHash() + "#" + executionTime.toEpochMilli();
+    ScheduledJobData jobData = ScheduledJobData.forWorkerExecution(taskData);
 
     scheduler.schedule(task.instance(instanceId, jobData), executionTime);
     LOG.infof(
