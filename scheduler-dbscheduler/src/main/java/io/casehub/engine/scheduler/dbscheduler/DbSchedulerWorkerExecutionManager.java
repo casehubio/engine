@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.jboss.logging.Logger;
 
 @WorkerBackend
@@ -49,7 +50,9 @@ public class DbSchedulerWorkerExecutionManager implements WorkerExecutionManager
 
   private static final Logger LOG = Logger.getLogger(DbSchedulerWorkerExecutionManager.class);
 
-  private final ConcurrentHashMap<String, CopyOnWriteArraySet<UUID>> activeWork =
+  private final ConcurrentHashMap<String, AtomicInteger> activeWorkCounts =
+      new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<String, CopyOnWriteArraySet<UUID>> activeCaseIds =
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, CopyOnWriteArraySet<String>> scheduledInstanceIds =
       new ConcurrentHashMap<>();
@@ -151,13 +154,13 @@ public class DbSchedulerWorkerExecutionManager implements WorkerExecutionManager
 
   @Override
   public int getActiveWorkCount(String workerId) {
-    CopyOnWriteArraySet<UUID> cases = activeWork.get(workerId);
-    return cases != null ? cases.size() : 0;
+    AtomicInteger count = activeWorkCounts.get(workerId);
+    return count != null ? Math.max(0, count.get()) : 0;
   }
 
   @Override
   public List<UUID> getActiveCaseIds(String workerId) {
-    CopyOnWriteArraySet<UUID> cases = activeWork.get(workerId);
+    CopyOnWriteArraySet<UUID> cases = activeCaseIds.get(workerId);
     return cases != null ? List.copyOf(cases) : List.of();
   }
 
@@ -186,13 +189,21 @@ public class DbSchedulerWorkerExecutionManager implements WorkerExecutionManager
   }
 
   void trackStart(String workerId, UUID caseId) {
-    activeWork.computeIfAbsent(workerId, k -> new CopyOnWriteArraySet<>()).add(caseId);
+    activeWorkCounts.computeIfAbsent(workerId, k -> new AtomicInteger(0)).incrementAndGet();
+    activeCaseIds.computeIfAbsent(workerId, k -> new CopyOnWriteArraySet<>()).add(caseId);
   }
 
   void trackComplete(String workerId, UUID caseId) {
-    CopyOnWriteArraySet<UUID> cases = activeWork.get(workerId);
-    if (cases != null) {
-      cases.remove(caseId);
+    AtomicInteger count = activeWorkCounts.get(workerId);
+    if (count != null && count.decrementAndGet() <= 0) {
+      activeWorkCounts.remove(workerId);
+      CopyOnWriteArraySet<UUID> cases = activeCaseIds.get(workerId);
+      if (cases != null) {
+        cases.remove(caseId);
+        if (cases.isEmpty()) {
+          activeCaseIds.remove(workerId);
+        }
+      }
     }
   }
 }
