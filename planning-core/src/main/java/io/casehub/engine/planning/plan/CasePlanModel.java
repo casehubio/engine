@@ -174,14 +174,6 @@ public interface CasePlanModel {
         "promoteToCompound not supported by this implementation");
   }
 
-  default void faultCompound(String compoundId) {
-    throw new UnsupportedOperationException("faultCompound not supported");
-  }
-
-  default boolean hasAnyFaultedParticipant(String compoundId) {
-    return false;
-  }
-
   default void registerRequiresMetadata(
       String bindingName, io.casehub.api.model.BindingRequires requires) {}
 

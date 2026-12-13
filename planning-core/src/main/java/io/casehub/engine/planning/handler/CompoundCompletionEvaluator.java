@@ -90,16 +90,16 @@ public class CompoundCompletionEvaluator {
             .ifPresent(
                 item -> {
                   if (!item.getStatus().isTerminal()) {
-                    if (transitionService != null) {
-                      transitionService.transition(
-                          caseId,
-                          tenancyId,
-                          item,
-                          io.casehub.api.model.TaskStatus.CANCELLED,
-                          TransitionContext.withinCascade(compoundId));
-                    } else {
-                      item.markCancelled();
+                    if (transitionService == null) {
+                      throw new IllegalStateException(
+                          "PlanItemTransitionService not initialized — cannot cascade termination");
                     }
+                    transitionService.transition(
+                        caseId,
+                        tenancyId,
+                        item,
+                        io.casehub.api.model.TaskStatus.CANCELLED,
+                        TransitionContext.withinCascade(compoundId));
                   }
                 });
       }

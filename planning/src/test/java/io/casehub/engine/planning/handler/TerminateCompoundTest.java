@@ -40,10 +40,28 @@ class TerminateCompoundTest {
   private CompoundCompletionEvaluator evaluator;
   private UUID caseId;
 
+  private PlanItemTransitionService transitionService;
+
   @BeforeEach
   void setUp() {
     eventDispatcher = mock(EventDispatcher.class);
     evaluator = new CompoundCompletionEvaluator(eventDispatcher);
+    transitionService = mock(PlanItemTransitionService.class);
+    org.mockito.Mockito.doAnswer(
+            inv -> {
+              PlanItem item = inv.getArgument(2);
+              TaskStatus target = inv.getArgument(3);
+              item.markCancelled();
+              return true;
+            })
+        .when(transitionService)
+        .transition(
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.eq(TaskStatus.CANCELLED),
+            org.mockito.ArgumentMatchers.any());
+    evaluator.setTransitionService(transitionService);
     caseId = UUID.randomUUID();
   }
 
