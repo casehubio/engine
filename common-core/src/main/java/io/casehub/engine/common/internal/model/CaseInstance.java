@@ -188,6 +188,16 @@ public class CaseInstance {
   private Set<String> labels = new LinkedHashSet<>();
   private Set<String> types = new LinkedHashSet<>();
   private java.util.Map<String, Object> exchangeHeaders = new java.util.LinkedHashMap<>();
+  private final java.util.Set<String> reachedGoalNames =
+      java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+  public java.util.Set<String> getReachedGoalNames() {
+    return reachedGoalNames;
+  }
+
+  public boolean addReachedGoalName(String name) {
+    return reachedGoalNames.add(name);
+  }
 
   public java.util.Map<String, Object> getExchangeHeaders() {
     return exchangeHeaders;

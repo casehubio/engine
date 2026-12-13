@@ -523,6 +523,9 @@ public class CaseContextChangedEventHandler {
 
     final List<Goal> reachedGoals = new java.util.ArrayList<>();
     for (final Goal goal : goals) {
+      if (caseInstance.getReachedGoalNames().contains(goal.getName())) {
+        continue;
+      }
       if (expressionEngineRegistry.evaluate(goal.getCondition(), contextSnapshot)) {
         LOG.infof("Goal '%s' REACHED!", goal.getName());
         reachedGoals.add(goal);
@@ -530,6 +533,9 @@ public class CaseContextChangedEventHandler {
     }
 
     if (!reachedGoals.isEmpty()) {
+      for (Goal g : reachedGoals) {
+        caseInstance.addReachedGoalName(g.getName());
+      }
       eventDispatcher.dispatch(new GoalReachedEvent(caseInstance, reachedGoals));
     }
   }
