@@ -58,7 +58,10 @@ public class PlanItemTransitionService {
 
 `TransitionContext` carries:
 - `cascading` flag with parent compound ID — set by `terminateCompound` to
-  suppress per-child compound eval
+  suppress per-child compound eval AND CONTEXT_CHANGED dispatch. Without
+  this, each child cancellation fires CONTEXT_CHANGED asynchronously,
+  creating N wasteful `select()` evaluations and a correctness race where
+  `select()` dispatches into a compound mid-cascade (see §2c).
 - `faultDisposition` — optional `OutcomeDisposition` (REROUTE, EXHAUSTED,
   FAULT) for → FAULTED transitions, controlling disposition-dependent effects
 - Output data, resolution metadata — passed through for event enrichment
@@ -277,14 +280,27 @@ void terminateCompound(UUID caseId, String tenancyId,
 ```
 
 Steps:
-1. Cancel all non-terminal scoped binding PlanItems — via
+1. Transition compound definition to `targetStatus` — this runs first so
+   that any concurrent `select()` sees the compound as terminal and does
+   not dispatch new items for its bindings. Defense-in-depth against
+   cascade interleaving.
+2. Cancel all non-terminal scoped binding PlanItems — via
    `PlanItemTransitionService` with cascading context
    (`TransitionContext.withinCascade(compoundId)`). Cascading context
-   suppresses per-child compound eval.
-2. Recursively terminate non-terminal child compounds.
-3. Transition compound definition to `targetStatus`.
+   suppresses per-child compound eval AND CONTEXT_CHANGED dispatch.
+   Without suppression, each child cancellation fires CONTEXT_CHANGED
+   asynchronously; a concurrent `select()` can see the CANCELLED item,
+   replace it via `addPlanItemIfAbsent` (which accepts non-active,
+   non-COMPLETED items), and create a stranded PENDING item that the
+   cascade never catches.
+3. Recursively terminate non-terminal child compounds (each follows
+   steps 1-5).
 4. Emit CompoundCompletedEvent.
 5. Evaluate parent compound completion (walk up the tree).
+
+The original transition's protocol step 6 fires one CONTEXT_CHANGED after
+the entire cascade completes, ensuring the planning loop re-evaluates with
+fully consistent state.
 
 Children are always CANCELLED regardless of whether the compound completed or
 faulted — they were stopped externally, not failed internally.
