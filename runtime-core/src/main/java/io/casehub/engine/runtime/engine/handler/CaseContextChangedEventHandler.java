@@ -372,18 +372,28 @@ public class CaseContextChangedEventHandler {
       if (!(binding.getOn() instanceof ContextChangeTrigger cct)) {
         continue;
       }
-      final String listenLayer = cct.getListenLayer();
-      if (listenLayer != null && !listenLayer.equals(changedLayer)) {
-        continue;
+      try {
+        final String listenLayer = cct.getListenLayer();
+        if (listenLayer != null && !listenLayer.equals(changedLayer)) {
+          continue;
+        }
+        if (!expressionEngineRegistry.evaluate(cct.getFilter(), contextSnapshot)) {
+          continue;
+        }
+        if (binding.getWhen() != null
+            && !expressionEngineRegistry.evaluate(binding.getWhen(), contextSnapshot)) {
+          continue;
+        }
+        eligible.add(binding);
+      } catch (Exception e) {
+        var filterExpr = cct.getFilter();
+        LOG.warnf(
+            e,
+            "Binding '%s' skipped — %s expression '%s' failed",
+            binding.getName(),
+            filterExpr != null ? filterExpr.type() : "unknown",
+            filterExpr != null ? filterExpr.expression() : "n/a");
       }
-      if (!expressionEngineRegistry.evaluate(cct.getFilter(), contextSnapshot)) {
-        continue;
-      }
-      if (binding.getWhen() != null
-          && !expressionEngineRegistry.evaluate(binding.getWhen(), contextSnapshot)) {
-        continue;
-      }
-      eligible.add(binding);
     }
 
     io.casehub.api.spi.routing.CbrRetrievalResult cbrResult =
