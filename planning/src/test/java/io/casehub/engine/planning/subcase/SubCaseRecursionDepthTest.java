@@ -98,7 +98,8 @@ class SubCaseRecursionDepthTest {
             subCaseGroupRepository,
             registry,
             caseInstanceCache,
-            transitionService);
+            transitionService,
+            mock(io.casehub.engine.runtime.work.CaseResumptionService.class));
   }
 
   private CaseInstance buildInstance(

@@ -38,6 +38,7 @@ import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.planning.handler.PlanItemTransitionService;
 import io.casehub.engine.planning.handler.TransitionContext;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
+import io.casehub.engine.runtime.work.CaseResumptionService;
 import io.casehub.engine.runtime.work.PendingWorkRegistry;
 import java.time.Instant;
 import java.util.UUID;
@@ -57,6 +58,7 @@ public class SubCaseExecutionHandler {
   private final BlackboardRegistry registry;
   private final CaseInstanceCache caseInstanceCache;
   private final PlanItemTransitionService transitionService;
+  private final CaseResumptionService caseResumptionService;
 
   public SubCaseExecutionHandler(
       CaseHubRuntime caseHubRuntime,
@@ -67,7 +69,8 @@ public class SubCaseExecutionHandler {
       SubCaseGroupRepository subCaseGroupRepository,
       BlackboardRegistry registry,
       CaseInstanceCache caseInstanceCache,
-      PlanItemTransitionService transitionService) {
+      PlanItemTransitionService transitionService,
+      CaseResumptionService caseResumptionService) {
     this.caseHubRuntime = caseHubRuntime;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
     this.caseInstanceRepository = caseInstanceRepository;
@@ -77,6 +80,7 @@ public class SubCaseExecutionHandler {
     this.registry = registry;
     this.caseInstanceCache = caseInstanceCache;
     this.transitionService = transitionService;
+    this.caseResumptionService = caseResumptionService;
   }
 
   public void onSubCaseSchedule(SubCaseScheduleEvent event) {
@@ -85,6 +89,7 @@ public class SubCaseExecutionHandler {
     String bindingName = event.bindingName();
     String tenancyId = parent.tenancyId;
 
+    // --- Validation ---
     CaseMetaModel parentMeta = parent.getCaseMetaModel();
     boolean selfReference =
         parentMeta != null
@@ -123,14 +128,39 @@ public class SubCaseExecutionHandler {
       return;
     }
 
-    UUID childCaseId;
+    if (subCase.groupId() != null && subCase.totalInGroup() <= 0) {
+      LOG.errorf(
+          "SubCaseExecutionHandler: grouped SubCase binding '%s' has invalid totalInGroup=%d",
+          bindingName, subCase.totalInGroup());
+      faultPlanItem(parent.getUuid(), tenancyId, bindingName);
+      return;
+    }
+
+    // --- Pre-generate child UUID ---
+    UUID childCaseId = UUID.randomUUID();
+
+    LOG.infof(
+        "SubCase spawning: parentCaseId=%s childCaseId=%s binding=%s grouped=%s",
+        parent.getUuid(), childCaseId, bindingName, subCase.groupId() != null);
+
+    // --- Index PlanItem for completion (must exist before child can complete) ---
+    delegatePlanItem(parent.getUuid(), tenancyId, bindingName, childCaseId);
+
+    // --- Write SUBCASE_STARTED + set parent WAITING (before starting child) ---
+    if (subCase.groupId() != null) {
+      handleGrouped(parent, subCase, childCaseId, bindingName);
+    } else {
+      handleUngrouped(parent, subCase, childCaseId, bindingName);
+    }
+
+    // --- Start the child case with pre-allocated UUID ---
     try {
-      childCaseId =
-          caseHubRuntime.startCase(
-              childDefinition,
-              event.childInitialContext(),
-              parent.getUuid(),
-              parent.getPropagationContext());
+      caseHubRuntime.startCase(
+          childDefinition,
+          event.childInitialContext(),
+          childCaseId,
+          parent.getUuid(),
+          parent.getPropagationContext());
     } catch (Exception e) {
       LOG.errorf(
           e,
@@ -138,29 +168,17 @@ public class SubCaseExecutionHandler {
           bindingName,
           parent.getUuid());
       faultPlanItem(parent.getUuid(), tenancyId, bindingName);
+      resumeParentOnStartFailure(parent, childCaseId);
       return;
     }
 
-    LOG.infof(
-        "SubCase spawned: parentCaseId=%s childCaseId=%s binding=%s grouped=%s",
-        parent.getUuid(), childCaseId, bindingName, subCase.groupId() != null);
-
-    delegatePlanItem(
-        parent.getUuid(), tenancyId, bindingName, childCaseId, subCase.waitForCompletion());
-
-    if (subCase.groupId() != null) {
-      handleGrouped(parent, subCase, childCaseId, bindingName);
-    } else {
-      handleUngrouped(parent, subCase, childCaseId, bindingName);
+    if (!subCase.waitForCompletion()) {
+      completePlanItemFireAndForget(parent.getUuid(), tenancyId, bindingName);
     }
   }
 
   private void delegatePlanItem(
-      UUID parentCaseId,
-      String tenancyId,
-      String bindingName,
-      UUID childCaseId,
-      boolean waitForCompletion) {
+      UUID parentCaseId, String tenancyId, String bindingName, UUID childCaseId) {
     registry
         .get(parentCaseId)
         .flatMap(plan -> plan.getPlanItemByBindingName(bindingName))
@@ -170,16 +188,23 @@ public class SubCaseExecutionHandler {
                 pi.markDelegated();
               }
               registry.indexForCompletion(parentCaseId, childCaseId.toString(), pi.id());
+            });
+  }
 
-              if (!waitForCompletion && pi.getStatus() == TaskStatus.DELEGATED) {
+  private void completePlanItemFireAndForget(
+      UUID parentCaseId, String tenancyId, String bindingName) {
+    registry
+        .get(parentCaseId)
+        .flatMap(plan -> plan.getPlanItemByBindingName(bindingName))
+        .filter(pi -> pi.getStatus() == TaskStatus.DELEGATED)
+        .ifPresent(
+            pi ->
                 transitionService.transition(
                     parentCaseId,
                     tenancyId,
                     pi,
                     TaskStatus.COMPLETED,
-                    TransitionContext.standard());
-              }
-            });
+                    TransitionContext.standard()));
   }
 
   private void faultPlanItem(UUID parentCaseId, String tenancyId, String bindingName) {
@@ -194,6 +219,17 @@ public class SubCaseExecutionHandler {
                     item,
                     TaskStatus.FAULTED,
                     TransitionContext.standard()));
+  }
+
+  private void resumeParentOnStartFailure(CaseInstance parent, UUID childCaseId) {
+    if (parent.getState() == CaseStatus.WAITING) {
+      caseResumptionService.resumeIfWaiting(
+          parent,
+          childCaseId.toString(),
+          childCaseId.toString(),
+          java.util.Map.of(),
+          CaseHubEventType.SUBCASE_COMPLETED);
+    }
   }
 
   private int computeSameDefinitionDepth(CaseInstance parent, SubCase subCase, int maxDepth) {
@@ -219,14 +255,6 @@ public class SubCaseExecutionHandler {
   private void handleGrouped(
       CaseInstance parent, SubCase subCase, UUID childCaseId, String bindingName) {
     String groupId = subCase.groupId();
-
-    if (subCase.totalInGroup() <= 0) {
-      LOG.errorf(
-          "SubCaseExecutionHandler: grouped SubCase binding '%s' has invalid totalInGroup=%d",
-          bindingName, subCase.totalInGroup());
-      faultPlanItem(parent.getUuid(), parent.tenancyId, bindingName);
-      return;
-    }
 
     subCaseGroupRepository.getOrCreate(
         parent.getUuid(),

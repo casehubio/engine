@@ -516,7 +516,8 @@ public class PlanningBeans {
       SubCaseGroupRepository subCaseGroupRepository,
       BlackboardRegistry registry,
       CaseInstanceCache caseInstanceCache,
-      PlanItemTransitionService transitionService) {
+      PlanItemTransitionService transitionService,
+      CaseResumptionService caseResumptionService) {
     return new SubCaseExecutionHandler(
         caseHubRuntime,
         caseDefinitionRegistry,
@@ -526,6 +527,7 @@ public class PlanningBeans {
         subCaseGroupRepository,
         registry,
         caseInstanceCache,
-        transitionService);
+        transitionService,
+        caseResumptionService);
   }
 }

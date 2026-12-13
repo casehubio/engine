@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.casehub.api.context.PropagationContext;
@@ -41,6 +42,7 @@ import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.engine.planning.store.NoOpPlanItemStore;
 import io.casehub.engine.runtime.engine.cache.CaseInstanceCacheImpl;
+import io.casehub.engine.runtime.work.CaseResumptionService;
 import io.casehub.engine.runtime.work.PendingWorkRegistry;
 import java.util.Map;
 import java.util.UUID;
@@ -61,6 +63,8 @@ class SubCaseExecutionHandlerTest {
   private UUID parentCaseId;
   private DefaultCasePlanModel plan;
   private CaseInstanceCache caseInstanceCache;
+  private CaseResumptionService caseResumptionService;
+  private EventLogRepository eventLogRepository;
 
   @BeforeEach
   void setUp() {
@@ -68,9 +72,10 @@ class SubCaseExecutionHandlerTest {
     caseHubRuntime = mock(CaseHubRuntime.class);
     CaseDefinitionRegistry definitionRegistry = mock(CaseDefinitionRegistry.class);
     CaseInstanceRepository instanceRepository = mock(CaseInstanceRepository.class);
-    EventLogRepository eventLogRepository = mock(EventLogRepository.class);
+    eventLogRepository = mock(EventLogRepository.class);
     PendingWorkRegistry pendingWorkRegistry = mock(PendingWorkRegistry.class);
     SubCaseGroupRepository subCaseGroupRepository = mock(SubCaseGroupRepository.class);
+    caseResumptionService = mock(CaseResumptionService.class);
 
     // CaseDefinitionRegistry returns a non-null definition by default
     when(definitionRegistry.getCaseDefinition(any()))
@@ -105,7 +110,8 @@ class SubCaseExecutionHandlerTest {
             subCaseGroupRepository,
             registry,
             caseInstanceCache,
-            transitionService);
+            transitionService,
+            caseResumptionService);
 
     parentCaseId = UUID.randomUUID();
     plan = (DefaultCasePlanModel) registry.getOrCreate(parentCaseId, "test-tenant");
@@ -137,8 +143,13 @@ class SubCaseExecutionHandlerTest {
     assertThat(item.tryMarkDispatching()).isTrue();
     plan.addPlanItem(item);
 
-    UUID childId = UUID.randomUUID();
-    when(caseHubRuntime.startCase(any(), any(), any(), any())).thenReturn(childId);
+    when(caseHubRuntime.startCase(
+            any(io.casehub.api.model.CaseDefinition.class),
+            any(),
+            any(UUID.class),
+            any(UUID.class),
+            any(PropagationContext.class)))
+        .thenAnswer(inv -> inv.getArgument(2));
 
     handler.onSubCaseSchedule(eventFor("spawn-child", true));
 
@@ -151,12 +162,26 @@ class SubCaseExecutionHandlerTest {
     assertThat(item.tryMarkDispatching()).isTrue();
     plan.addPlanItem(item);
 
-    UUID childId = UUID.randomUUID();
-    when(caseHubRuntime.startCase(any(), any(), any(), any())).thenReturn(childId);
+    var caseIdCaptor = org.mockito.ArgumentCaptor.forClass(UUID.class);
+    when(caseHubRuntime.startCase(
+            any(io.casehub.api.model.CaseDefinition.class),
+            any(),
+            any(UUID.class),
+            any(UUID.class),
+            any(PropagationContext.class)))
+        .thenAnswer(inv -> inv.getArgument(2));
 
     handler.onSubCaseSchedule(eventFor("spawn-child", true));
 
-    assertThat(registry.getPlanItemId(parentCaseId, childId.toString()))
+    verify(caseHubRuntime)
+        .startCase(
+            any(io.casehub.api.model.CaseDefinition.class),
+            any(),
+            caseIdCaptor.capture(),
+            any(UUID.class),
+            any(PropagationContext.class));
+    UUID capturedChildId = caseIdCaptor.getValue();
+    assertThat(registry.getPlanItemId(parentCaseId, capturedChildId.toString()))
         .as("child case ID must be indexed so SubCaseCompletionService can route completion")
         .contains(item.id());
   }
@@ -167,8 +192,13 @@ class SubCaseExecutionHandlerTest {
     assertThat(item.tryMarkDispatching()).isTrue();
     plan.addPlanItem(item);
 
-    UUID childId = UUID.randomUUID();
-    when(caseHubRuntime.startCase(any(), any(), any(), any())).thenReturn(childId);
+    when(caseHubRuntime.startCase(
+            any(io.casehub.api.model.CaseDefinition.class),
+            any(),
+            any(UUID.class),
+            any(UUID.class),
+            any(PropagationContext.class)))
+        .thenAnswer(inv -> inv.getArgument(2));
 
     handler.onSubCaseSchedule(eventFor("spawn-fire-forget", false));
 
@@ -209,7 +239,12 @@ class SubCaseExecutionHandlerTest {
     assertThat(item.tryMarkDispatching()).isTrue();
     plan.addPlanItem(item);
 
-    when(caseHubRuntime.startCase(any(), any(), any(), any()))
+    when(caseHubRuntime.startCase(
+            any(io.casehub.api.model.CaseDefinition.class),
+            any(),
+            any(UUID.class),
+            any(UUID.class),
+            any(PropagationContext.class)))
         .thenThrow(new RuntimeException("engine unavailable"));
 
     handler.onSubCaseSchedule(eventFor("spawn-child", true));
@@ -251,7 +286,8 @@ class SubCaseExecutionHandlerTest {
             mock(SubCaseGroupRepository.class),
             freshRegistry,
             new CaseInstanceCacheImpl(),
-            nullDefTransitionService);
+            nullDefTransitionService,
+            mock(CaseResumptionService.class));
 
     handlerWithNullDef.onSubCaseSchedule(eventFor("spawn-child", true));
 
@@ -267,8 +303,13 @@ class SubCaseExecutionHandlerTest {
     assertThat(item.tryMarkDispatching()).isTrue();
     item.markDelegated(); // first spawn already marked it DELEGATED
 
-    UUID child2 = UUID.randomUUID();
-    when(caseHubRuntime.startCase(any(), any(), any(), any())).thenReturn(child2);
+    when(caseHubRuntime.startCase(
+            any(io.casehub.api.model.CaseDefinition.class),
+            any(),
+            any(UUID.class),
+            any(UUID.class),
+            any(PropagationContext.class)))
+        .thenAnswer(inv -> inv.getArgument(2));
 
     SubCase groupedSubCase =
         SubCase.builder()
@@ -288,7 +329,37 @@ class SubCaseExecutionHandlerTest {
 
     // Still DELEGATED (not double-marked)
     assertThat(item.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    // But child2 is indexed
-    assertThat(registry.getPlanItemId(parentCaseId, child2.toString())).contains(item.id());
+    // Capture the generated child UUID and verify it's indexed
+    var captor = org.mockito.ArgumentCaptor.forClass(UUID.class);
+    verify(caseHubRuntime)
+        .startCase(
+            any(io.casehub.api.model.CaseDefinition.class),
+            any(),
+            captor.capture(),
+            any(UUID.class),
+            any(PropagationContext.class));
+    assertThat(registry.getPlanItemId(parentCaseId, captor.getValue().toString()))
+        .contains(item.id());
+  }
+
+  @Test
+  void subcase_started_log_written_even_when_startCase_fails() {
+    PlanItem item = PlanItem.create("spawn-child", ExecutorRef.of("unknown"), 0);
+    assertThat(item.tryMarkDispatching()).isTrue();
+    plan.addPlanItem(item);
+
+    when(caseHubRuntime.startCase(
+            any(io.casehub.api.model.CaseDefinition.class),
+            any(),
+            any(UUID.class),
+            any(UUID.class),
+            any(PropagationContext.class)))
+        .thenThrow(new RuntimeException("engine unavailable"));
+
+    handler.onSubCaseSchedule(eventFor("spawn-child", false));
+
+    verify(eventLogRepository)
+        .append(any(io.casehub.engine.common.internal.history.EventLog.class), any());
+    assertThat(item.getStatus()).isEqualTo(TaskStatus.FAULTED);
   }
 }
