@@ -17,36 +17,21 @@ package io.casehub.engine.planning.handler;
 
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.event.AgentRoutingEscalationEvent;
-import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
-/**
- * Marks a {@link io.casehub.engine.planning.plan.PlanItem} ESCALATED when agent routing produces an
- * escalation result.
- *
- * <p>Subscribes to {@code AGENT_ROUTING_ESCALATION} which is published via {@code
- * eventBus.publish()} — fan-out. Coexists with {@link
- * io.casehub.engine.runtime.engine.handler.AgentRoutingEscalationHandler} which posts the QUERY to
- * the oversight channel.
- *
- * <p>For CapabilityTarget bindings, the PlanItem is already RUNNING at escalation time (marked by
- * {@code filterAndIndexForDispatch}). {@code tryMarkEscalated()} accepts both PENDING and RUNNING
- * as source states.
- */
 public class PlanItemEscalationHandler {
 
   private static final Logger LOG = Logger.getLogger(PlanItemEscalationHandler.class);
 
   private final BlackboardRegistry registry;
-  private final Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents;
+  private final PlanItemTransitionService transitionService;
 
   public PlanItemEscalationHandler(
-      BlackboardRegistry registry, Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents) {
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
     this.registry = registry;
-    this.planItemStateChangedEvents = planItemStateChangedEvents;
+    this.transitionService = transitionService;
   }
 
   public void onEscalation(AgentRoutingEscalationEvent event) {
@@ -58,24 +43,22 @@ public class PlanItemEscalationHandler {
     plan.findPlanItemByBindingName(event.bindingName())
         .ifPresent(
             item -> {
-              TaskStatus prevStatus = item.getStatus();
-              if (!item.tryMarkEscalated()) {
-                LOG.debugf(
-                    "PlanItem %s for binding '%s' in case %s has status %s — cannot escalate",
-                    item.id(), event.bindingName(), event.caseId(), item.getStatus());
-                return;
-              }
-              LOG.infof(
-                  "PlanItem %s for binding '%s' in case %s marked ESCALATED (was %s)",
-                  item.id(), event.bindingName(), event.caseId(), prevStatus);
-              planItemStateChangedEvents.accept(
-                  new PlanItemStateChangedEvent(
+              boolean transitioned =
+                  transitionService.transition(
                       event.caseId(),
-                      item.id(),
-                      event.bindingName(),
-                      prevStatus,
+                      event.tenancyId(),
+                      item,
                       TaskStatus.ESCALATED,
-                      event.tenancyId()));
+                      TransitionContext.standard());
+              if (transitioned) {
+                LOG.infof(
+                    "PlanItem %s for binding '%s' in case %s marked ESCALATED",
+                    item.id(), event.bindingName(), event.caseId());
+              } else {
+                LOG.debugf(
+                    "PlanItem %s for binding '%s' in case %s — cannot escalate from %s",
+                    item.id(), event.bindingName(), event.caseId(), item.getStatus());
+              }
             });
   }
 }

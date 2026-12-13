@@ -126,6 +126,13 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
 
     String compoundId = parentOpt.get();
 
+    if (plan.getDefinitionStatus(compoundId).isTerminal()) {
+      LOG.debugf(
+          "Compound '%s' is terminal — skipping adaptation for binding '%s'",
+          compoundId, completedBindingName);
+      return;
+    }
+
     java.util.Optional<CaseInstance> instanceOpt =
         caseInstanceRepository.findByUuid(caseId, tenancyId);
     if (instanceOpt.isEmpty()) {

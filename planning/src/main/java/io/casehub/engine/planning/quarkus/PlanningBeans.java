@@ -208,8 +208,8 @@ public class PlanningBeans {
       JQEvaluator jqEvaluator,
       BridgeResolver bridgeResolver,
       CaseDefinitionRegistry caseDefinitionRegistry,
-      Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
-      Event<PlanItemObsoleteEvent> planItemObsoleteEvents) {
+      Event<PlanItemObsoleteEvent> planItemObsoleteEvents,
+      PlanItemTransitionService transitionService) {
     return new PlanItemCompletionApplier(
         registry,
         caseInstanceRepository,
@@ -217,8 +217,8 @@ public class PlanningBeans {
         jqEvaluator,
         bridgeResolver,
         caseDefinitionRegistry,
-        event -> planItemStateChangedEvents.fireAsync(event),
-        event -> planItemObsoleteEvents.fireAsync(event));
+        event -> planItemObsoleteEvents.fireAsync(event),
+        transitionService);
   }
 
   // ── control ──
@@ -372,10 +372,8 @@ public class PlanningBeans {
   @Produces
   @ApplicationScoped
   RequiresThresholdEvaluator requiresThresholdEvaluator(
-      CompoundCompletionEvaluator compoundCompletionEvaluator,
-      Event<PlanItemStateChangedEvent> planItemStateChangedEvents) {
-    return new RequiresThresholdEvaluator(
-        compoundCompletionEvaluator, event -> planItemStateChangedEvents.fireAsync(event));
+      PlanItemTransitionService transitionService) {
+    return new RequiresThresholdEvaluator(transitionService);
   }
 
   void onPlanItemStateChangedForRequires(
@@ -388,41 +386,29 @@ public class PlanningBeans {
   @Produces
   @ApplicationScoped
   ActionGateExpiredPlanItemHandler actionGateExpiredPlanItemHandler(
-      BlackboardRegistry registry, Event<PlanItemStateChangedEvent> planItemStateChangedEvents) {
-    return new ActionGateExpiredPlanItemHandler(
-        registry, event -> planItemStateChangedEvents.fireAsync(event));
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+    return new ActionGateExpiredPlanItemHandler(registry, transitionService);
   }
 
   @Produces
   @ApplicationScoped
   ActionGateRejectedPlanItemHandler actionGateRejectedPlanItemHandler(
-      BlackboardRegistry registry, Event<PlanItemStateChangedEvent> planItemStateChangedEvents) {
-    return new ActionGateRejectedPlanItemHandler(
-        registry, event -> planItemStateChangedEvents.fireAsync(event));
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+    return new ActionGateRejectedPlanItemHandler(registry, transitionService);
   }
 
   @Produces
   @ApplicationScoped
   PlanItemEscalationHandler planItemEscalationHandler(
-      BlackboardRegistry registry, Event<PlanItemStateChangedEvent> planItemStateChangedEvents) {
-    return new PlanItemEscalationHandler(
-        registry, event -> planItemStateChangedEvents.fireAsync(event));
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+    return new PlanItemEscalationHandler(registry, transitionService);
   }
 
   @Produces
   @ApplicationScoped
   WorkerRetryExhaustionHandler workerRetryExhaustionHandler(
-      BlackboardRegistry registry,
-      CompoundCompletionEvaluator compoundCompletionEvaluator,
-      Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
-      Instance<PlanAdaptationEvaluator> planAdaptationEvaluator) {
-    return new WorkerRetryExhaustionHandler(
-        registry,
-        compoundCompletionEvaluator,
-        event -> planItemStateChangedEvents.fireAsync(event),
-        planAdaptationEvaluator.isResolvable()
-            ? Optional.of(planAdaptationEvaluator.get())
-            : Optional.empty());
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+    return new WorkerRetryExhaustionHandler(registry, transitionService);
   }
 
   @Produces
@@ -431,12 +417,14 @@ public class PlanningBeans {
       BlackboardRegistry registry,
       CaseDefinitionRegistry caseDefinitionRegistry,
       Instance<JudgmentScheduler> judgmentScheduler,
-      Event<PlanItemStateChangedEvent> planItemStateChangedEvents) {
+      Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
+      PlanItemTransitionService transitionService) {
     return new JudgmentPlanItemHandler(
         registry,
         caseDefinitionRegistry,
         judgmentScheduler.isResolvable() ? Optional.of(judgmentScheduler.get()) : Optional.empty(),
-        event -> planItemStateChangedEvents.fireAsync(event));
+        event -> planItemStateChangedEvents.fireAsync(event),
+        transitionService);
   }
 
   @Produces
@@ -450,17 +438,11 @@ public class PlanningBeans {
   @ApplicationScoped
   WorkerOutcomeResolvedHandler workerOutcomeResolvedHandler(
       BlackboardRegistry registry,
-      CompoundCompletionEvaluator compoundCompletionEvaluator,
-      EventDispatcher eventDispatcher,
-      Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
-      QuiescenceTracker quiescenceTracker,
+      PlanItemTransitionService transitionService,
       Instance<DeeperDecompositionHandler> deeperDecompositionHandler) {
     return new WorkerOutcomeResolvedHandler(
         registry,
-        compoundCompletionEvaluator,
-        eventDispatcher,
-        event -> planItemStateChangedEvents.fireAsync(event),
-        quiescenceTracker,
+        transitionService,
         deeperDecompositionHandler.isResolvable()
             ? Optional.of(deeperDecompositionHandler.get())
             : Optional.empty());
@@ -498,7 +480,8 @@ public class PlanningBeans {
       BlackboardRegistry registry,
       Event<SubCaseGroupLifecycleEvent> groupLifecycleEvents,
       CaseDefinitionRegistry caseDefinitionRegistry,
-      ExpressionEngineRegistry expressionEngineRegistry) {
+      ExpressionEngineRegistry expressionEngineRegistry,
+      PlanItemTransitionService transitionService) {
     return new SubCaseCompletionService(
         eventLogRepository,
         jqEvaluator,
@@ -510,7 +493,8 @@ public class PlanningBeans {
         registry,
         event -> groupLifecycleEvents.fireAsync(event),
         caseDefinitionRegistry,
-        expressionEngineRegistry);
+        expressionEngineRegistry,
+        transitionService);
   }
 
   @Produces
@@ -523,7 +507,8 @@ public class PlanningBeans {
       PendingWorkRegistry pendingWorkRegistry,
       SubCaseGroupRepository subCaseGroupRepository,
       BlackboardRegistry registry,
-      CaseInstanceCache caseInstanceCache) {
+      CaseInstanceCache caseInstanceCache,
+      PlanItemTransitionService transitionService) {
     return new SubCaseExecutionHandler(
         caseHubRuntime,
         caseDefinitionRegistry,
@@ -532,6 +517,7 @@ public class PlanningBeans {
         pendingWorkRegistry,
         subCaseGroupRepository,
         registry,
-        caseInstanceCache);
+        caseInstanceCache,
+        transitionService);
   }
 }

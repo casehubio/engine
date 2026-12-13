@@ -17,33 +17,20 @@ package io.casehub.engine.planning.handler;
 
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.event.ActionGateWorkerFaultedEvent;
-import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
-import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
-/**
- * Marks the associated {@link PlanItem} FAULTED when a gate expires, enabling {@link
- * CompoundCompletionEvaluator} to proceed.
- *
- * <p>Consumes {@link ActionGateWorkerFaultedEvent} on {@link
- * EventBusAddresses#ACTION_GATE_WORKER_FAULTED}, published by {@code ActionGateRejectedHandler} and
- * {@code ActionGateExpiredHandler} in the engine runtime. Uses a dedicated event address (not
- * WORKER_RETRIES_EXHAUSTED) because gate faults must NOT cause a CaseInstance state transition to
- * FAULTED — only the PlanItem should be faulted. Refs engine#402.
- */
 public class ActionGateExpiredPlanItemHandler {
 
   private static final Logger LOG = Logger.getLogger(ActionGateExpiredPlanItemHandler.class);
 
   private final BlackboardRegistry registry;
-  private final Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents;
+  private final PlanItemTransitionService transitionService;
 
   public ActionGateExpiredPlanItemHandler(
-      BlackboardRegistry registry, Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents) {
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
     this.registry = registry;
-    this.planItemStateChangedEvents = planItemStateChangedEvents;
+    this.transitionService = transitionService;
   }
 
   public void onActionGateWorkerFaulted(final ActionGateWorkerFaultedEvent event) {
@@ -67,16 +54,12 @@ public class ActionGateExpiredPlanItemHandler {
                     planItemId, event.workerId(), event.caseId(), item.getStatus());
                 return;
               }
-              TaskStatus prevStatus = item.getStatus();
-              item.markFaulted();
-              planItemStateChangedEvents.accept(
-                  new PlanItemStateChangedEvent(
-                      event.caseId(),
-                      planItemId,
-                      item.getBindingName(),
-                      prevStatus,
-                      TaskStatus.FAULTED,
-                      event.tenancyId()));
+              transitionService.transition(
+                  event.caseId(),
+                  event.tenancyId(),
+                  item,
+                  TaskStatus.FAULTED,
+                  TransitionContext.standard());
               LOG.infof(
                   "PlanItem %s faulted (gate worker faulted): caseId=%s workerId=%s",
                   planItemId, event.caseId(), event.workerId());

@@ -33,14 +33,6 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
-/**
- * Manages PlanItem state transitions for judgment escalation decisions.
- *
- * <p>On re-dispatch (ReYield/Escalate): transitions PlanItem DELEGATED → DISPATCHING, then
- * re-schedules via {@link JudgmentScheduler}. On fault: marks PlanItem FAULTED.
- *
- * <p>Refs engine#1000, engine#999.
- */
 public class JudgmentPlanItemHandler {
 
   private static final Logger LOG = Logger.getLogger(JudgmentPlanItemHandler.class);
@@ -49,16 +41,19 @@ public class JudgmentPlanItemHandler {
   private final CaseDefinitionRegistry caseDefinitionRegistry;
   private final Optional<JudgmentScheduler> judgmentScheduler;
   private final Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents;
+  private final PlanItemTransitionService transitionService;
 
   public JudgmentPlanItemHandler(
       BlackboardRegistry registry,
       CaseDefinitionRegistry caseDefinitionRegistry,
       Optional<JudgmentScheduler> judgmentScheduler,
-      Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents) {
+      Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents,
+      PlanItemTransitionService transitionService) {
     this.registry = registry;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
     this.judgmentScheduler = judgmentScheduler;
     this.planItemStateChangedEvents = planItemStateChangedEvents;
+    this.transitionService = transitionService;
   }
 
   public void onReDispatch(JudgmentReDispatchEvent event) {
@@ -105,24 +100,19 @@ public class JudgmentPlanItemHandler {
     plan.findPlanItemByBindingName(event.bindingName())
         .ifPresent(
             item -> {
-              TaskStatus prevStatus = item.getStatus();
-              try {
-                item.markFaulted();
+              boolean transitioned =
+                  transitionService.transition(
+                      event.caseId(),
+                      event.tenancyId(),
+                      item,
+                      TaskStatus.FAULTED,
+                      TransitionContext.standard());
+              if (transitioned) {
                 LOG.infof(
                     "PlanItem %s for binding '%s' marked FAULTED: %s",
                     item.id(), event.bindingName(), event.reason());
-                planItemStateChangedEvents.accept(
-                    new PlanItemStateChangedEvent(
-                        event.caseId(),
-                        item.id(),
-                        event.bindingName(),
-                        prevStatus,
-                        TaskStatus.FAULTED,
-                        event.tenancyId()));
-              } catch (IllegalStateException e) {
-                LOG.warnf(
-                    "Cannot fault PlanItem %s (status=%s): %s",
-                    item.id(), item.getStatus(), e.getMessage());
+              } else {
+                LOG.warnf("Cannot fault PlanItem %s (status=%s)", item.id(), item.getStatus());
               }
             });
   }

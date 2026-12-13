@@ -15,19 +15,13 @@
  */
 package io.casehub.engine.planning.handler;
 
-import io.casehub.api.context.ContextLayer;
 import io.casehub.api.model.TaskStatus;
-import io.casehub.api.spi.event.EventDispatcher;
-import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
 import io.casehub.engine.common.internal.event.OutcomeDisposition;
 import io.casehub.engine.common.internal.event.WorkerOutcomeResolvedEvent;
-import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.adaptation.DeeperDecompositionHandler;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import io.casehub.engine.runtime.engine.QuiescenceTracker;
 import java.util.Optional;
-import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
 public class WorkerOutcomeResolvedHandler {
@@ -35,24 +29,15 @@ public class WorkerOutcomeResolvedHandler {
   private static final Logger LOG = Logger.getLogger(WorkerOutcomeResolvedHandler.class);
 
   private final BlackboardRegistry registry;
-  private final CompoundCompletionEvaluator compoundCompletionEvaluator;
-  private final EventDispatcher eventDispatcher;
-  private final Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents;
-  private final QuiescenceTracker quiescenceTracker;
+  private final PlanItemTransitionService transitionService;
   private final Optional<DeeperDecompositionHandler> deeperDecompositionHandler;
 
   public WorkerOutcomeResolvedHandler(
       BlackboardRegistry registry,
-      CompoundCompletionEvaluator compoundCompletionEvaluator,
-      EventDispatcher eventDispatcher,
-      Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents,
-      QuiescenceTracker quiescenceTracker,
+      PlanItemTransitionService transitionService,
       Optional<DeeperDecompositionHandler> deeperDecompositionHandler) {
     this.registry = registry;
-    this.compoundCompletionEvaluator = compoundCompletionEvaluator;
-    this.eventDispatcher = eventDispatcher;
-    this.planItemStateChangedEvents = planItemStateChangedEvents;
-    this.quiescenceTracker = quiescenceTracker;
+    this.transitionService = transitionService;
     this.deeperDecompositionHandler = deeperDecompositionHandler;
   }
 
@@ -72,7 +57,6 @@ public class WorkerOutcomeResolvedHandler {
                 return;
               }
 
-              // Deeper decomposition check — BEFORE markFaulted()
               if (event.disposition() == OutcomeDisposition.EXHAUSTED
                   && event.category() instanceof io.casehub.api.model.FailureCategory.Knowledge k
                   && deeperDecompositionHandler.isPresent()) {
@@ -81,19 +65,12 @@ public class WorkerOutcomeResolvedHandler {
                         .get()
                         .tryDecompose(event.caseInstance(), plan, item, k);
                 if (decomposed) {
-                  planItemStateChangedEvents.accept(
-                      new PlanItemStateChangedEvent(
-                          event.caseInstance().getUuid(),
-                          item.id(),
-                          item.getBindingName(),
-                          TaskStatus.RUNNING,
-                          TaskStatus.OBSOLETE,
-                          event.caseInstance().tenancyId));
-                  eventDispatcher.dispatch(
-                      new CaseContextChangedEvent(
-                          event.caseInstance(),
-                          event.caseInstance().getCaseContext().snapshot(),
-                          ContextLayer.WORKING));
+                  transitionService.transition(
+                      event.caseInstance().getUuid(),
+                      event.caseInstance().tenancyId,
+                      item,
+                      TaskStatus.OBSOLETE,
+                      TransitionContext.standard());
                   LOG.infof(
                       "PlanItem '%s' decomposed deeper for binding '%s'",
                       item.id(), event.bindingName());
@@ -101,36 +78,12 @@ public class WorkerOutcomeResolvedHandler {
                 }
               }
 
-              // Existing fault path
-              TaskStatus prevStatus = item.getStatus();
-              item.markFaulted();
-              planItemStateChangedEvents.accept(
-                  new PlanItemStateChangedEvent(
-                      event.caseInstance().getUuid(),
-                      item.id(),
-                      item.getBindingName(),
-                      prevStatus,
-                      TaskStatus.FAULTED,
-                      event.caseInstance().tenancyId));
-
-              if (event.disposition() == OutcomeDisposition.EXHAUSTED
-                  || event.disposition() == OutcomeDisposition.FAULT) {
-                compoundCompletionEvaluator.evaluate(
-                    event.caseInstance().getUuid(),
-                    event.caseInstance().tenancyId,
-                    plan,
-                    item.getBindingName());
-              }
-
-              if (event.disposition() != OutcomeDisposition.FAULT) {
-                quiescenceTracker.onContextChangePublished(event.caseInstance().getUuid());
-                eventDispatcher.dispatch(
-                    new CaseContextChangedEvent(
-                        event.caseInstance(),
-                        event.caseInstance().getCaseContext().snapshot(),
-                        ContextLayer.WORKING));
-              }
-
+              transitionService.transition(
+                  event.caseInstance().getUuid(),
+                  event.caseInstance().tenancyId,
+                  item,
+                  TaskStatus.FAULTED,
+                  TransitionContext.withDisposition(event.disposition()));
               LOG.infof(
                   "PlanItem '%s' marked FAULTED for binding '%s' — disposition=%s",
                   item.id(), event.bindingName(), event.disposition());

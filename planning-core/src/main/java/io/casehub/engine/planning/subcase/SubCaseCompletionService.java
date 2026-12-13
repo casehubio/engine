@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.casehub.api.context.ContextLayer;
 import io.casehub.api.engine.CaseHubRuntime;
+import io.casehub.api.engine.ExpressionEngineRegistry;
 import io.casehub.api.model.CaseStatus;
 import io.casehub.api.model.OnThresholdReached;
 import io.casehub.api.model.TaskStatus;
@@ -33,11 +34,14 @@ import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.GroupStatus;
 import io.casehub.engine.common.internal.model.SubCaseGroup;
 import io.casehub.engine.common.internal.utils.EngineMappers;
+import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
 import io.casehub.engine.planning.event.SubCaseExecutionCompleted;
+import io.casehub.engine.planning.handler.PlanItemTransitionService;
+import io.casehub.engine.planning.handler.TransitionContext;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.engine.runtime.work.CaseResumptionService;
 import java.time.Instant;
@@ -78,6 +82,7 @@ public class SubCaseCompletionService {
   private final Consumer<SubCaseGroupLifecycleEvent> groupLifecycleEvents;
   private final io.casehub.engine.common.spi.CaseDefinitionRegistry caseDefinitionRegistry;
   private final io.casehub.api.engine.ExpressionEngineRegistry expressionEngineRegistry;
+  private final PlanItemTransitionService transitionService;
 
   public SubCaseCompletionService(
       EventLogRepository eventLogRepository,
@@ -89,8 +94,9 @@ public class SubCaseCompletionService {
       EventDispatcher eventDispatcher,
       BlackboardRegistry registry,
       Consumer<SubCaseGroupLifecycleEvent> groupLifecycleEvents,
-      io.casehub.engine.common.spi.CaseDefinitionRegistry caseDefinitionRegistry,
-      io.casehub.api.engine.ExpressionEngineRegistry expressionEngineRegistry) {
+      CaseDefinitionRegistry caseDefinitionRegistry,
+      ExpressionEngineRegistry expressionEngineRegistry,
+      PlanItemTransitionService transitionService) {
     this.eventLogRepository = eventLogRepository;
     this.jqEvaluator = jqEvaluator;
     this.caseInstanceCache = caseInstanceCache;
@@ -102,6 +108,7 @@ public class SubCaseCompletionService {
     this.groupLifecycleEvents = groupLifecycleEvents;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
     this.expressionEngineRegistry = expressionEngineRegistry;
+    this.transitionService = transitionService;
   }
 
   public void handleCompletion(CaseLifecycleEvent event) {
@@ -192,7 +199,7 @@ public class SubCaseCompletionService {
             new SubCaseExecutionCompleted(parentCaseId, childCaseId, event.tenancyId()));
 
       } else {
-        cancelPlanItemOnRejected(parentCaseId, childCaseId);
+        cancelPlanItemOnRejected(parentCaseId, event.tenancyId(), childCaseId);
         writeCompletedLog(parentCaseId, childCaseId, groupId, groupStatus, null, event.tenancyId());
         LOG.warnf(
             "SubCaseGroup REJECTED: parentCaseId=%s groupId=%s — threshold unreachable. Cancelling parent case.",
@@ -253,17 +260,7 @@ public class SubCaseCompletionService {
         new SubCaseExecutionCompleted(parentCaseId, childCaseId, event.tenancyId()));
   }
 
-  /**
-   * Cancels the SubCase PlanItem in the BlackboardRegistry when a grouped SubCase group is REJECTED
-   * (threshold unreachable). Called before the parent case is cancelled and the registry is
-   * evicted, so the terminal state is observable for the eviction window.
-   *
-   * <p>Uses {@code markCancelled()} rather than {@code markRejected()} intentionally: the PlanItem
-   * is being administratively stopped as part of case cancellation, not because an external actor
-   * refused it. The group's child SubCases may have faulted or been cancelled — the group threshold
-   * being unreachable is a structural failure, not a refusal. {@code CANCELLED} is correct here.
-   */
-  void cancelPlanItemOnRejected(UUID parentCaseId, UUID childCaseId) {
+  void cancelPlanItemOnRejected(UUID parentCaseId, String tenancyId, UUID childCaseId) {
     registry
         .getPlanItemId(parentCaseId, childCaseId.toString())
         .flatMap(
@@ -274,7 +271,14 @@ public class SubCaseCompletionService {
                     && pi.getStatus() != TaskStatus.FAULTED
                     && pi.getStatus() != TaskStatus.REJECTED
                     && pi.getStatus() != TaskStatus.CANCELLED)
-        .ifPresent(pi -> pi.markCancelled());
+        .ifPresent(
+            pi ->
+                transitionService.transition(
+                    parentCaseId,
+                    tenancyId,
+                    pi,
+                    TaskStatus.CANCELLED,
+                    TransitionContext.standard()));
   }
 
   private Map<String, Object> applyOutputMapping(

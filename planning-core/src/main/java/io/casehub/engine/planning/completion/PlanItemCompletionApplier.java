@@ -34,7 +34,8 @@ import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.event.PlanItemObsoleteEvent;
-import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
+import io.casehub.engine.planning.handler.PlanItemTransitionService;
+import io.casehub.engine.planning.handler.TransitionContext;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.platform.api.expression.ExpressionEvaluator;
@@ -57,8 +58,8 @@ public class PlanItemCompletionApplier {
   private final JQEvaluator jqEvaluator;
   private final BridgeResolver bridgeResolver;
   private final CaseDefinitionRegistry caseDefinitionRegistry;
-  private final Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents;
   private final Consumer<PlanItemObsoleteEvent> planItemObsoleteEvents;
+  private final PlanItemTransitionService transitionService;
 
   public PlanItemCompletionApplier(
       BlackboardRegistry registry,
@@ -67,16 +68,16 @@ public class PlanItemCompletionApplier {
       JQEvaluator jqEvaluator,
       BridgeResolver bridgeResolver,
       CaseDefinitionRegistry caseDefinitionRegistry,
-      Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents,
-      Consumer<PlanItemObsoleteEvent> planItemObsoleteEvents) {
+      Consumer<PlanItemObsoleteEvent> planItemObsoleteEvents,
+      PlanItemTransitionService transitionService) {
     this.registry = registry;
     this.caseInstanceRepository = caseInstanceRepository;
     this.eventDispatcher = eventDispatcher;
     this.jqEvaluator = jqEvaluator;
     this.bridgeResolver = bridgeResolver;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
-    this.planItemStateChangedEvents = planItemStateChangedEvents;
     this.planItemObsoleteEvents = planItemObsoleteEvents;
+    this.transitionService = transitionService;
   }
 
   public void apply(
@@ -137,46 +138,21 @@ public class PlanItemCompletionApplier {
       }
     }
 
-    TaskStatus previousStatus = item.getStatus();
-    if (!applyStatus(item, status)) {
+    if (instance != null) {
+      applyOutputMapping(item, resolution, instance);
+    }
+
+    String tenancyId = instance != null ? instance.tenancyId : null;
+    boolean transitioned =
+        transitionService.transition(caseId, tenancyId, item, status, TransitionContext.standard());
+    if (!transitioned) {
       return;
     }
 
-    if (instance == null) {
-      LOG.warnf("CaseInstance not found for caseId=%s — CONTEXT_CHANGED not fired", caseId);
-      return;
-    }
-
-    applyOutputMapping(item, resolution, instance);
-
-    String bindingName = item.getBindingName();
-    if (status == TaskStatus.REJECTED) {
-      planItemStateChangedEvents.accept(
-          new PlanItemStateChangedEvent(
-              caseId,
-              planItemId,
-              bindingName,
-              previousStatus,
-              TaskStatus.REJECTED,
-              instance.tenancyId));
-    }
-    if (status == TaskStatus.FAULTED) {
-      planItemStateChangedEvents.accept(
-          new PlanItemStateChangedEvent(
-              caseId,
-              planItemId,
-              bindingName,
-              previousStatus,
-              TaskStatus.FAULTED,
-              instance.tenancyId));
-    }
     if (status == TaskStatus.OBSOLETE) {
       planItemObsoleteEvents.accept(
-          new PlanItemObsoleteEvent(caseId, planItemId, bindingName, instance.tenancyId));
+          new PlanItemObsoleteEvent(caseId, planItemId, item.getBindingName(), tenancyId));
     }
-
-    eventDispatcher.dispatch(
-        new CaseContextChangedEvent(instance, instance.getCaseContext().snapshot(), "working"));
   }
 
   public void applySuspend(UUID caseId, String planItemId) {
@@ -207,29 +183,6 @@ public class PlanItemCompletionApplier {
                 LOG.infof("PlanItem %s resumed: caseId=%s", planItemId, caseId);
               }
             });
-  }
-
-  private boolean applyStatus(PlanItem item, TaskStatus status) {
-    try {
-      switch (status) {
-        case COMPLETED -> item.markCompleted();
-        case REJECTED -> item.markRejected();
-        case FAULTED -> item.markFaulted();
-        case OBSOLETE -> item.markObsolete();
-        case CANCELLED -> item.markCancelled();
-        default -> {
-          LOG.warnf(
-              "Unhandled TaskStatus %s for PlanItem %s — no transition applied", status, item.id());
-          return false;
-        }
-      }
-      return true;
-    } catch (IllegalStateException e) {
-      LOG.debugf(
-          "PlanItem %s already terminal (status=%s) — skipping for TaskStatus %s",
-          item.id(), item.getStatus(), status);
-      return false;
-    }
   }
 
   private void applyOutputMapping(

@@ -23,25 +23,22 @@ import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import java.util.Optional;
-import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
 public class RequiresThresholdEvaluator {
 
   private static final Logger LOG = Logger.getLogger(RequiresThresholdEvaluator.class);
 
-  private final CompoundCompletionEvaluator compoundCompletionEvaluator;
-  private final Consumer<PlanItemStateChangedEvent> stateChangedEvents;
+  private final PlanItemTransitionService transitionService;
 
-  public RequiresThresholdEvaluator(
-      CompoundCompletionEvaluator compoundCompletionEvaluator,
-      Consumer<PlanItemStateChangedEvent> stateChangedEvents) {
-    this.compoundCompletionEvaluator = compoundCompletionEvaluator;
-    this.stateChangedEvents = stateChangedEvents;
+  public RequiresThresholdEvaluator(PlanItemTransitionService transitionService) {
+    this.transitionService = transitionService;
   }
 
   public void onPlanItemStateChanged(CasePlanModel plan, PlanItemStateChangedEvent event) {
-    if (plan == null) return;
+    if (plan == null) {
+      return;
+    }
 
     if (event.newStatus() == TaskStatus.COMPLETED) {
       evaluateThresholdReached(event.caseId(), event.tenancyId(), plan, event.bindingName());
@@ -55,8 +52,12 @@ public class RequiresThresholdEvaluator {
     for (var entry : plan.getRequiresMetadata().entrySet()) {
       String gatedBindingName = entry.getKey();
       BindingRequires req = entry.getValue();
-      if (!req.bindings().contains(completedBindingName)) continue;
-      if (req.onThresholdReached() != OnThresholdReached.CANCEL) continue;
+      if (!req.bindings().contains(completedBindingName)) {
+        continue;
+      }
+      if (req.onThresholdReached() != OnThresholdReached.CANCEL) {
+        continue;
+      }
 
       long completed = countCompleted(req, plan);
       if (completed >= req.atLeast() && !plan.isRequiresThresholdTriggered(gatedBindingName)) {
@@ -77,14 +78,9 @@ public class RequiresThresholdEvaluator {
         .map(Optional::get)
         .filter(pi -> !pi.getStatus().isTerminal())
         .forEach(
-            pi -> {
-              TaskStatus prev = pi.getStatus();
-              pi.markCancelled();
-              stateChangedEvents.accept(
-                  new PlanItemStateChangedEvent(
-                      caseId, pi.id(), pi.getBindingName(), prev, TaskStatus.CANCELLED, tenancyId));
-              compoundCompletionEvaluator.evaluate(caseId, tenancyId, plan, pi.getBindingName());
-            });
+            pi ->
+                transitionService.transition(
+                    caseId, tenancyId, pi, TaskStatus.CANCELLED, TransitionContext.standard()));
   }
 
   private void evaluateUnreachable(
@@ -92,7 +88,9 @@ public class RequiresThresholdEvaluator {
     for (var entry : plan.getRequiresMetadata().entrySet()) {
       String gatedBindingName = entry.getKey();
       BindingRequires req = entry.getValue();
-      if (!req.bindings().contains(faultedBindingName)) continue;
+      if (!req.bindings().contains(faultedBindingName)) {
+        continue;
+      }
 
       long completed = countCompleted(req, plan);
       long nonCompletableTerminal = countNonCompletableTerminal(req, plan);
@@ -103,19 +101,15 @@ public class RequiresThresholdEvaluator {
         PlanItem pi = PlanItem.create(gatedBindingName, ExecutorRef.NONE, 0);
         if (!plan.addPlanItemIfAbsent(pi)) {
           var existing = plan.findPlanItemByBindingName(gatedBindingName);
-          if (existing.isPresent() && existing.get().getStatus().isTerminal()) continue;
-          if (existing.isPresent()) pi = existing.get();
+          if (existing.isPresent() && existing.get().getStatus().isTerminal()) {
+            continue;
+          }
+          if (existing.isPresent()) {
+            pi = existing.get();
+          }
         }
-        pi.markFaulted();
-        stateChangedEvents.accept(
-            new PlanItemStateChangedEvent(
-                caseId,
-                pi.id(),
-                gatedBindingName,
-                TaskStatus.PENDING,
-                TaskStatus.FAULTED,
-                tenancyId));
-        compoundCompletionEvaluator.evaluate(caseId, tenancyId, plan, gatedBindingName);
+        transitionService.transition(
+            caseId, tenancyId, pi, TaskStatus.FAULTED, TransitionContext.standard());
         LOG.debugf("Unreachable quorum for '%s' in case %s — faulted", gatedBindingName, caseId);
       }
     }

@@ -21,18 +21,22 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import io.casehub.api.model.BindingRequires;
 import io.casehub.api.model.ExecutorRef;
 import io.casehub.api.model.OnThresholdReached;
 import io.casehub.api.model.TaskStatus;
+import io.casehub.api.spi.event.EventDispatcher;
+import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
+import io.casehub.engine.common.spi.PlanItemStore;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
+import io.casehub.engine.planning.registry.BlackboardRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -52,8 +56,19 @@ class RequiresThresholdEvaluatorTest {
     plan = new DefaultCasePlanModel(caseId);
     compoundEvaluator = mock(CompoundCompletionEvaluator.class);
     firedEvents = new ArrayList<>();
-    Consumer<PlanItemStateChangedEvent> eventConsumer = firedEvents::add;
-    evaluator = new RequiresThresholdEvaluator(compoundEvaluator, eventConsumer);
+    var registry = mock(BlackboardRegistry.class);
+    when(registry.get(caseId)).thenReturn(java.util.Optional.of(plan));
+    var transitionService =
+        new PlanItemTransitionService(
+            mock(PlanItemStore.class),
+            mock(EventDispatcher.class),
+            firedEvents::add,
+            compoundEvaluator,
+            java.util.Optional.empty(),
+            registry,
+            mock(CrossTenantCaseInstanceRepository.class),
+            java.util.Optional.empty());
+    evaluator = new RequiresThresholdEvaluator(transitionService);
   }
 
   private PlanItem completedItem(String bindingName) {
