@@ -64,6 +64,7 @@ import io.casehub.engine.planning.handler.CompoundCompletionEvaluator;
 import io.casehub.engine.planning.handler.JudgmentPlanItemHandler;
 import io.casehub.engine.planning.handler.PlanItemCompletionHandler;
 import io.casehub.engine.planning.handler.PlanItemEscalationHandler;
+import io.casehub.engine.planning.handler.PlanItemTransitionService;
 import io.casehub.engine.planning.handler.RequiresThresholdEvaluator;
 import io.casehub.engine.planning.handler.WorkerOutcomeResolvedHandler;
 import io.casehub.engine.planning.handler.WorkerRetryExhaustionHandler;
@@ -346,6 +347,30 @@ public class PlanningBeans {
 
   @Produces
   @ApplicationScoped
+  PlanItemTransitionService planItemTransitionService(
+      PlanItemStore planItemStore,
+      EventDispatcher eventDispatcher,
+      Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
+      CompoundCompletionEvaluator compoundCompletionEvaluator,
+      Instance<PlanAdaptationEvaluator> planAdaptationEvaluator,
+      BlackboardRegistry registry,
+      CrossTenantCaseInstanceRepository caseInstanceRepository,
+      QuiescenceTracker quiescenceTracker) {
+    return new PlanItemTransitionService(
+        planItemStore,
+        eventDispatcher,
+        event -> planItemStateChangedEvents.fireAsync(event),
+        compoundCompletionEvaluator,
+        planAdaptationEvaluator.isResolvable()
+            ? Optional.of(planAdaptationEvaluator.get())
+            : Optional.empty(),
+        registry,
+        caseInstanceRepository,
+        Optional.of(quiescenceTracker));
+  }
+
+  @Produces
+  @ApplicationScoped
   RequiresThresholdEvaluator requiresThresholdEvaluator(
       CompoundCompletionEvaluator compoundCompletionEvaluator,
       Event<PlanItemStateChangedEvent> planItemStateChangedEvents) {
@@ -417,21 +442,8 @@ public class PlanningBeans {
   @Produces
   @ApplicationScoped
   PlanItemCompletionHandler planItemCompletionHandler(
-      BlackboardRegistry registry,
-      EventDispatcher eventDispatcher,
-      Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
-      CompoundCompletionEvaluator compoundCompletionEvaluator,
-      Instance<PlanAdaptationEvaluator> planAdaptationEvaluator,
-      QuiescenceTracker quiescenceTracker) {
-    return new PlanItemCompletionHandler(
-        registry,
-        eventDispatcher,
-        event -> planItemStateChangedEvents.fireAsync(event),
-        compoundCompletionEvaluator,
-        planAdaptationEvaluator.isResolvable()
-            ? Optional.of(planAdaptationEvaluator.get())
-            : Optional.empty(),
-        quiescenceTracker);
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+    return new PlanItemCompletionHandler(registry, transitionService);
   }
 
   @Produces

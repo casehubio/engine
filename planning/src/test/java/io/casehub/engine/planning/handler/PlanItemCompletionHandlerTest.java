@@ -17,6 +17,7 @@ package io.casehub.engine.planning.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,6 +27,7 @@ import io.casehub.api.model.TaskStatus;
 import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.WorkflowExecutionCompleted;
 import io.casehub.engine.common.internal.model.CaseInstance;
+import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.planning.event.SubCaseExecutionCompleted;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
@@ -53,14 +55,17 @@ class PlanItemCompletionHandlerTest {
   void setUp() {
     registry = new BlackboardRegistry(new NoOpPlanItemStore());
     eventDispatcher = mock(EventDispatcher.class);
-    handler =
-        new PlanItemCompletionHandler(
-            registry,
+    var transitionService =
+        new PlanItemTransitionService(
+            new NoOpPlanItemStore(),
             eventDispatcher,
             e -> {},
             new CompoundCompletionEvaluator(eventDispatcher),
             Optional.empty(),
-            new io.casehub.engine.runtime.engine.QuiescenceTracker());
+            registry,
+            mock(CrossTenantCaseInstanceRepository.class),
+            Optional.empty());
+    handler = new PlanItemCompletionHandler(registry, transitionService);
     caseId = UUID.randomUUID();
     plan = (DefaultCasePlanModel) registry.getOrCreate(caseId, "test-tenant");
   }
@@ -262,5 +267,22 @@ class PlanItemCompletionHandlerTest {
     handler.onWorkerFinished(event);
 
     assertThat(item.getStatus()).isEqualTo(TaskStatus.COMPLETED);
+  }
+
+  @Test
+  void delegates_to_transition_service_with_completed_status() {
+    PlanItemTransitionService mockTransitionService = mock(PlanItemTransitionService.class);
+    when(mockTransitionService.transition(any(), any(), any(), any(), any())).thenReturn(true);
+    var delegationHandler = new PlanItemCompletionHandler(registry, mockTransitionService);
+
+    PlanItem item = PlanItem.create("binding-a", ExecutorRef.of("worker-a"), 0);
+    plan.addPlanItem(item);
+    item.markRunning();
+    registry.indexForCompletion(caseId, "worker-a", item.id());
+
+    delegationHandler.onWorkerFinished(eventFor("worker-a"));
+
+    verify(mockTransitionService)
+        .transition(eq(caseId), any(), eq(item), eq(TaskStatus.COMPLETED), any());
   }
 }

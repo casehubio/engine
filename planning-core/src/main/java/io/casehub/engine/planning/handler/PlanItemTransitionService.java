@@ -28,6 +28,7 @@ import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
+import io.casehub.engine.runtime.engine.QuiescenceTracker;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -52,6 +53,7 @@ public class PlanItemTransitionService {
   private final Optional<PlanAdaptationEvaluator> adaptationEvaluator;
   private final BlackboardRegistry registry;
   private final CrossTenantCaseInstanceRepository caseInstanceRepository;
+  private final Optional<QuiescenceTracker> quiescenceTracker;
 
   public PlanItemTransitionService(
       PlanItemStore planItemStore,
@@ -60,7 +62,8 @@ public class PlanItemTransitionService {
       CompoundCompletionEvaluator completionEvaluator,
       Optional<PlanAdaptationEvaluator> adaptationEvaluator,
       BlackboardRegistry registry,
-      CrossTenantCaseInstanceRepository caseInstanceRepository) {
+      CrossTenantCaseInstanceRepository caseInstanceRepository,
+      Optional<QuiescenceTracker> quiescenceTracker) {
     this.planItemStore = planItemStore;
     this.eventDispatcher = eventDispatcher;
     this.planItemStateChangedEvents = planItemStateChangedEvents;
@@ -68,6 +71,7 @@ public class PlanItemTransitionService {
     this.adaptationEvaluator = adaptationEvaluator;
     this.registry = registry;
     this.caseInstanceRepository = caseInstanceRepository;
+    this.quiescenceTracker = quiescenceTracker;
   }
 
   /**
@@ -186,6 +190,7 @@ public class PlanItemTransitionService {
           "Cannot dispatch CONTEXT_CHANGED for case %s — instance or context not found", caseId);
       return;
     }
+    quiescenceTracker.ifPresent(qt -> qt.onContextChangePublished(caseId));
     eventDispatcher.dispatch(
         new CaseContextChangedEvent(ci, ci.getCaseContext().snapshot(), ContextLayer.WORKING));
   }

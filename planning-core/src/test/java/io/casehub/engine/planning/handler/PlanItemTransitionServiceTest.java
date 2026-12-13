@@ -93,7 +93,8 @@ class PlanItemTransitionServiceTest {
             completionEvaluator,
             Optional.of(adaptationEvaluator),
             registry,
-            caseInstanceRepository);
+            caseInstanceRepository,
+            Optional.empty());
   }
 
   private PlanItem runningItem(String bindingName) {

@@ -15,43 +15,17 @@
  */
 package io.casehub.engine.planning.handler;
 
-import io.casehub.api.context.ContextLayer;
 import io.casehub.api.model.TaskStatus;
-import io.casehub.api.spi.event.EventDispatcher;
-import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
 import io.casehub.engine.common.internal.event.WorkflowExecutionCompleted;
-import io.casehub.engine.common.internal.model.CaseInstance;
-import io.casehub.engine.common.spi.PlanAdaptationEvaluator;
-import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.event.SubCaseExecutionCompleted;
 import io.casehub.engine.planning.plan.CasePlanModel;
-import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import io.casehub.engine.runtime.engine.QuiescenceTracker;
 import io.casehub.worker.api.WorkerOutcome;
 import java.util.EnumSet;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
-/**
- * Marks {@link PlanItem}s COMPLETED when a worker finishes, then evaluates Stage autocomplete for
- * any active Stage containing the completed item.
- *
- * <p>Subscribes to {@code WORKER_EXECUTION_FINISHED} which is published via {@code
- * eventBus.publish()} — fan-out. Coexists with {@link
- * io.casehub.engine.runtime.engine.handler.WorkflowExecutionCompletedHandler}.
- *
- * <p><strong>Internal Event Use:</strong> {@link WorkflowExecutionCompleted} is in the {@code
- * engine.internal.event} package. For event consumption via {@code @ConsumeEvent}, the handler must
- * use the same event type that was published by the engine — there is no public API alternative.
- * Using internal event types in {@code @ConsumeEvent} handlers is the accepted pattern in this
- * codebase.
- *
- * <p>See casehubio/engine#76. Stage future alignment: casehubio/engine#84.
- */
 public class PlanItemCompletionHandler {
 
   private static final Logger LOG = Logger.getLogger(PlanItemCompletionHandler.class);
@@ -60,52 +34,25 @@ public class PlanItemCompletionHandler {
       EnumSet.of(TaskStatus.RUNNING, TaskStatus.DELEGATED);
 
   private final BlackboardRegistry registry;
-  private final EventDispatcher eventDispatcher;
-  private final Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents;
-  private final CompoundCompletionEvaluator compoundCompletionEvaluator;
-  private final Optional<PlanAdaptationEvaluator> planAdaptationEvaluator;
-  private final QuiescenceTracker quiescenceTracker;
+  private final PlanItemTransitionService transitionService;
 
   public PlanItemCompletionHandler(
-      BlackboardRegistry registry,
-      EventDispatcher eventDispatcher,
-      Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents,
-      CompoundCompletionEvaluator compoundCompletionEvaluator,
-      Optional<PlanAdaptationEvaluator> planAdaptationEvaluator,
-      QuiescenceTracker quiescenceTracker) {
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
     this.registry = registry;
-    this.eventDispatcher = eventDispatcher;
-    this.planItemStateChangedEvents = planItemStateChangedEvents;
-    this.compoundCompletionEvaluator = compoundCompletionEvaluator;
-    this.planAdaptationEvaluator = planAdaptationEvaluator;
-    this.quiescenceTracker = quiescenceTracker;
+    this.transitionService = transitionService;
   }
 
   public void onWorkerFinished(WorkflowExecutionCompleted event) {
-    // Non-success outcomes are handled by WorkerOutcomeResolvedHandler — skip PlanItem completion.
     if (!(event.outcome() instanceof WorkerOutcome.Success)
         && !(event.outcome() instanceof WorkerOutcome.Completed)) {
       return;
     }
-    // bindingName-first lookup: when non-null use direct binding lookup; fallback to completion
-    // index
     if (event.bindingName() != null) {
       completePlanItemByBindingName(
           event.caseInstance().getUuid(), event.bindingName(), event.caseInstance().tenancyId);
     } else {
       completePlanItemByKey(
           event.caseInstance().getUuid(), event.worker().name(), event.caseInstance().tenancyId);
-    }
-    // WorkflowExecutionCompletedHandler also publishes CONTEXT_CHANGED (after output application),
-    // but handler ordering on WORKER_EXECUTION_FINISHED fan-out is non-deterministic. If that
-    // CONTEXT_CHANGED is processed before this handler marks the PlanItem COMPLETED, the planning
-    // strategy sees stale state and may skip the next step. This second CONTEXT_CHANGED guarantees
-    // re-evaluation with consistent PlanItem state. Refs casehubio/engine#646, #659.
-    CaseInstance ci = event.caseInstance();
-    if (ci.getCaseContext() != null) {
-      quiescenceTracker.onContextChangePublished(ci.getUuid());
-      eventDispatcher.dispatch(
-          new CaseContextChangedEvent(ci, ci.getCaseContext().snapshot(), ContextLayer.WORKING));
     }
   }
 
@@ -115,7 +62,9 @@ public class PlanItemCompletionHandler {
 
   private void completePlanItemByBindingName(UUID caseId, String bindingName, String tenancyId) {
     CasePlanModel plan = registry.get(caseId).orElse(null);
-    if (plan == null) return;
+    if (plan == null) {
+      return;
+    }
 
     plan.getPlanItemByBindingName(bindingName)
         .ifPresentOrElse(
@@ -126,17 +75,8 @@ public class PlanItemCompletionHandler {
                     item.id(), bindingName, caseId, item.getStatus());
                 return;
               }
-              TaskStatus prevStatus = item.getStatus();
-              item.markCompleted();
-              if (planAdaptationEvaluator.isPresent()) {
-                planAdaptationEvaluator
-                    .get()
-                    .evaluateAdaptation(caseId, tenancyId, bindingName, TaskStatus.COMPLETED);
-              }
-              compoundCompletionEvaluator.evaluate(caseId, tenancyId, plan, item.getBindingName());
-              planItemStateChangedEvents.accept(
-                  new PlanItemStateChangedEvent(
-                      caseId, item.id(), bindingName, prevStatus, TaskStatus.COMPLETED, tenancyId));
+              transitionService.transition(
+                  caseId, tenancyId, item, TaskStatus.COMPLETED, TransitionContext.standard());
             },
             () ->
                 LOG.debugf(
@@ -146,7 +86,9 @@ public class PlanItemCompletionHandler {
 
   private void completePlanItemByKey(UUID caseId, String trackingKey, String tenancyId) {
     CasePlanModel plan = registry.get(caseId).orElse(null);
-    if (plan == null) return;
+    if (plan == null) {
+      return;
+    }
 
     String planItemId = registry.getPlanItemId(caseId, trackingKey).orElse(null);
     if (planItemId == null) {
@@ -165,23 +107,8 @@ public class PlanItemCompletionHandler {
                     planItemId, trackingKey, caseId, item.getStatus());
                 return;
               }
-              TaskStatus prevStatus = item.getStatus();
-              item.markCompleted();
-              if (planAdaptationEvaluator.isPresent()) {
-                planAdaptationEvaluator
-                    .get()
-                    .evaluateAdaptation(
-                        caseId, tenancyId, item.getBindingName(), TaskStatus.COMPLETED);
-              }
-              compoundCompletionEvaluator.evaluate(caseId, tenancyId, plan, item.getBindingName());
-              planItemStateChangedEvents.accept(
-                  new PlanItemStateChangedEvent(
-                      caseId,
-                      planItemId,
-                      item.getBindingName(),
-                      prevStatus,
-                      TaskStatus.COMPLETED,
-                      tenancyId));
+              transitionService.transition(
+                  caseId, tenancyId, item, TaskStatus.COMPLETED, TransitionContext.standard());
             });
   }
 }

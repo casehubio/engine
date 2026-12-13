@@ -48,6 +48,7 @@ import io.casehub.engine.planning.handler.CompoundCompletionEvaluator;
 import io.casehub.engine.planning.handler.JudgmentPlanItemHandler;
 import io.casehub.engine.planning.handler.PlanItemCompletionHandler;
 import io.casehub.engine.planning.handler.PlanItemEscalationHandler;
+import io.casehub.engine.planning.handler.PlanItemTransitionService;
 import io.casehub.engine.planning.handler.RequiresThresholdEvaluator;
 import io.casehub.engine.planning.handler.WorkerOutcomeResolvedHandler;
 import io.casehub.engine.planning.handler.WorkerRetryExhaustionHandler;
@@ -238,20 +239,30 @@ public class PlanningManualConfig {
   }
 
   @Bean
-  public PlanItemCompletionHandler planItemCompletionHandler(
-      BlackboardRegistry registry,
+  public PlanItemTransitionService planItemTransitionService(
+      PlanItemStore planItemStore,
       EventDispatcher eventDispatcher,
       ApplicationEventPublisher publisher,
       CompoundCompletionEvaluator compoundCompletionEvaluator,
       Optional<PlanAdaptationEvaluator> planAdaptationEvaluator,
+      BlackboardRegistry registry,
+      CrossTenantCaseInstanceRepository caseInstanceRepository,
       QuiescenceTracker quiescenceTracker) {
-    return new PlanItemCompletionHandler(
-        registry,
+    return new PlanItemTransitionService(
+        planItemStore,
         eventDispatcher,
         publisher::publishEvent,
         compoundCompletionEvaluator,
         planAdaptationEvaluator,
-        quiescenceTracker);
+        registry,
+        caseInstanceRepository,
+        Optional.of(quiescenceTracker));
+  }
+
+  @Bean
+  public PlanItemCompletionHandler planItemCompletionHandler(
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+    return new PlanItemCompletionHandler(registry, transitionService);
   }
 
   @Bean
