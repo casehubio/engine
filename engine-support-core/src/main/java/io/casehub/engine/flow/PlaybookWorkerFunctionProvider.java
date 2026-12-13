@@ -24,6 +24,7 @@ import io.casehub.platform.compiler.PlaybookCompiler;
 import io.casehub.worker.api.WorkerFunction;
 import java.util.Map;
 
+@jakarta.enterprise.context.ApplicationScoped
 public class PlaybookWorkerFunctionProvider implements WorkerFunctionProvider {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();

@@ -65,4 +65,20 @@ class FlowWorkerIntegrationTest {
     assertThat(flowExecutionRegistry).isNotNull();
     assertThat(playbookExecutionListener).isNotNull();
   }
+
+  @Inject Instance<io.casehub.api.spi.WorkerFunctionProvider> providers;
+
+  @Test
+  void PlaybookWorkerFunctionProvider_is_discovered_by_CDI() {
+    boolean hasPlaybook = false;
+    for (io.casehub.api.spi.WorkerFunctionProvider provider : providers) {
+      if (provider instanceof PlaybookWorkerFunctionProvider) {
+        hasPlaybook = true;
+        break;
+      }
+    }
+    assertThat(hasPlaybook)
+        .as("PlaybookWorkerFunctionProvider should be CDI-discoverable")
+        .isTrue();
+  }
 }

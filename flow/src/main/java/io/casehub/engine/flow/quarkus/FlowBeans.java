@@ -27,12 +27,9 @@ import io.casehub.engine.flow.CasehubDispatch;
 import io.casehub.engine.flow.CasehubFlowContext;
 import io.casehub.engine.flow.CasehubJudgment;
 import io.casehub.engine.flow.FlowExecutionRegistry;
-import io.casehub.engine.flow.FlowWorkerFunctionHandler;
-import io.casehub.engine.flow.FlowWorkerFunctionProvider;
 import io.casehub.engine.flow.PlaybookExecutionListener;
 import io.casehub.platform.agent.AgentProvider;
 import io.quarkus.virtual.threads.VirtualThreads;
-import io.serverlessworkflow.impl.WorkflowApplication;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import java.util.concurrent.ExecutorService;
@@ -50,21 +47,6 @@ public class FlowBeans {
   @ApplicationScoped
   PlaybookExecutionListener playbookExecutionListener(FlowExecutionRegistry registry) {
     return new PlaybookExecutionListener(registry);
-  }
-
-  @Produces
-  @ApplicationScoped
-  FlowWorkerFunctionProvider flowWorkerFunctionProvider() {
-    return new FlowWorkerFunctionProvider();
-  }
-
-  @Produces
-  @ApplicationScoped
-  FlowWorkerFunctionHandler flowWorkerFunctionHandler(
-      WorkflowApplication app,
-      FlowExecutionRegistry registry,
-      @VirtualThreads ExecutorService virtualThreads) {
-    return new FlowWorkerFunctionHandler(app, registry, virtualThreads);
   }
 
   @Produces
