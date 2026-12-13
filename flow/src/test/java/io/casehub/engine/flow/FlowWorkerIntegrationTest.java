@@ -81,4 +81,13 @@ class FlowWorkerIntegrationTest {
         .as("PlaybookWorkerFunctionProvider should be CDI-discoverable")
         .isTrue();
   }
+
+  @Inject CallableDispatchRegistry callableDispatchRegistry;
+
+  @Test
+  void all_casehub_dispatchers_registered_at_startup() {
+    assertThat(callableDispatchRegistry.canHandle("casehub:dispatch")).isTrue();
+    assertThat(callableDispatchRegistry.canHandle("casehub:judgment")).isTrue();
+    assertThat(callableDispatchRegistry.canHandle("casehub:agent")).isTrue();
+  }
 }
