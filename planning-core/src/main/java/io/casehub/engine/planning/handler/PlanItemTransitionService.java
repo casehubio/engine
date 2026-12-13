@@ -95,8 +95,12 @@ public class PlanItemTransitionService {
       return false;
     }
 
-    // 2. Persist
-    planItemStore.updateStatus(item.id(), targetStatus, tenancyId);
+    // 2. Persist (skip transient statuses — ESCALATED and SUSPENDED are in-memory only; PLAN-11)
+    boolean shouldPersist =
+        targetStatus != TaskStatus.ESCALATED && targetStatus != TaskStatus.SUSPENDED;
+    if (shouldPersist) {
+      planItemStore.updateStatus(item.id(), targetStatus, tenancyId);
+    }
 
     // 3. State event
     planItemStateChangedEvents.accept(

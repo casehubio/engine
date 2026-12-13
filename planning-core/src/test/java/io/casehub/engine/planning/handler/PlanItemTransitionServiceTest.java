@@ -264,12 +264,13 @@ class PlanItemTransitionServiceTest {
   // --- ESCALATED — non-terminal, no compound eval ---
 
   @Test
-  void escalatedTransitionEmitsEventAndContextChanged() {
+  void escalatedTransitionEmitsEventAndContextChangedButDoesNotPersist() {
     PlanItem item = PlanItem.create("worker-a", ExecutorRef.of("worker"), 0);
 
     service.transition(caseId, tenancyId, item, TaskStatus.ESCALATED, TransitionContext.standard());
 
     assertThat(item.getStatus()).isEqualTo(TaskStatus.ESCALATED);
+    verify(planItemStore, never()).updateStatus(any(), any(), any());
     verifyNoInteractions(adaptationEvaluator);
     verify(completionEvaluator, never()).evaluate(any(), any(), any(), any());
     verify(eventDispatcher).dispatch(any(CaseContextChangedEvent.class));
