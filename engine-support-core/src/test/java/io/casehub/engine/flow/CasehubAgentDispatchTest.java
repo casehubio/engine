@@ -138,6 +138,20 @@ class CasehubAgentDispatchTest {
         .hasMessageContaining("casehub:agent");
   }
 
+  @Test
+  void dispatch_cacheMiss_throwsClearError() {
+    FlowExecution execution = mock(FlowExecution.class);
+    when(execution.caseId()).thenReturn(CASE_ID);
+    when(flowExecutionRegistry.get(WORKFLOW_ID)).thenReturn(execution);
+    when(caseInstanceCache.get(CASE_ID)).thenReturn(null);
+
+    var future = dispatch.dispatch(WORKFLOW_ID, Map.of("agentId", AGENT_ID));
+
+    assertThatThrownBy(() -> future.get(2, java.util.concurrent.TimeUnit.SECONDS))
+        .hasCauseInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Case instance not found in cache");
+  }
+
   private void stubFlowContext() {
     FlowExecution execution = mock(FlowExecution.class);
     when(execution.caseId()).thenReturn(CASE_ID);

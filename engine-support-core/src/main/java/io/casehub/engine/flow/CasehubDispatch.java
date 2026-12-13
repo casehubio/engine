@@ -85,6 +85,9 @@ public class CasehubDispatch {
         execution, capability, workflowInstanceId, CaseHubEventType.WORKFLOW_STEP_DISPATCHED, null);
 
     final CaseInstance instance = caseInstanceCache.get(execution.caseId());
+    if (instance == null) {
+      throw new IllegalStateException("Case instance not found in cache: " + execution.caseId());
+    }
 
     return orchestrator
         .submit(instance, WorkRequest.of(capability, Map.of()))
@@ -119,6 +122,10 @@ public class CasehubDispatch {
       final CaseHubEventType eventType,
       final WorkResult result) {
     final CaseInstance instance = caseInstanceCache.get(execution.caseId());
+    if (instance == null) {
+      LOG.warnf("Cannot append step log — case not in cache: %s", execution.caseId());
+      return;
+    }
     final EventLog log = new EventLog();
     log.setCaseId(instance.getUuid());
     log.setWorkerId(execution.workerName());

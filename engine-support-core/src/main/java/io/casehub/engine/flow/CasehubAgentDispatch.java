@@ -103,6 +103,10 @@ public class CasehubAgentDispatch {
 
           FlowExecution execution = flowExecutionRegistry.get(workflowInstanceId);
           CaseInstance instance = caseInstanceCache.get(execution.caseId());
+          if (instance == null) {
+            throw new IllegalStateException(
+                "Case instance not found in cache: " + execution.caseId());
+          }
           String tenancyId = instance.tenancyId;
           AgentDescriptor descriptor =
               agentRegistry
