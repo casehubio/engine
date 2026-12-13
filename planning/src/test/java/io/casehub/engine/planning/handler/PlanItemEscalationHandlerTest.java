@@ -50,7 +50,17 @@ class PlanItemEscalationHandlerTest {
   @BeforeEach
   void setUp() {
     registry = new BlackboardRegistry(new NoOpPlanItemStore());
-    handler = new PlanItemEscalationHandler(registry, stateEvents);
+    var transitionService =
+        new PlanItemTransitionService(
+            new NoOpPlanItemStore(),
+            mock(io.casehub.api.spi.event.EventDispatcher.class),
+            stateEvents,
+            new CompoundCompletionEvaluator(mock(io.casehub.api.spi.event.EventDispatcher.class)),
+            java.util.Optional.empty(),
+            registry,
+            mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class),
+            java.util.Optional.empty());
+    handler = new PlanItemEscalationHandler(registry, transitionService);
     caseId = UUID.randomUUID();
     plan = (DefaultCasePlanModel) registry.getOrCreate(caseId, "test-tenant");
   }

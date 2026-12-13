@@ -79,6 +79,16 @@ class PlanItemCompletionApplierTest {
     jqEvaluator = mock(JQEvaluator.class);
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
 
+    var transitionService =
+        new io.casehub.engine.planning.handler.PlanItemTransitionService(
+            new io.casehub.engine.planning.store.NoOpPlanItemStore(),
+            eventDispatcher,
+            stateChangedEvents,
+            new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(eventDispatcher),
+            java.util.Optional.empty(),
+            registry,
+            caseInstanceRepository,
+            java.util.Optional.empty());
     applier =
         new PlanItemCompletionApplier(
             registry,
@@ -87,8 +97,8 @@ class PlanItemCompletionApplierTest {
             jqEvaluator,
             mock(BridgeResolver.class),
             caseDefinitionRegistry,
-            stateChangedEvents,
-            obsoleteEvents);
+            obsoleteEvents,
+            transitionService);
   }
 
   @Test

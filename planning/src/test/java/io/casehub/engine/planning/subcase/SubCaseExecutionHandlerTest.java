@@ -84,6 +84,17 @@ class SubCaseExecutionHandlerTest {
 
     caseInstanceCache = new CaseInstanceCacheImpl();
 
+    var transitionService =
+        new io.casehub.engine.planning.handler.PlanItemTransitionService(
+            new io.casehub.engine.planning.store.NoOpPlanItemStore(),
+            mock(io.casehub.api.spi.event.EventDispatcher.class),
+            e -> {},
+            new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(
+                mock(io.casehub.api.spi.event.EventDispatcher.class)),
+            java.util.Optional.empty(),
+            registry,
+            mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class),
+            java.util.Optional.empty());
     handler =
         new SubCaseExecutionHandler(
             caseHubRuntime,
@@ -93,7 +104,8 @@ class SubCaseExecutionHandlerTest {
             pendingWorkRegistry,
             subCaseGroupRepository,
             registry,
-            caseInstanceCache);
+            caseInstanceCache,
+            transitionService);
 
     parentCaseId = UUID.randomUUID();
     plan = (DefaultCasePlanModel) registry.getOrCreate(parentCaseId, "test-tenant");
@@ -218,6 +230,17 @@ class SubCaseExecutionHandlerTest {
 
     CaseDefinitionRegistry nullDefRegistry = mock(CaseDefinitionRegistry.class);
     when(nullDefRegistry.getCaseDefinition(any())).thenReturn(null);
+    var nullDefTransitionService =
+        new io.casehub.engine.planning.handler.PlanItemTransitionService(
+            new io.casehub.engine.planning.store.NoOpPlanItemStore(),
+            mock(io.casehub.api.spi.event.EventDispatcher.class),
+            e -> {},
+            new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(
+                mock(io.casehub.api.spi.event.EventDispatcher.class)),
+            java.util.Optional.empty(),
+            freshRegistry,
+            mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class),
+            java.util.Optional.empty());
     SubCaseExecutionHandler handlerWithNullDef =
         new SubCaseExecutionHandler(
             caseHubRuntime,
@@ -227,7 +250,8 @@ class SubCaseExecutionHandlerTest {
             mock(PendingWorkRegistry.class),
             mock(SubCaseGroupRepository.class),
             freshRegistry,
-            new CaseInstanceCacheImpl());
+            new CaseInstanceCacheImpl(),
+            nullDefTransitionService);
 
     handlerWithNullDef.onSubCaseSchedule(eventFor("spawn-child", true));
 

@@ -59,9 +59,17 @@ class WorkerRetryExhaustionHandlerTest {
   void setUp() {
     registry = new BlackboardRegistry(new NoOpPlanItemStore());
     compoundCompletionEvaluator = mock(CompoundCompletionEvaluator.class);
-    handler =
-        new WorkerRetryExhaustionHandler(
-            registry, compoundCompletionEvaluator, planItemStateChangedEvents, Optional.empty());
+    var transitionService =
+        new PlanItemTransitionService(
+            new NoOpPlanItemStore(),
+            mock(io.casehub.api.spi.event.EventDispatcher.class),
+            planItemStateChangedEvents,
+            compoundCompletionEvaluator,
+            Optional.empty(),
+            registry,
+            mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class),
+            Optional.empty());
+    handler = new WorkerRetryExhaustionHandler(registry, transitionService);
     caseId = UUID.randomUUID();
     plan = (DefaultCasePlanModel) registry.getOrCreate(caseId, "test-tenant");
   }

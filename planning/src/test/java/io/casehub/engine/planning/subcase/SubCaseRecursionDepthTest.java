@@ -77,6 +77,17 @@ class SubCaseRecursionDepthTest {
         .thenReturn(stubGroup);
     when(subCaseGroupRepository.registerChild(any(), any(), any(), any())).thenReturn(stubGroup);
 
+    var transitionService =
+        new io.casehub.engine.planning.handler.PlanItemTransitionService(
+            new io.casehub.engine.planning.store.NoOpPlanItemStore(),
+            mock(io.casehub.api.spi.event.EventDispatcher.class),
+            e -> {},
+            new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(
+                mock(io.casehub.api.spi.event.EventDispatcher.class)),
+            java.util.Optional.empty(),
+            registry,
+            mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class),
+            java.util.Optional.empty());
     handler =
         new SubCaseExecutionHandler(
             caseHubRuntime,
@@ -86,7 +97,8 @@ class SubCaseRecursionDepthTest {
             pendingWorkRegistry,
             subCaseGroupRepository,
             registry,
-            caseInstanceCache);
+            caseInstanceCache,
+            transitionService);
   }
 
   private CaseInstance buildInstance(

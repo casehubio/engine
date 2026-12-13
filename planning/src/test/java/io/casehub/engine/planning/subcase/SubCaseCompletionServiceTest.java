@@ -89,6 +89,16 @@ class SubCaseCompletionServiceTest {
 
     capturedGroupEvents.clear();
 
+    var transitionService =
+        new io.casehub.engine.planning.handler.PlanItemTransitionService(
+            new io.casehub.engine.planning.store.NoOpPlanItemStore(),
+            mockDispatcher,
+            e -> {},
+            new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(mockDispatcher),
+            java.util.Optional.empty(),
+            registry,
+            mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class),
+            java.util.Optional.empty());
     service =
         new SubCaseCompletionService(
             eventLogRepository,
@@ -101,7 +111,8 @@ class SubCaseCompletionServiceTest {
             registry,
             groupLifecycleEvents,
             mock(io.casehub.engine.common.spi.CaseDefinitionRegistry.class),
-            mock(io.casehub.api.engine.ExpressionEngineRegistry.class));
+            mock(io.casehub.api.engine.ExpressionEngineRegistry.class),
+            transitionService);
 
     parentCaseId = UUID.randomUUID();
     childCaseId = UUID.randomUUID();
@@ -190,7 +201,7 @@ class SubCaseCompletionServiceTest {
     subcaseItem.markDelegated();
     registry.indexForCompletion(parentCaseId, childCaseId.toString(), subcaseItem.id());
 
-    service.cancelPlanItemOnRejected(parentCaseId, childCaseId);
+    service.cancelPlanItemOnRejected(parentCaseId, "test-tenant", childCaseId);
 
     assertThat(subcaseItem.getStatus())
         .as("M-of-N REJECTED must cancel the SubCase PlanItem for observability")

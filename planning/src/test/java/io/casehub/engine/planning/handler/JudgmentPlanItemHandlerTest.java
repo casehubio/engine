@@ -16,6 +16,7 @@
 package io.casehub.engine.planning.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import io.casehub.api.model.Binding;
 import io.casehub.api.model.CaseDefinition;
@@ -55,9 +56,23 @@ class JudgmentPlanItemHandlerTest {
     registry = new BlackboardRegistry(new NoOpPlanItemStore());
     scheduler = new RecordingScheduler();
     capturedStateEvents.clear();
+    var transitionService =
+        new PlanItemTransitionService(
+            new NoOpPlanItemStore(),
+            mock(io.casehub.api.spi.event.EventDispatcher.class),
+            stateEvents,
+            new CompoundCompletionEvaluator(mock(io.casehub.api.spi.event.EventDispatcher.class)),
+            java.util.Optional.empty(),
+            registry,
+            mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class),
+            java.util.Optional.empty());
     handler =
         new JudgmentPlanItemHandler(
-            registry, stubDefinitionRegistry(), Optional.of(scheduler), stateEvents);
+            registry,
+            stubDefinitionRegistry(),
+            Optional.of(scheduler),
+            stateEvents,
+            transitionService);
     caseId = UUID.randomUUID();
     plan = (DefaultCasePlanModel) registry.getOrCreate(caseId, "test-tenant");
   }
