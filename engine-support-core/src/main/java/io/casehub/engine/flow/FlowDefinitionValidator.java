@@ -35,34 +35,30 @@ public final class FlowDefinitionValidator {
   private static void validateTasks(List<TaskItem> tasks, CallableDispatchRegistry registry) {
     if (tasks == null) return;
     for (TaskItem item : tasks) {
-      Task task = item.getTask();
-      if (task == null) continue;
+      validateTask(item.getTask(), registry);
+    }
+  }
 
-      if (task.getCallTask() != null && task.getCallTask().getCallFunction() != null) {
-        validateCallFunction(task.getCallTask().getCallFunction(), registry);
-      }
-      if (task.getDoTask() != null && task.getDoTask().getDo() != null) {
-        validateTasks(task.getDoTask().getDo(), registry);
-      }
-      if (task.getTryTask() != null) {
-        if (task.getTryTask().getTry() != null) {
-          validateTasks(task.getTryTask().getTry(), registry);
-        }
-      }
-      if (task.getForTask() != null && task.getForTask().getDo() != null) {
-        validateTasks(task.getForTask().getDo(), registry);
-      }
-      if (task.getForkTask() != null
-          && task.getForkTask().getFork() != null
-          && task.getForkTask().getFork().getBranches() != null) {
-        for (var branch : task.getForkTask().getFork().getBranches()) {
-          Task branchTask = branch.getTask();
-          if (branchTask != null
-              && branchTask.getCallTask() != null
-              && branchTask.getCallTask().getCallFunction() != null) {
-            validateCallFunction(branchTask.getCallTask().getCallFunction(), registry);
-          }
-        }
+  private static void validateTask(Task task, CallableDispatchRegistry registry) {
+    if (task == null) return;
+
+    if (task.getCallTask() != null && task.getCallTask().getCallFunction() != null) {
+      validateCallFunction(task.getCallTask().getCallFunction(), registry);
+    }
+    if (task.getDoTask() != null && task.getDoTask().getDo() != null) {
+      validateTasks(task.getDoTask().getDo(), registry);
+    }
+    if (task.getTryTask() != null && task.getTryTask().getTry() != null) {
+      validateTasks(task.getTryTask().getTry(), registry);
+    }
+    if (task.getForTask() != null && task.getForTask().getDo() != null) {
+      validateTasks(task.getForTask().getDo(), registry);
+    }
+    if (task.getForkTask() != null
+        && task.getForkTask().getFork() != null
+        && task.getForkTask().getFork().getBranches() != null) {
+      for (var branch : task.getForkTask().getFork().getBranches()) {
+        validateTask(branch.getTask(), registry);
       }
     }
   }

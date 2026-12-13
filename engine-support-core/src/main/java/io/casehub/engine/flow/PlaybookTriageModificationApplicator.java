@@ -82,12 +82,19 @@ public final class PlaybookTriageModificationApplicator {
             : "1.0.0";
     String suffixedVersion = baseVersion + "-" + Integer.toHexString(modHash);
 
+    Document sourceDoc = workflow.getDocument();
     Document modifiedDoc =
-        new Document()
-            .withDsl(workflow.getDocument().getDsl())
-            .withNamespace(workflow.getDocument().getNamespace())
-            .withName(workflow.getDocument().getName())
-            .withVersion(suffixedVersion);
+        sourceDoc != null
+            ? new Document()
+                .withDsl(sourceDoc.getDsl())
+                .withNamespace(sourceDoc.getNamespace())
+                .withName(sourceDoc.getName())
+                .withVersion(suffixedVersion)
+            : new Document()
+                .withDsl("1.0.0")
+                .withNamespace("casehub")
+                .withName("generated")
+                .withVersion(suffixedVersion);
 
     Workflow modified = new Workflow(modifiedDoc, modifiedTasks);
     if (workflow.getInput() != null) {
