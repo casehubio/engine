@@ -499,25 +499,24 @@ public class DefaultCasePlanModel implements CasePlanModel {
   public void promoteToCompound(String bindingName, PlanItemDefinition.Compound newCompound) {
     planLock.writeLock().lock();
     try {
-      PlanItemDefinition existing = definitions.get(bindingName);
-      if (existing == null) {
-        throw new IllegalArgumentException("No definition found for: " + bindingName);
-      }
-      if (existing instanceof PlanItemDefinition.Compound) {
-        throw new IllegalArgumentException("Definition is already a Compound: " + bindingName);
-      }
-
       String parentId = parentIndex.get(bindingName);
       if (parentId == null) {
         throw new IllegalArgumentException("No parent compound for: " + bindingName);
       }
 
-      // Remove old Primitive from all indices
-      definitions.remove(bindingName);
-      definitionStates.remove(bindingName);
-      var parentChildren = childrenIndex.get(parentId);
-      if (parentChildren != null) {
-        parentChildren.remove(bindingName);
+      PlanItemDefinition existing = definitions.get(bindingName);
+      if (existing instanceof PlanItemDefinition.Compound) {
+        throw new IllegalArgumentException("Definition is already a Compound: " + bindingName);
+      }
+
+      if (existing != null) {
+        // Primitive ID == binding name: remove the Primitive from all indices
+        definitions.remove(bindingName);
+        definitionStates.remove(bindingName);
+        var parentChildren = childrenIndex.get(parentId);
+        if (parentChildren != null) {
+          parentChildren.remove(bindingName);
+        }
       }
       parentIndex.remove(bindingName);
 

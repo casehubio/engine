@@ -60,21 +60,28 @@ public class WorkerOutcomeResolvedHandler {
               if (event.disposition() == OutcomeDisposition.EXHAUSTED
                   && event.category() instanceof io.casehub.api.model.FailureCategory.Knowledge k
                   && deeperDecompositionHandler.isPresent()) {
-                boolean decomposed =
-                    deeperDecompositionHandler
-                        .get()
-                        .tryDecompose(event.caseInstance(), plan, item, k);
-                if (decomposed) {
-                  transitionService.transition(
-                      event.caseInstance().getUuid(),
-                      event.caseInstance().tenancyId,
-                      item,
-                      TaskStatus.OBSOLETE,
-                      TransitionContext.standard());
-                  LOG.infof(
-                      "PlanItem '%s' decomposed deeper for binding '%s'",
-                      item.id(), event.bindingName());
-                  return;
+                try {
+                  boolean decomposed =
+                      deeperDecompositionHandler
+                          .get()
+                          .tryDecompose(event.caseInstance(), plan, item, k);
+                  if (decomposed) {
+                    transitionService.transition(
+                        event.caseInstance().getUuid(),
+                        event.caseInstance().tenancyId,
+                        item,
+                        TaskStatus.OBSOLETE,
+                        TransitionContext.standard());
+                    LOG.infof(
+                        "PlanItem '%s' decomposed deeper for binding '%s'",
+                        item.id(), event.bindingName());
+                    return;
+                  }
+                } catch (Exception e) {
+                  LOG.warnf(
+                      e,
+                      "Deeper decomposition threw for binding '%s' — falling through to fault",
+                      event.bindingName());
                 }
               }
 

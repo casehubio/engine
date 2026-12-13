@@ -139,4 +139,35 @@ class CasePlanModelPromoteTest {
     assertThat(oldItem).isPresent();
     assertThat(oldItem.get().getStatus()).isEqualTo(TaskStatus.OBSOLETE);
   }
+
+  @Test
+  void promoteToCompound_worksWithDecomposedPrimitive() {
+    // Engine-built compound where Primitive ID ≠ binding name
+    var compound =
+        PlanItemDefinition.Compound.builder("goal")
+            .id("goal")
+            .child(
+                new PlanItemDefinition.Primitive(
+                    "goal-step-0", "Step 0", ExecutorRef.of("capA", null), null))
+            .binding("worker-a", io.casehub.api.model.Participation.PARTICIPANT)
+            .completion(CompletionSemantics.all())
+            .build();
+    plan.registerDefinition(compound);
+
+    var subCompound =
+        PlanItemDefinition.Compound.builder("worker-a")
+            .id("worker-a")
+            .child(
+                new PlanItemDefinition.Primitive(
+                    "worker-a-sub-0", "Sub 0", ExecutorRef.of("capA1", null), null))
+            .binding("sub-binding")
+            .completion(CompletionSemantics.all())
+            .build();
+
+    plan.promoteToCompound("worker-a", subCompound);
+
+    assertThat(plan.getDefinition("worker-a")).isInstanceOf(PlanItemDefinition.Compound.class);
+    assertThat(plan.getParentOf("worker-a")).contains("goal");
+    assertThat(plan.getChildrenOf("worker-a")).contains("worker-a-sub-0");
+  }
 }
