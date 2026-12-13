@@ -19,3 +19,4 @@
 | [2026-12-13-mdp03-eleven-handlers-one-protocol.md](2026-12-13-mdp03-eleven-handlers-one-protocol.md) | 2026-12-13 | Handler migration — eleven handlers consolidated to delegate to PlanItemTransitionService |
 | [2026-12-13-mdp04-the-compound-that-couldnt-fail.md](2026-12-13-mdp04-the-compound-that-couldnt-fail.md) | 2026-12-13 | Compound completion counted wrong, cascading was scattered, replanning raced — fixed with COMPLETED-only counting, unified terminateCompound, and ReadWriteLock atomicity |
 | [2026-12-13-mdp05-the-store-the-plan-forgot.md](2026-12-13-mdp05-the-store-the-plan-forgot.md) | 2026-12-13 | Compensation sourced from evicted plan model — fix queries PlanItemStore, persists items, reaches RUNNING |
+| [2026-12-13-mdp06-the-child-that-finished-first.md](2026-12-13-mdp06-the-child-that-finished-first.md) | 2026-12-13 | Sub-case lifecycle fixes: fault propagation, SUBCASE_STARTED ordering, cache-miss fallback |
