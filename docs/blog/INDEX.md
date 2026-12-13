@@ -18,3 +18,4 @@
 | [2026-12-13-mdp01-thirteen-symptoms-one-cause.md](2026-12-13-mdp01-thirteen-symptoms-one-cause.md) | 2026-12-13 | Planning robustness: 13 audit findings traced to one structural flaw — no unified transition protocol |
 | [2026-12-13-mdp03-eleven-handlers-one-protocol.md](2026-12-13-mdp03-eleven-handlers-one-protocol.md) | 2026-12-13 | Handler migration — eleven handlers consolidated to delegate to PlanItemTransitionService |
 | [2026-12-13-mdp04-the-compound-that-couldnt-fail.md](2026-12-13-mdp04-the-compound-that-couldnt-fail.md) | 2026-12-13 | Compound completion counted wrong, cascading was scattered, replanning raced — fixed with COMPLETED-only counting, unified terminateCompound, and ReadWriteLock atomicity |
+| [2026-12-13-mdp05-the-store-the-plan-forgot.md](2026-12-13-mdp05-the-store-the-plan-forgot.md) | 2026-12-13 | Compensation sourced from evicted plan model — fix queries PlanItemStore, persists items, reaches RUNNING |
