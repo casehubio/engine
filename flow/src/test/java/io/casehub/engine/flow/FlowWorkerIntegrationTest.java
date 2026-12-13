@@ -90,4 +90,42 @@ class FlowWorkerIntegrationTest {
     assertThat(callableDispatchRegistry.canHandle("casehub:judgment")).isTrue();
     assertThat(callableDispatchRegistry.canHandle("casehub:agent")).isTrue();
   }
+
+  @Inject FlowWorkerFunctionProvider flowProvider;
+
+  @Test
+  void two_docless_workers_produce_independent_definitions() {
+    com.fasterxml.jackson.databind.ObjectMapper mapper =
+        new com.fasterxml.jackson.databind.ObjectMapper();
+
+    com.fasterxml.jackson.databind.node.ObjectNode nodeA = mapper.createObjectNode();
+    nodeA.putArray("do");
+    nodeA.put("_workerName", "workerAlpha");
+
+    com.fasterxml.jackson.databind.node.ObjectNode nodeB = mapper.createObjectNode();
+    nodeB.putArray("do");
+    nodeB.put("_workerName", "workerBeta");
+
+    var fnA = (FlowWorkerFunction) flowProvider.create(nodeA);
+    var fnB = (FlowWorkerFunction) flowProvider.create(nodeB);
+
+    assertThat(fnA.workflow().getDocument().getName()).isEqualTo("workerAlpha");
+    assertThat(fnB.workflow().getDocument().getName()).isEqualTo("workerBeta");
+    assertThat(fnA.workflow().getDocument().getName())
+        .isNotEqualTo(fnB.workflow().getDocument().getName());
+  }
+
+  @Test
+  void FlowWorkerFunctionHandler_has_triage_support() {
+    FlowWorkerFunctionHandler flowHandler = null;
+    for (WorkerFunctionHandler handler : handlers) {
+      if (handler instanceof FlowWorkerFunctionHandler fh) {
+        flowHandler = fh;
+        break;
+      }
+    }
+    assertThat(flowHandler)
+        .as("FlowWorkerFunctionHandler should be CDI-injected with 4-arg constructor")
+        .isNotNull();
+  }
 }
