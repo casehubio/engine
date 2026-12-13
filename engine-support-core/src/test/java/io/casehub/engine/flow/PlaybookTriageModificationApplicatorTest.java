@@ -228,4 +228,34 @@ class PlaybookTriageModificationApplicatorTest {
 
     assertThat(result.workflow().getUse()).isNull();
   }
+
+  @Test
+  void triage_modified_workflow_gets_distinct_document_version() {
+    Workflow base = workflow(setTask("step1"), setTask("step2"));
+    String baseVersion = base.getDocument().getVersion();
+
+    List<PlaybookTriageModification> mods =
+        List.of(new PlaybookTriageModification.SkipStep("step1"));
+    var result = PlaybookTriageModificationApplicator.apply(base, mods);
+
+    assertThat(result.workflow().getDocument().getVersion())
+        .as("Modified workflow should have a different version than the base")
+        .isNotEqualTo(baseVersion);
+    assertThat(result.workflow().getDocument().getVersion()).startsWith(baseVersion + "-");
+  }
+
+  @Test
+  void different_modifications_produce_different_versions() {
+    Workflow base = workflow(setTask("step1"), setTask("step2"));
+
+    var result1 =
+        PlaybookTriageModificationApplicator.apply(
+            base, List.of(new PlaybookTriageModification.SkipStep("step1")));
+    var result2 =
+        PlaybookTriageModificationApplicator.apply(
+            base, List.of(new PlaybookTriageModification.SkipStep("step2")));
+
+    assertThat(result1.workflow().getDocument().getVersion())
+        .isNotEqualTo(result2.workflow().getDocument().getVersion());
+  }
 }

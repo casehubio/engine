@@ -16,6 +16,7 @@
 package io.casehub.engine.flow;
 
 import io.serverlessworkflow.api.types.DoTask;
+import io.serverlessworkflow.api.types.Document;
 import io.serverlessworkflow.api.types.ForTask;
 import io.serverlessworkflow.api.types.ForkTask;
 import io.serverlessworkflow.api.types.ForkTaskConfiguration;
@@ -69,11 +70,38 @@ public final class PlaybookTriageModificationApplicator {
 
     List<TaskItem> modifiedTasks = transformTaskList(workflow.getDo(), skipSteps, replaceInputs);
 
-    Workflow modified = new Workflow(workflow.getDocument(), modifiedTasks);
-    if (workflow.getInput() != null) modified.setInput(workflow.getInput());
-    if (workflow.getUse() != null) modified.setUse(workflow.getUse());
-    if (workflow.getTimeout() != null) modified.setTimeout(workflow.getTimeout());
-    if (workflow.getOutput() != null) modified.setOutput(workflow.getOutput());
+    int modHash =
+        modifications.stream()
+            .map(Object::toString)
+            .sorted()
+            .collect(Collectors.joining(","))
+            .hashCode();
+    String baseVersion =
+        workflow.getDocument() != null && workflow.getDocument().getVersion() != null
+            ? workflow.getDocument().getVersion()
+            : "1.0.0";
+    String suffixedVersion = baseVersion + "-" + Integer.toHexString(modHash);
+
+    Document modifiedDoc =
+        new Document()
+            .withDsl(workflow.getDocument().getDsl())
+            .withNamespace(workflow.getDocument().getNamespace())
+            .withName(workflow.getDocument().getName())
+            .withVersion(suffixedVersion);
+
+    Workflow modified = new Workflow(modifiedDoc, modifiedTasks);
+    if (workflow.getInput() != null) {
+      modified.setInput(workflow.getInput());
+    }
+    if (workflow.getUse() != null) {
+      modified.setUse(workflow.getUse());
+    }
+    if (workflow.getTimeout() != null) {
+      modified.setTimeout(workflow.getTimeout());
+    }
+    if (workflow.getOutput() != null) {
+      modified.setOutput(workflow.getOutput());
+    }
 
     return new ModificationResult(modified, Map.copyOf(paramOverrides));
   }
