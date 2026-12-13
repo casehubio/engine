@@ -59,24 +59,35 @@ public class PlanItemTransitionService {
 `TransitionContext` carries:
 - `cascading` flag with parent compound ID — set by `terminateCompound` to
   suppress per-child compound eval
+- `faultDisposition` — optional `OutcomeDisposition` (REROUTE, EXHAUSTED,
+  FAULT) for → FAULTED transitions, controlling disposition-dependent effects
 - Output data, resolution metadata — passed through for event enrichment
 
 ### Post-Transition Effect Matrix
 
-| Transition    | State Event | Compound Eval | Adaptation   | CONTEXT_CHANGED |
-|---------------|:-----------:|:-------------:|:------------:|:---------------:|
-| → COMPLETED   | Yes         | Yes           | Yes (try/catch) | Yes          |
-| → FAULTED     | Yes         | Yes           | Yes (try/catch) | Yes          |
-| → CANCELLED   | Yes         | Yes           | No           | Yes             |
-| → REJECTED    | Yes         | Yes           | No           | Yes             |
-| → OBSOLETE    | Yes         | No            | No           | Yes             |
-| → ESCALATED   | Yes         | No            | No           | Yes             |
-| → SUSPENDED   | Yes         | No            | No           | Yes             |
+| Transition    | Disposition | State Event | Adaptation   | Compound Eval | CONTEXT_CHANGED |
+|---------------|-------------|:-----------:|:------------:|:-------------:|:---------------:|
+| → COMPLETED   | —           | Yes         | Yes (try/catch) | Yes        | Yes             |
+| → FAULTED     | default     | Yes         | Yes (try/catch) | Yes        | Yes             |
+| → FAULTED     | REROUTE     | Yes         | No           | No            | Yes             |
+| → FAULTED     | FAULT       | Yes         | Yes (try/catch) | Yes        | No              |
+| → CANCELLED   | —           | Yes         | No           | Yes           | Yes             |
+| → REJECTED    | —           | Yes         | No           | Yes           | Yes             |
+| → OBSOLETE    | —           | Yes         | No           | No            | Yes             |
+| → ESCALATED   | —           | Yes         | No           | No            | Yes             |
+| → SUSPENDED   | —           | Yes         | No           | No            | Yes             |
 
 **Rationale:**
 - COMPLETED and FAULTED are execution outcomes — adaptation needs both. The
   evaluator already handles `StepFailed` causes; `WorkerRetryExhaustionHandler`
   already calls adaptation on FAULTED.
+- **REROUTE** faults suppress compound eval and adaptation because a replacement
+  PlanItem is imminent — the next `select()` cycle creates a fresh PENDING item
+  via `addPlanItemIfAbsent`. Running compound eval before the replacement arrives
+  would trigger unreachability, faulting the compound prematurely.
+- **FAULT** disposition suppresses CONTEXT_CHANGED — the case is terminal, so
+  re-evaluation has no purpose. Compound eval still runs to cascade compound
+  termination.
 - CANCELLED and REJECTED are external decisions — no adaptation, but compound
   eval must check if the compound can still complete (unreachability).
 - OBSOLETE is a replanning artifact — the caller (replanning) handles compound
@@ -87,23 +98,36 @@ public class PlanItemTransitionService {
 ### Protocol Order
 
 1. CAS on PlanItem (markCompleted, markFaulted, etc.)
-2. Persist to PlanItemStore
+2. Persist to PlanItemStore — `PlanItemStore.updateStatus(planItemId, status,
+   tenancyId)`. Synchronous and blocking (PlanItemStore contract). Persist
+   failure propagates to the caller — no event fires for unpersisted state.
 3. Emit PlanItemStateChangedEvent
-4. If applicable: CompoundCompletionEvaluator.evaluate (walk parent chain)
-5. If applicable: adaptation evaluation (try/catch — failure logged, not propagated)
-6. Dispatch CONTEXT_CHANGED
+4. If applicable: adaptation evaluation (try/catch — failure logged, not
+   propagated). Adaptation runs first so it can repair the compound structure
+   (via `replaceCompound`) before unreachability evaluation faults it.
+5. If applicable: CompoundCompletionEvaluator.evaluate (walk parent chain) —
+   calls `evaluateCompletion` then `evaluateUnreachability`
+6. Dispatch CONTEXT_CHANGED (unless suppressed by disposition)
 
 CONTEXT_CHANGED fires last, after all effects are complete. This preserves the
 existing ordering (PlanItemCompletionHandler fires it at the end) and ensures
 the planning loop sees consistent state.
 
+**Ordering rationale:** Adaptation before compound eval preserves the current
+code ordering (`PlanItemCompletionHandler`, `WorkerRetryExhaustionHandler`).
+The try/catch wrapper fixes PLAN-07 (adaptation failure must not prevent
+compound evaluation). If adaptation throws, compound eval runs on the
+unmodified compound. If adaptation succeeds and replaces the compound,
+compound eval sees the new structure and correctly evaluates reachability.
+
 ### Adaptation Terminal Guard
 
-After the reorder (compound eval before adaptation), compound eval may have
-already completed the compound. The adaptation evaluator must check
-`plan.getDefinitionStatus(compoundId).isTerminal()` and skip if true. The
-adaptation generation check is not sufficient — compound completion does not
-increment the generation counter.
+The adaptation evaluator must check
+`plan.getDefinitionStatus(compoundId).isTerminal()` and skip if true. This
+handles the case where a concurrent transition has already terminated the
+compound (e.g., via `applyConcession` or `terminateCompound`). The generation
+check alone is not sufficient — compound termination by a concurrent path does
+not increment the generation counter.
 
 ### Handler Migration
 
@@ -125,8 +149,16 @@ CONTEXT_CHANGED fires so the planning loop picks it up.
 
 **Limitation:** ESCALATED is currently transient (not persisted to PlanItemStore,
 not restorable). The exit path works within a single JVM lifetime. Cross-restart
-persistence is part of PLAN-11 (plan state durability), which is not in this
-issue's scope.
+persistence is part of PLAN-11 (plan state durability — #1395), which is not in
+this issue's scope.
+
+**Binding eligibility:** ESCALATED → PENDING re-dispatch goes through the full
+`select()` gating chain: scope filtering, requires evaluation, when-guard
+evaluation, and implementation routing. If oversight resolution changes context
+such that the binding's when guard evaluates to false, the item remains PENDING
+indefinitely. This is a known limitation — a staleness detection mechanism
+(future work under #1395) would detect and fault items that remain PENDING
+beyond a configurable threshold.
 
 ### PLAN-21 Smaller Defects
 
@@ -135,10 +167,24 @@ Addressed as part of the transition service and surrounding code:
   callers no longer do `COMPLETABLE.contains` followed by `markCompleted`.
 - **Dead idempotency guard in DefaultGoalDecomposer:** fix the null
   `parentCompoundId` check so repeated decomposition is idempotent.
-- **Unbounded growth:** prune `itemsById` when items reach terminal status and
-  are no longer needed. Clean `compoundLocks` when compounds terminate.
+- **Unbounded growth:** prune `itemsById` and `agenda` entries when their
+  containing compound reaches terminal status. At compound termination:
+  `evaluateCompletion` and `hasAnyFaultedParticipant` no longer run,
+  adaptation does not fire, and compensation sources from PlanItemStore (§4a).
+  Snapshot reads from PlanItemStore for evicted items. `latestByBinding`
+  entries for the compound's scoped bindings are also removed. Clean
+  `compoundLocks` when compounds terminate.
 - **Completion index collisions:** review the workerName-keyed index; scope
   by compound if needed.
+
+**PLAN-22 interaction:** The transition service fires compound eval on every
+→ FAULTED transition (except REROUTE). Under MOfN or FirstWins semantics,
+a faulted binding is replaced by `addPlanItemIfAbsent` and retried. Each
+cycle runs compound eval, which is a no-op (unreachability not triggered
+because the replacement keeps `completedCount + liveCount >= m`). This
+matches the current `WorkerOutcomeResolvedHandler` behavior for EXHAUSTED
+disposition and is not a regression. PLAN-22 (bounded retries) is a
+separate concern tracked under #210.
 
 ---
 
@@ -200,6 +246,14 @@ different outcome (fault the compound). `CompoundCompletionEvaluator` calls
 `evaluateCompletion` first; if false, calls `evaluateUnreachability`. This
 keeps each method single-purpose.
 
+**hasAnyFaultedParticipant disposition:** Under the new counting model,
+`hasAnyFaultedParticipant` is no longer relevant on the completion path.
+If `evaluateCompletion` returns true, the threshold was met with enough
+COMPLETED items — the compound is COMPLETED unconditionally. The existing
+`hasAnyFaultedParticipant` check in `CompoundCompletionEvaluator.evaluate`
+(lines 47-52) is removed. Unreachability always produces FAULTED — there
+is no ambiguity about the target status.
+
 **Validation:** `MOfN(m)` where m > participant count is rejected at definition
 load time. The validation goes in `PlanItemDefinition.Compound.Builder` so it
 applies to all creation paths (YAML, decomposition, adaptation).
@@ -252,19 +306,40 @@ The three current callers become:
 
 ### 3a. Per-Case Plan Lock
 
-A `ReentrantLock` on `DefaultCasePlanModel` itself. Acquired by
-`replaceCompound` and `promoteToCompound`. Released after the structural swap.
+A `ReentrantReadWriteLock` on `DefaultCasePlanModel`. The write lock protects
+structural mutations; the read lock protects multi-map read sequences from
+seeing partially-updated state.
+
+**Write lock holders:** `replaceCompound`, `promoteToCompound`, and initial
+plan configuration (§3f).
+
+**Read lock holders:** `evaluateCompletion`, `hasAnyFaultedParticipant`,
+`evaluateUnreachability`, `getCompoundsByStatus`, `getAllCompounds`,
+and `CompoundCompletionEvaluator.evaluate` (which walks the parent chain
+calling the above methods). These methods read across multiple
+ConcurrentHashMaps (`definitions`, `definitionStates`, `childrenIndex`,
+`parentIndex`, `latestByBinding`) and need cross-map consistency.
+
+**No lock needed:** Single-map operations (`getPlanItem`,
+`getPlanItemByBindingName`, `addPlanItemIfAbsent`) are atomic at the
+ConcurrentHashMap key level and don't require the lock.
+
+**Downgrade safety:** `ReentrantReadWriteLock` allows a thread holding the
+write lock to also acquire the read lock (downgrade). Code paths that hold
+the write lock and call read-locked methods (e.g., `replaceCompound` followed
+by `evaluateCompletion` within the same thread) work correctly.
 
 The adaptation evaluator's flow:
 1. Build context — snapshot outside lock
 2. Evaluate trigger + meta-reasoner + revision strategy (LLM call, up to 120s)
-3. Acquire per-case plan lock
+3. Acquire per-case write lock
 4. Re-snapshot inside the lock (fixes PLAN-06 stale snapshot)
 5. Apply `replaceCompound` atomically
-6. Release lock
+6. Release write lock
 
 The existing per-compound adaptation lock stays for preventing
-double-adaptation. The per-case plan lock prevents structural corruption.
+double-adaptation. The per-case read-write lock prevents structural corruption
+and cross-map read inconsistency.
 
 Lock lifecycle: the lock is a field on `DefaultCasePlanModel`. When the case
 is evicted and the model is destroyed, the lock is garbage-collected. No
@@ -325,12 +400,23 @@ remain PENDING and are eligible for dispatch on the next `select()` cycle.
 ### 3f. Configuration Flag Timing (PLAN-17)
 
 `BlackboardRegistry.markConfigured` is called before configurers run. If a
-configurer throws, the flag is set but configuration is incomplete.
+configurer throws, the flag is set but configuration is incomplete. A
+concurrent second `select()` sees `isFirstCall = false` while the first is
+still configuring, proceeding with an unconfigured plan.
 
-Fix: call `markConfigured` after all configurers succeed. If a configurer
-throws, the case is not marked configured — next `select()` retries. If
-configuration fails on repeated `select()` calls, fault the case with
-diagnostic information about which configurer failed.
+Fix: run configuration under the per-case write lock (§3a). The flow:
+
+1. Acquire per-case write lock
+2. Check configured flag
+3. If not configured: run configurers, validate compound scoped bindings,
+   set configured flag
+4. Release write lock
+
+If a configurer throws, the flag is not set — next `select()` retries under
+the lock. If configuration fails on repeated `select()` calls, fault the
+case with diagnostic information about which configurer failed. Concurrent
+`select()` calls block on the write lock during configuration, then proceed
+with the read lock seeing fully-configured state.
 
 ---
 
@@ -372,17 +458,31 @@ receives the event and advances to the next step.
 
 ### 4d. Compensation Lifecycle
 
+**Happy path:**
+
 ```
 1. Case reaches COMPLETED
 2. External trigger calls compensate()
-3. Query PlanItemStore for COMPLETED items with compensatedBy bindings
-4. Order in reverse topological order (consumes/produces)
-5. Create compensation PlanItem for first item
-6. Dispatch → RUNNING (via normal dispatch)
-7. Worker completes → PlanItemTransitionService → COMPLETED
-8. PlanItemStateChangedEvent fires → observer advances
-9. Repeat 5-8 until all compensated
-10. Mark case COMPENSATED
+3. Case transitions COMPLETED → COMPENSATING
+4. Query PlanItemStore for COMPLETED items with compensatedBy bindings
+5. Order in reverse topological order (consumes/produces)
+6. Create compensation PlanItem for first item
+7. Dispatch → RUNNING (via normal dispatch)
+8. Worker completes → PlanItemTransitionService → COMPLETED
+9. PlanItemStateChangedEvent fires → compensation observer advances
+10. Repeat 6-9 until all compensated
+11. Case transitions COMPENSATING → COMPENSATED
+```
+
+**Failure path:**
+
+```
+7a. Worker faults → PlanItemTransitionService → FAULTED
+8a. PlanItemStateChangedEvent fires → compensation observer receives
+9a. Case transitions COMPENSATING → COMPENSATION_FAULTED
+10a. Compensation may be retried — compensate() accepts
+     COMPENSATION_FAULTED as an entry state, resuming from
+     the first uncompensated item
 ```
 
 ---
@@ -407,13 +507,14 @@ receives the event and advances to the next step.
 
 ## Out of Scope
 
-- **PLAN-11 (plan state durability):** ESCALATED persistence requires
+- **PLAN-11 (plan state durability) — #1395:** ESCALATED persistence requires
   PlanItemStore changes. The exit path works within a single JVM lifetime.
-- **Worker cancellation signals:** When terminateCompound cancels RUNNING
-  items, the worker continues until timeout. Worker-level cancellation is a
-  future improvement.
-- **Spring compensation:** The CDI-based compensation observer is Quarkus-only.
-  Spring parity is tracked separately.
+  Tracked under Phase 3 (#1380).
+- **Worker cancellation signals — #1438:** When terminateCompound cancels
+  RUNNING items, the worker continues until timeout. Worker-level cancellation
+  is a future improvement. Tracked under #210.
+- **Spring compensation (PLAN-04) — #1439:** The CDI-based compensation
+  observer is Quarkus-only. Spring parity tracked under Phase 8 (#1385).
 
 ## References
 
