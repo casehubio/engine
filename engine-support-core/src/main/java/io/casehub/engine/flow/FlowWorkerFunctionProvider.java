@@ -35,6 +35,15 @@ import io.serverlessworkflow.api.types.Workflow;
 public class FlowWorkerFunctionProvider implements WorkerFunctionProvider {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
+  private CallableDispatchRegistry callableDispatchRegistry;
+
+  @jakarta.inject.Inject
+  void setCallableDispatchRegistry(
+      jakarta.enterprise.inject.Instance<CallableDispatchRegistry> registry) {
+    if (registry.isResolvable()) {
+      this.callableDispatchRegistry = registry.get();
+    }
+  }
 
   @Override
   public boolean handles(final JsonNode rawWorkerNode) {
@@ -69,6 +78,9 @@ public class FlowWorkerFunctionProvider implements WorkerFunctionProvider {
       final Workflow workflow =
           WorkflowReader.readWorkflowFromString(
               MAPPER.writeValueAsString(workflowFields), WorkflowFormat.YAML);
+      if (callableDispatchRegistry != null) {
+        FlowDefinitionValidator.validate(workflow, callableDispatchRegistry);
+      }
       return new FlowWorkerFunction(workflow);
     } catch (final Exception e) {
       throw new IllegalArgumentException("Failed to parse workflow definition from YAML", e);

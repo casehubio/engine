@@ -52,9 +52,13 @@ public class AgentTaskBindingResolver {
       defaultValue = "true")
   boolean strict;
 
-  void onStart(@Observes @Priority(2700) StartupEvent event) {
-    validate();
-  }
+    void onStart(@Observes @Priority(2700) StartupEvent event) {
+        try {
+            validate();
+        } catch (Exception e) {
+            LOG.warnf(e, "AgentTaskBindingResolver failed — continuing startup");
+        }
+    }
 
   ValidationResult validate() {
     String tenancyId = currentPrincipal.tenancyId();
