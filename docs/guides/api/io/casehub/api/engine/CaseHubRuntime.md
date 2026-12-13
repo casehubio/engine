@@ -284,6 +284,16 @@ specified duration.
 - `parentCaseId` (`java.util.UUID`)
 - `propagationContext` (`io.casehub.api.context.PropagationContext`)
 
+### `public abstract java.util.UUID startCase(io.casehub.api.model.CaseDefinition definition, java.lang.Object inputData, java.util.UUID caseId, java.util.UUID parentCaseId, io.casehub.api.context.PropagationContext propagationContext)`
+
+#### Parameters
+
+- `definition` (`io.casehub.api.model.CaseDefinition`)
+- `inputData` (`java.lang.Object`)
+- `caseId` (`java.util.UUID`)
+- `parentCaseId` (`java.util.UUID`)
+- `propagationContext` (`io.casehub.api.context.PropagationContext`)
+
 ### `public abstract void suspendCase(java.util.UUID caseId)`
 
 Suspends a running case. No new workers will fire while the case is suspended.
