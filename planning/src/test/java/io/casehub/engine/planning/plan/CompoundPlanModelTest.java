@@ -102,74 +102,95 @@ class CompoundPlanModelTest {
   }
 
   @Test
-  void evaluateCompletion_all_returns_true_when_all_terminal() {
-    var child1 = primitive("c1");
-    var child2 = primitive("c2");
-    var parent = compound("parent", List.of(child1, child2));
+  void evaluateCompletion_all_returns_true_when_all_completed() {
+    var parent =
+        new PlanItemDefinition.Compound(
+            "parent",
+            "parent",
+            List.of(),
+            null,
+            CompletionSemantics.all(),
+            DispatchMode.ORCHESTRATED,
+            null,
+            null,
+            false,
+            java.util.Map.of(
+                "c1", io.casehub.api.model.Participation.PARTICIPANT,
+                "c2", io.casehub.api.model.Participation.PARTICIPANT));
     var model = model();
     model.registerDefinition(parent);
 
     assertThat(model.evaluateCompletion("parent")).isFalse();
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    PlanItem pi1 = PlanItem.create("c1", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi1);
+    pi1.markRunning();
+    pi1.markCompleted();
     assertThat(model.evaluateCompletion("parent")).isFalse();
 
-    model.tryDefinitionTransition("c2", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c2", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    PlanItem pi2 = PlanItem.create("c2", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi2);
+    pi2.markRunning();
+    pi2.markCompleted();
     assertThat(model.evaluateCompletion("parent")).isTrue();
   }
 
   @Test
   void evaluateCompletion_m_of_n() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var c3 = primitive("c3");
     var parent =
         new PlanItemDefinition.Compound(
             "parent",
             "parent",
-            List.of(c1, c2, c3),
+            List.of(),
             null,
             CompletionSemantics.mOfN(2),
             DispatchMode.ORCHESTRATED,
             null,
             null,
             false,
-            java.util.Map.of());
+            java.util.Map.of(
+                "c1", io.casehub.api.model.Participation.PARTICIPANT,
+                "c2", io.casehub.api.model.Participation.PARTICIPANT,
+                "c3", io.casehub.api.model.Participation.PARTICIPANT));
     var model = model();
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    PlanItem pi1 = PlanItem.create("c1", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi1);
+    pi1.markRunning();
+    pi1.markCompleted();
     assertThat(model.evaluateCompletion("parent")).isFalse();
 
-    model.tryDefinitionTransition("c2", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c2", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    PlanItem pi2 = PlanItem.create("c2", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi2);
+    pi2.markRunning();
+    pi2.markCompleted();
     assertThat(model.evaluateCompletion("parent")).isTrue();
   }
 
   @Test
   void evaluateCompletion_first_wins() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
     var parent =
         new PlanItemDefinition.Compound(
             "parent",
             "parent",
-            List.of(c1, c2),
+            List.of(),
             null,
             CompletionSemantics.firstWins(),
             DispatchMode.ORCHESTRATED,
             null,
             null,
             false,
-            java.util.Map.of());
+            java.util.Map.of(
+                "c1", io.casehub.api.model.Participation.PARTICIPANT,
+                "c2", io.casehub.api.model.Participation.PARTICIPANT));
     var model = model();
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    PlanItem pi1 = PlanItem.create("c1", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi1);
+    pi1.markRunning();
+    pi1.markCompleted();
     assertThat(model.evaluateCompletion("parent")).isTrue();
   }
 
@@ -188,32 +209,66 @@ class CompoundPlanModelTest {
   }
 
   @Test
-  void evaluateCompletion_faulted_children_count_as_terminal() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var parent = compound("parent", List.of(c1, c2));
+  void evaluateCompletion_faulted_does_not_count_as_completed() {
+    var parent =
+        new PlanItemDefinition.Compound(
+            "parent",
+            "parent",
+            List.of(),
+            null,
+            CompletionSemantics.all(),
+            DispatchMode.ORCHESTRATED,
+            null,
+            null,
+            false,
+            java.util.Map.of(
+                "c1", io.casehub.api.model.Participation.PARTICIPANT,
+                "c2", io.casehub.api.model.Participation.PARTICIPANT));
     var model = model();
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
-    model.tryDefinitionTransition("c2", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c2", TaskStatus.RUNNING, TaskStatus.FAULTED);
-    assertThat(model.evaluateCompletion("parent")).isTrue();
+    PlanItem pi1 = PlanItem.create("c1", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi1);
+    pi1.markRunning();
+    pi1.markCompleted();
+
+    PlanItem pi2 = PlanItem.create("c2", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi2);
+    pi2.markRunning();
+    pi2.markFaulted();
+
+    assertThat(model.evaluateCompletion("parent")).isFalse();
   }
 
   @Test
-  void evaluateCompletion_cancelled_children_count_as_terminal() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var parent = compound("parent", List.of(c1, c2));
+  void evaluateCompletion_cancelled_does_not_count_as_completed() {
+    var parent =
+        new PlanItemDefinition.Compound(
+            "parent",
+            "parent",
+            List.of(),
+            null,
+            CompletionSemantics.all(),
+            DispatchMode.ORCHESTRATED,
+            null,
+            null,
+            false,
+            java.util.Map.of(
+                "c1", io.casehub.api.model.Participation.PARTICIPANT,
+                "c2", io.casehub.api.model.Participation.PARTICIPANT));
     var model = model();
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
-    model.tryDefinitionTransition("c2", TaskStatus.PENDING, TaskStatus.CANCELLED);
-    assertThat(model.evaluateCompletion("parent")).isTrue();
+    PlanItem pi1 = PlanItem.create("c1", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi1);
+    pi1.markRunning();
+    pi1.markCompleted();
+
+    PlanItem pi2 = PlanItem.create("c2", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi2);
+    pi2.markCancelled();
+
+    assertThat(model.evaluateCompletion("parent")).isFalse();
   }
 
   @Test
@@ -242,34 +297,40 @@ class CompoundPlanModelTest {
 
   @Test
   void evaluateCompletion_m_of_n_boundary() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var c3 = primitive("c3");
     var parent =
         new PlanItemDefinition.Compound(
             "parent",
             "parent",
-            List.of(c1, c2, c3),
+            List.of(),
             null,
             CompletionSemantics.mOfN(2),
             DispatchMode.ORCHESTRATED,
             null,
             null,
             false,
-            java.util.Map.of());
+            java.util.Map.of(
+                "c1", io.casehub.api.model.Participation.PARTICIPANT,
+                "c2", io.casehub.api.model.Participation.PARTICIPANT,
+                "c3", io.casehub.api.model.Participation.PARTICIPANT));
     var model = model();
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    PlanItem pi1 = PlanItem.create("c1", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi1);
+    pi1.markRunning();
+    pi1.markCompleted();
     assertThat(model.evaluateCompletion("parent")).isFalse();
 
-    model.tryDefinitionTransition("c2", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c2", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    PlanItem pi2 = PlanItem.create("c2", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi2);
+    pi2.markRunning();
+    pi2.markCompleted();
     assertThat(model.evaluateCompletion("parent")).isTrue();
 
-    model.tryDefinitionTransition("c3", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c3", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    PlanItem pi3 = PlanItem.create("c3", ExecutorRef.of("worker"), 0);
+    model.addPlanItem(pi3);
+    pi3.markRunning();
+    pi3.markCompleted();
     assertThat(model.evaluateCompletion("parent")).isTrue();
   }
 

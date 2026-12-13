@@ -217,7 +217,7 @@ class DefaultPlanAdaptationEvaluatorTest {
   }
 
   @Test
-  void leavesRunningPlanItemsUntouched() {
+  void replaceCompound_obsoletes_running_items_in_displaced_bindings() {
     registerCompoundWithBinding("goal", "cap-a", "cap-b");
     addCompletedPlanItem("cap-a");
     var runningItem = addRunningPlanItem("cap-b");
@@ -226,9 +226,7 @@ class DefaultPlanAdaptationEvaluatorTest {
 
     evaluator.evaluateAdaptation(caseId, TENANT, "cap-a", TaskStatus.COMPLETED);
 
-    verify(planItemStore, never())
-        .updateStatus(eq(runningItem.id()), eq(TaskStatus.OBSOLETE), anyString());
-    assertThat(runningItem.getStatus()).isEqualTo(TaskStatus.RUNNING);
+    assertThat(runningItem.getStatus()).isEqualTo(TaskStatus.OBSOLETE);
   }
 
   @Test
