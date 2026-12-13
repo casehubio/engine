@@ -18,7 +18,9 @@ package io.casehub.engine.planning.plan;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.casehub.api.model.ExecutorRef;
+import io.casehub.api.model.Participation;
 import io.casehub.api.model.TaskStatus;
+import io.casehub.engine.planning.plan.PlanItemDefinition.Primitive;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -337,6 +339,228 @@ class DefaultCasePlanModelTest {
   @Test
   void findPlanItemByBindingName_emptyForUnknown() {
     assertThat(plan.findPlanItemByBindingName("unknown")).isEmpty();
+  }
+
+  // --- evaluateCompletion fixes ---
+
+  @Test
+  void evaluateCompletion_excludesPrimitiveChildren() {
+    var compound =
+        PlanItemDefinition.Compound.builder("compound")
+            .id("c1")
+            .child(new Primitive("p1", "step", ExecutorRef.of("internal"), null))
+            .binding("worker-a", Participation.PARTICIPANT)
+            .completion(CompletionSemantics.all())
+            .build();
+    plan.registerDefinition(compound);
+    plan.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
+    PlanItem item = PlanItem.create("worker-a", ExecutorRef.of("worker-a"), 0);
+    plan.addPlanItem(item);
+    item.markRunning();
+    item.markCompleted();
+
+    assertThat(plan.evaluateCompletion("c1"))
+        .as("Primitive children must not block completion — only scoped bindings count")
+        .isTrue();
+  }
+
+  @Test
+  void evaluateCompletion_mOfN_countsOnlyCompleted() {
+    var compound =
+        PlanItemDefinition.Compound.builder("compound")
+            .id("c1")
+            .binding("worker-a", Participation.PARTICIPANT)
+            .binding("worker-b", Participation.PARTICIPANT)
+            .completion(CompletionSemantics.mOfN(1))
+            .build();
+    plan.registerDefinition(compound);
+    plan.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
+
+    PlanItem faulted = PlanItem.create("worker-a", ExecutorRef.of("worker-a"), 0);
+    plan.addPlanItem(faulted);
+    faulted.markFaulted();
+
+    assertThat(plan.evaluateCompletion("c1"))
+        .as("MOfN must count only COMPLETED, not any terminal — FAULTED should not satisfy m=1")
+        .isFalse();
+  }
+
+  @Test
+  void evaluateCompletion_firstWins_doesNotCompleteOnFault() {
+    var compound =
+        PlanItemDefinition.Compound.builder("compound")
+            .id("c1")
+            .binding("worker-a", Participation.PARTICIPANT)
+            .completion(CompletionSemantics.firstWins())
+            .build();
+    plan.registerDefinition(compound);
+    plan.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
+
+    PlanItem faulted = PlanItem.create("worker-a", ExecutorRef.of("worker-a"), 0);
+    plan.addPlanItem(faulted);
+    faulted.markFaulted();
+
+    assertThat(plan.evaluateCompletion("c1"))
+        .as("FirstWins must count only COMPLETED — FAULTED should not trigger completion")
+        .isFalse();
+  }
+
+  @Test
+  void evaluateCompletion_all_countsOnlyCompleted() {
+    var compound =
+        PlanItemDefinition.Compound.builder("compound")
+            .id("c1")
+            .binding("worker-a", Participation.PARTICIPANT)
+            .binding("worker-b", Participation.PARTICIPANT)
+            .completion(CompletionSemantics.all())
+            .build();
+    plan.registerDefinition(compound);
+    plan.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
+
+    PlanItem completed = PlanItem.create("worker-a", ExecutorRef.of("worker-a"), 0);
+    plan.addPlanItem(completed);
+    completed.markRunning();
+    completed.markCompleted();
+
+    PlanItem faulted = PlanItem.create("worker-b", ExecutorRef.of("worker-b"), 0);
+    plan.addPlanItem(faulted);
+    faulted.markFaulted();
+
+    assertThat(plan.evaluateCompletion("c1"))
+        .as("All semantics must require all COMPLETED — one FAULTED means not complete")
+        .isFalse();
+  }
+
+  // --- evaluateUnreachability ---
+
+  @Test
+  void evaluateUnreachability_all_unreachableWhenAnyParticipantFaulted() {
+    var compound =
+        PlanItemDefinition.Compound.builder("compound")
+            .id("c1")
+            .binding("worker-a", Participation.PARTICIPANT)
+            .binding("worker-b", Participation.PARTICIPANT)
+            .completion(CompletionSemantics.all())
+            .build();
+    plan.registerDefinition(compound);
+    plan.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
+
+    PlanItem faulted = PlanItem.create("worker-a", ExecutorRef.of("worker-a"), 0);
+    plan.addPlanItem(faulted);
+    faulted.markFaulted();
+
+    assertThat(plan.evaluateUnreachability("c1"))
+        .as("All semantics: any terminal non-COMPLETED participant makes completion unreachable")
+        .isTrue();
+  }
+
+  @Test
+  void evaluateUnreachability_mOfN_unreachableWhenRemainingCantReachM() {
+    var compound =
+        PlanItemDefinition.Compound.builder("compound")
+            .id("c1")
+            .binding("worker-a", Participation.PARTICIPANT)
+            .binding("worker-b", Participation.PARTICIPANT)
+            .binding("worker-c", Participation.PARTICIPANT)
+            .completion(CompletionSemantics.mOfN(2))
+            .build();
+    plan.registerDefinition(compound);
+    plan.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
+
+    PlanItem completed = PlanItem.create("worker-a", ExecutorRef.of("worker-a"), 0);
+    plan.addPlanItem(completed);
+    completed.markRunning();
+    completed.markCompleted();
+
+    PlanItem faultedB = PlanItem.create("worker-b", ExecutorRef.of("worker-b"), 0);
+    plan.addPlanItem(faultedB);
+    faultedB.markFaulted();
+
+    PlanItem faultedC = PlanItem.create("worker-c", ExecutorRef.of("worker-c"), 0);
+    plan.addPlanItem(faultedC);
+    faultedC.markFaulted();
+
+    assertThat(plan.evaluateUnreachability("c1"))
+        .as("MOfN(2): completedCount(1) + liveCount(0) < m(2) → unreachable")
+        .isTrue();
+  }
+
+  @Test
+  void evaluateUnreachability_firstWins_unreachableWhenAllTerminalNoneCompleted() {
+    var compound =
+        PlanItemDefinition.Compound.builder("compound")
+            .id("c1")
+            .binding("worker-a", Participation.PARTICIPANT)
+            .binding("worker-b", Participation.PARTICIPANT)
+            .completion(CompletionSemantics.firstWins())
+            .build();
+    plan.registerDefinition(compound);
+    plan.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
+
+    PlanItem faulted = PlanItem.create("worker-a", ExecutorRef.of("worker-a"), 0);
+    plan.addPlanItem(faulted);
+    faulted.markFaulted();
+
+    PlanItem cancelled = PlanItem.create("worker-b", ExecutorRef.of("worker-b"), 0);
+    plan.addPlanItem(cancelled);
+    cancelled.markCancelled();
+
+    assertThat(plan.evaluateUnreachability("c1"))
+        .as("FirstWins: all terminal, none COMPLETED → unreachable")
+        .isTrue();
+  }
+
+  @Test
+  void evaluateUnreachability_mOfN_notUnreachableWhenStillPossible() {
+    var compound =
+        PlanItemDefinition.Compound.builder("compound")
+            .id("c1")
+            .binding("worker-a", Participation.PARTICIPANT)
+            .binding("worker-b", Participation.PARTICIPANT)
+            .binding("worker-c", Participation.PARTICIPANT)
+            .completion(CompletionSemantics.mOfN(2))
+            .build();
+    plan.registerDefinition(compound);
+    plan.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
+
+    PlanItem completed = PlanItem.create("worker-a", ExecutorRef.of("worker-a"), 0);
+    plan.addPlanItem(completed);
+    completed.markRunning();
+    completed.markCompleted();
+
+    PlanItem faulted = PlanItem.create("worker-b", ExecutorRef.of("worker-b"), 0);
+    plan.addPlanItem(faulted);
+    faulted.markFaulted();
+
+    PlanItem running = PlanItem.create("worker-c", ExecutorRef.of("worker-c"), 0);
+    plan.addPlanItem(running);
+    running.markRunning();
+
+    assertThat(plan.evaluateUnreachability("c1"))
+        .as("MOfN(2): completedCount(1) + liveCount(1) >= m(2) → still reachable")
+        .isFalse();
+  }
+
+  @Test
+  void evaluateUnreachability_structuralChild_faultedCompoundMakesAllUnreachable() {
+    var inner =
+        PlanItemDefinition.Compound.builder("inner-compound")
+            .id("inner")
+            .completion(CompletionSemantics.all())
+            .build();
+    var outer =
+        PlanItemDefinition.Compound.builder("outer-compound")
+            .id("outer")
+            .child(inner)
+            .completion(CompletionSemantics.all())
+            .build();
+    plan.registerDefinition(outer);
+    plan.tryDefinitionTransition("inner", TaskStatus.PENDING, TaskStatus.RUNNING);
+    plan.tryDefinitionTransition("inner", TaskStatus.RUNNING, TaskStatus.FAULTED);
+
+    assertThat(plan.evaluateUnreachability("outer"))
+        .as("All semantics: a FAULTED structural Compound child makes the parent unreachable")
+        .isTrue();
   }
 
   // ---------------------------------------------------------------------------

@@ -39,24 +39,23 @@ public class CompoundCompletionEvaluator {
       if (plan.getDefinitionStatus(parentId).isTerminal()) {
         return;
       }
-      if (!plan.evaluateCompletion(parentId)) {
+
+      io.casehub.api.model.TaskStatus targetStatus;
+      if (plan.evaluateCompletion(parentId)) {
+        targetStatus = io.casehub.api.model.TaskStatus.COMPLETED;
+      } else if (plan.evaluateUnreachability(parentId)) {
+        targetStatus = io.casehub.api.model.TaskStatus.FAULTED;
+      } else {
         return;
       }
 
       io.casehub.engine.planning.plan.PlanItemDefinition def = plan.getDefinition(parentId);
-      io.casehub.api.model.TaskStatus targetStatus = io.casehub.api.model.TaskStatus.COMPLETED;
-      if (def instanceof io.casehub.engine.planning.plan.PlanItemDefinition.Compound c
-          && c.completion() instanceof io.casehub.engine.planning.plan.CompletionSemantics.All
-          && plan.hasAnyFaultedParticipant(parentId)) {
-        targetStatus = io.casehub.api.model.TaskStatus.FAULTED;
-      }
-
       plan.tryDefinitionTransition(parentId, plan.getDefinitionStatus(parentId), targetStatus);
 
       String name = def != null ? def.name() : parentId;
       java.util.Set<String> scopedBindings =
-          (def instanceof io.casehub.engine.planning.plan.PlanItemDefinition.Compound c2)
-              ? c2.scopedBindings().keySet()
+          (def instanceof io.casehub.engine.planning.plan.PlanItemDefinition.Compound c)
+              ? c.scopedBindings().keySet()
               : java.util.Set.of();
 
       eventDispatcher.dispatch(

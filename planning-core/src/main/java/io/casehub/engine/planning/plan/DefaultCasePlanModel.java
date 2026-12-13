@@ -292,30 +292,95 @@ public class DefaultCasePlanModel implements CasePlanModel {
             .map(java.util.Map.Entry::getKey)
             .collect(java.util.stream.Collectors.toSet());
 
-    if (children.isEmpty() && participantBindings.isEmpty()) {
+    // Structural children: only Compound definitions count (Primitives are templates, not
+    // executable)
+    java.util.List<String> compoundChildren =
+        children.stream()
+            .filter(childId -> definitions.get(childId) instanceof PlanItemDefinition.Compound)
+            .toList();
+
+    if (compoundChildren.isEmpty() && participantBindings.isEmpty()) {
       return false;
     }
 
-    long structuralTerminal =
-        children.stream().map(this::getDefinitionStatus).filter(TaskStatus::isTerminal).count();
+    long structuralCompleted =
+        compoundChildren.stream()
+            .map(this::getDefinitionStatus)
+            .filter(s -> s == TaskStatus.COMPLETED)
+            .count();
 
-    long scopedTerminal =
+    long scopedCompleted =
         participantBindings.stream()
             .map(
                 bindingName -> {
                   PlanItem pi = latestByBinding.get(bindingName);
                   return pi != null ? pi.getStatus() : TaskStatus.PENDING;
                 })
-            .filter(TaskStatus::isTerminal)
+            .filter(s -> s == TaskStatus.COMPLETED)
             .count();
 
-    long totalTerminal = structuralTerminal + scopedTerminal;
-    long totalCount = children.size() + participantBindings.size();
+    long totalCompleted = structuralCompleted + scopedCompleted;
+    long totalCount = compoundChildren.size() + participantBindings.size();
 
     return switch (compound.completion()) {
-      case CompletionSemantics.All ignored -> totalTerminal == totalCount;
-      case CompletionSemantics.MOfN mOfN -> totalTerminal >= mOfN.m();
-      case CompletionSemantics.FirstWins ignored -> totalTerminal >= 1;
+      case CompletionSemantics.All ignored -> totalCompleted == totalCount;
+      case CompletionSemantics.MOfN mOfN -> totalCompleted >= mOfN.m();
+      case CompletionSemantics.FirstWins ignored -> totalCompleted >= 1;
+    };
+  }
+
+  @Override
+  public boolean evaluateUnreachability(String compoundId) {
+    PlanItemDefinition def = definitions.get(compoundId);
+    if (!(def instanceof PlanItemDefinition.Compound compound)) {
+      return false;
+    }
+    java.util.Set<String> children = getChildrenOf(compoundId);
+    java.util.Map<String, io.casehub.api.model.Participation> scoped = compound.scopedBindings();
+
+    java.util.Set<String> participantBindings =
+        scoped.entrySet().stream()
+            .filter(e -> e.getValue() == io.casehub.api.model.Participation.PARTICIPANT)
+            .map(java.util.Map.Entry::getKey)
+            .collect(java.util.stream.Collectors.toSet());
+
+    // Structural children: only Compound definitions count
+    java.util.List<String> compoundChildren =
+        children.stream()
+            .filter(childId -> definitions.get(childId) instanceof PlanItemDefinition.Compound)
+            .toList();
+
+    long structuralCompleted = 0;
+    long structuralLive = 0;
+    for (String childId : compoundChildren) {
+      TaskStatus status = getDefinitionStatus(childId);
+      if (status == TaskStatus.COMPLETED) {
+        structuralCompleted++;
+      } else if (!status.isTerminal()) {
+        structuralLive++;
+      }
+    }
+
+    long scopedCompleted = 0;
+    long scopedLive = 0;
+    for (String bindingName : participantBindings) {
+      PlanItem pi = latestByBinding.get(bindingName);
+      TaskStatus status = pi != null ? pi.getStatus() : TaskStatus.PENDING;
+      if (status == TaskStatus.COMPLETED) {
+        scopedCompleted++;
+      } else if (!status.isTerminal()) {
+        scopedLive++;
+      }
+    }
+
+    long totalCompleted = structuralCompleted + scopedCompleted;
+    long totalLive = structuralLive + scopedLive;
+    long totalCount = compoundChildren.size() + participantBindings.size();
+
+    return switch (compound.completion()) {
+      case CompletionSemantics.All ignored -> (totalCompleted + totalLive) < totalCount;
+      case CompletionSemantics.MOfN mOfN -> (totalCompleted + totalLive) < mOfN.m();
+      case CompletionSemantics.FirstWins ignored -> totalLive == 0 && totalCompleted == 0;
     };
   }
 

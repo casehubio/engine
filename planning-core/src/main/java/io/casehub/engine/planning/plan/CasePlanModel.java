@@ -143,6 +143,10 @@ public interface CasePlanModel {
     return false;
   }
 
+  default boolean evaluateUnreachability(String compoundId) {
+    return false;
+  }
+
   default PlanItemDefinition getDefinition(String planItemId) {
     return null;
   }

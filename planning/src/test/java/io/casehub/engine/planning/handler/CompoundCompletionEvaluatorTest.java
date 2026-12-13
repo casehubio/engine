@@ -28,7 +28,6 @@ import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.CompoundCompletedEvent;
 import io.casehub.engine.planning.plan.CompletionSemantics;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
-import io.casehub.engine.planning.plan.DispatchMode;
 import io.casehub.engine.planning.plan.PlanItemDefinition;
 import java.util.List;
 import java.util.UUID;
@@ -53,28 +52,42 @@ class CompoundCompletionEvaluatorTest {
     return new PlanItemDefinition.Primitive(id, id, ExecutorRef.of("worker"), null);
   }
 
-  private PlanItemDefinition.Compound compound(
-      String id, List<PlanItemDefinition> children, CompletionSemantics semantics) {
-    return new PlanItemDefinition.Compound(
-        id,
-        id,
-        children,
-        null,
-        semantics,
-        DispatchMode.ORCHESTRATED,
-        null,
-        null,
-        false,
-        java.util.Map.of());
+  private PlanItemDefinition.Compound compoundWithBindings(
+      String id, List<String> bindingNames, CompletionSemantics semantics) {
+    var builder = PlanItemDefinition.Compound.builder(id).id(id).completion(semantics);
+    for (String name : bindingNames) {
+      builder.child(primitive(name));
+      builder.binding(name, io.casehub.api.model.Participation.PARTICIPANT);
+    }
+    return builder.build();
+  }
+
+  private io.casehub.engine.planning.plan.PlanItem addCompletedItem(
+      DefaultCasePlanModel model, String bindingName) {
+    var item =
+        io.casehub.engine.planning.plan.PlanItem.create(
+            bindingName, ExecutorRef.of("w-" + bindingName), 0);
+    model.addPlanItem(item);
+    item.markRunning();
+    item.markCompleted();
+    return item;
+  }
+
+  private io.casehub.engine.planning.plan.PlanItem addFaultedItem(
+      DefaultCasePlanModel model, String bindingName) {
+    var item =
+        io.casehub.engine.planning.plan.PlanItem.create(
+            bindingName, ExecutorRef.of("w-" + bindingName), 0);
+    model.addPlanItem(item);
+    item.markFaulted();
+    return item;
   }
 
   // ── ALL semantics ─────────────────────────────────────────────────────────
 
   @Test
-  void all_semantics_not_complete_when_children_pending() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var parent = compound("parent", List.of(c1, c2), CompletionSemantics.all());
+  void all_semantics_not_complete_when_bindings_pending() {
+    var parent = compoundWithBindings("parent", List.of("c1", "c2"), CompletionSemantics.all());
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(parent);
 
@@ -83,17 +96,13 @@ class CompoundCompletionEvaluatorTest {
   }
 
   @Test
-  void all_semantics_completes_when_all_children_terminal() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var parent = compound("parent", List.of(c1, c2), CompletionSemantics.all());
+  void all_semantics_completes_when_all_bindings_completed() {
+    var parent = compoundWithBindings("parent", List.of("c1", "c2"), CompletionSemantics.all());
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
-    model.tryDefinitionTransition("c2", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c2", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    addCompletedItem(model, "c1");
+    addCompletedItem(model, "c2");
 
     evaluator.evaluate(caseId, "tenant-1", model, "c2");
 
@@ -103,55 +112,48 @@ class CompoundCompletionEvaluatorTest {
   }
 
   @Test
-  void all_semantics_faulted_child_counts_as_terminal() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var parent = compound("parent", List.of(c1, c2), CompletionSemantics.all());
+  void all_semantics_faulted_binding_triggers_unreachability() {
+    var parent = compoundWithBindings("parent", List.of("c1", "c2"), CompletionSemantics.all());
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
-    model.tryDefinitionTransition("c2", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c2", TaskStatus.RUNNING, TaskStatus.FAULTED);
+    addCompletedItem(model, "c1");
+    addFaultedItem(model, "c2");
 
     evaluator.evaluate(caseId, "tenant-1", model, "c2");
-    verify(eventDispatcher).dispatch(any());
+
+    var captor = ArgumentCaptor.forClass(CompoundCompletedEvent.class);
+    verify(eventDispatcher).dispatch(captor.capture());
+    assertThat(captor.getValue().compoundId()).isEqualTo("parent");
+    assertThat(model.getDefinitionStatus("parent")).isEqualTo(TaskStatus.FAULTED);
   }
 
   // ── M_OF_N semantics ──────────────────────────────────────────────────────
 
   @Test
   void m_of_n_completes_at_threshold() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var c3 = primitive("c3");
-    var parent = compound("parent", List.of(c1, c2, c3), CompletionSemantics.mOfN(2));
+    var parent =
+        compoundWithBindings("parent", List.of("c1", "c2", "c3"), CompletionSemantics.mOfN(2));
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    addCompletedItem(model, "c1");
     evaluator.evaluate(caseId, "tenant-1", model, "c1");
     verify(eventDispatcher, never()).dispatch(any());
 
-    model.tryDefinitionTransition("c2", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c2", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    addCompletedItem(model, "c2");
     evaluator.evaluate(caseId, "tenant-1", model, "c2");
     verify(eventDispatcher).dispatch(any());
   }
 
   @Test
   void m_of_n_does_not_fire_below_threshold() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var c3 = primitive("c3");
-    var parent = compound("parent", List.of(c1, c2, c3), CompletionSemantics.mOfN(2));
+    var parent =
+        compoundWithBindings("parent", List.of("c1", "c2", "c3"), CompletionSemantics.mOfN(2));
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    addCompletedItem(model, "c1");
     evaluator.evaluate(caseId, "tenant-1", model, "c1");
     verify(eventDispatcher, never()).dispatch(any());
   }
@@ -159,15 +161,13 @@ class CompoundCompletionEvaluatorTest {
   // ── FIRST_WINS semantics ──────────────────────────────────────────────────
 
   @Test
-  void first_wins_completes_on_first_terminal() {
-    var c1 = primitive("c1");
-    var c2 = primitive("c2");
-    var parent = compound("parent", List.of(c1, c2), CompletionSemantics.firstWins());
+  void first_wins_completes_on_first_completed() {
+    var parent =
+        compoundWithBindings("parent", List.of("c1", "c2"), CompletionSemantics.firstWins());
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    addCompletedItem(model, "c1");
     evaluator.evaluate(caseId, "tenant-1", model, "c1");
     verify(eventDispatcher).dispatch(any());
   }
@@ -176,17 +176,18 @@ class CompoundCompletionEvaluatorTest {
 
   @Test
   void completion_propagates_to_parent_compound() {
-    var leaf1 = primitive("leaf1");
-    var leaf2 = primitive("leaf2");
-    var inner = compound("inner", List.of(leaf1, leaf2), CompletionSemantics.all());
-    var outer = compound("outer", List.of(inner), CompletionSemantics.all());
+    var inner = compoundWithBindings("inner", List.of("leaf1", "leaf2"), CompletionSemantics.all());
+    var outer =
+        PlanItemDefinition.Compound.builder("outer")
+            .id("outer")
+            .child(inner)
+            .completion(CompletionSemantics.all())
+            .build();
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(outer);
 
-    model.tryDefinitionTransition("leaf1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("leaf1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
-    model.tryDefinitionTransition("leaf2", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("leaf2", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    addCompletedItem(model, "leaf1");
+    addCompletedItem(model, "leaf2");
 
     evaluator.evaluate(caseId, "tenant-1", model, "leaf2");
 
@@ -200,15 +201,19 @@ class CompoundCompletionEvaluatorTest {
 
   @Test
   void propagation_stops_when_parent_not_complete() {
-    var leaf1 = primitive("leaf1");
-    var inner = compound("inner", List.of(leaf1), CompletionSemantics.all());
-    var sibling = primitive("sibling");
-    var outer = compound("outer", List.of(inner, sibling), CompletionSemantics.all());
+    var inner = compoundWithBindings("inner", List.of("leaf1"), CompletionSemantics.all());
+    var sibling = compoundWithBindings("sibling", List.of("s1"), CompletionSemantics.all());
+    var outer =
+        PlanItemDefinition.Compound.builder("outer")
+            .id("outer")
+            .child(inner)
+            .child(sibling)
+            .completion(CompletionSemantics.all())
+            .build();
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(outer);
 
-    model.tryDefinitionTransition("leaf1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("leaf1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    addCompletedItem(model, "leaf1");
 
     evaluator.evaluate(caseId, "tenant-1", model, "leaf1");
 
@@ -228,13 +233,11 @@ class CompoundCompletionEvaluatorTest {
 
   @Test
   void already_completed_compound_does_not_fire_again() {
-    var c1 = primitive("c1");
-    var parent = compound("parent", List.of(c1), CompletionSemantics.all());
+    var parent = compoundWithBindings("parent", List.of("c1"), CompletionSemantics.all());
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(parent);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    addCompletedItem(model, "c1");
     model.tryDefinitionTransition("parent", TaskStatus.PENDING, TaskStatus.RUNNING);
     model.tryDefinitionTransition("parent", TaskStatus.RUNNING, TaskStatus.COMPLETED);
 
@@ -243,43 +246,55 @@ class CompoundCompletionEvaluatorTest {
   }
 
   @Test
-  void runtime_added_child_included_in_evaluation() {
-    var c1 = primitive("c1");
-    var parent = compound("parent", List.of(c1), CompletionSemantics.all());
+  void runtime_added_compound_child_included_in_evaluation() {
+    var c1 = compoundWithBindings("c1", List.of("c1-leaf"), CompletionSemantics.all());
+    var parent =
+        PlanItemDefinition.Compound.builder("parent")
+            .id("parent")
+            .child(c1)
+            .completion(CompletionSemantics.all())
+            .build();
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(parent);
 
-    var c2 = primitive("c2");
+    var c2 = compoundWithBindings("c2", List.of("c2-leaf"), CompletionSemantics.all());
     model.addChild("parent", c2);
 
-    model.tryDefinitionTransition("c1", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c1", TaskStatus.RUNNING, TaskStatus.COMPLETED);
-    evaluator.evaluate(caseId, "tenant-1", model, "c1");
-    verify(eventDispatcher, never()).dispatch(any());
+    addCompletedItem(model, "c1-leaf");
+    evaluator.evaluate(caseId, "tenant-1", model, "c1-leaf");
+    verify(eventDispatcher, times(1)).dispatch(any());
 
-    model.tryDefinitionTransition("c2", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("c2", TaskStatus.RUNNING, TaskStatus.COMPLETED);
-    evaluator.evaluate(caseId, "tenant-1", model, "c2");
-    verify(eventDispatcher).dispatch(any());
+    addCompletedItem(model, "c2-leaf");
+    evaluator.evaluate(caseId, "tenant-1", model, "c2-leaf");
+    verify(eventDispatcher, times(3)).dispatch(any());
   }
 
   @Test
   void three_level_nesting_propagates_fully() {
-    var leaf = primitive("leaf");
-    var mid = compound("mid", List.of(leaf), CompletionSemantics.all());
-    var top = compound("top", List.of(mid), CompletionSemantics.all());
+    var leaf = compoundWithBindings("leaf", List.of("leaf-w"), CompletionSemantics.all());
+    var mid =
+        PlanItemDefinition.Compound.builder("mid")
+            .id("mid")
+            .child(leaf)
+            .completion(CompletionSemantics.all())
+            .build();
+    var top =
+        PlanItemDefinition.Compound.builder("top")
+            .id("top")
+            .child(mid)
+            .completion(CompletionSemantics.all())
+            .build();
     var model = new DefaultCasePlanModel(caseId);
     model.registerDefinition(top);
 
-    model.tryDefinitionTransition("leaf", TaskStatus.PENDING, TaskStatus.RUNNING);
-    model.tryDefinitionTransition("leaf", TaskStatus.RUNNING, TaskStatus.COMPLETED);
+    addCompletedItem(model, "leaf-w");
 
-    evaluator.evaluate(caseId, "tenant-1", model, "leaf");
+    evaluator.evaluate(caseId, "tenant-1", model, "leaf-w");
 
     var captor = ArgumentCaptor.forClass(CompoundCompletedEvent.class);
-    verify(eventDispatcher, times(2)).dispatch(captor.capture());
+    verify(eventDispatcher, times(3)).dispatch(captor.capture());
     assertThat(captor.getAllValues())
         .extracting(CompoundCompletedEvent::compoundId)
-        .containsExactly("mid", "top");
+        .containsExactly("leaf", "mid", "top");
   }
 }
