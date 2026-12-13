@@ -210,11 +210,28 @@ class SubCaseCompletionServiceTest {
     subcaseItem.markDelegated();
     registry.indexForCompletion(parentCaseId, childCaseId.toString(), subcaseItem.id());
 
-    service.cancelPlanItemOnRejected(parentCaseId, "test-tenant", childCaseId);
+    service.failPlanItem(parentCaseId, "test-tenant", childCaseId, TaskStatus.CANCELLED);
 
     assertThat(subcaseItem.getStatus())
         .as("M-of-N REJECTED must cancel the SubCase PlanItem for observability")
         .isEqualTo(TaskStatus.CANCELLED);
+  }
+
+  @Test
+  void failPlanItem_transitions_to_faulted_status() {
+    DefaultCasePlanModel plan =
+        (DefaultCasePlanModel) registry.getOrCreate(parentCaseId, "test-tenant");
+    PlanItem subcaseItem = PlanItem.create("spawn-sites", ExecutorRef.of("unknown"), 0);
+    plan.addPlanItem(subcaseItem);
+    subcaseItem.tryMarkDispatching();
+    subcaseItem.markDelegated();
+    registry.indexForCompletion(parentCaseId, childCaseId.toString(), subcaseItem.id());
+
+    service.failPlanItem(parentCaseId, "test-tenant", childCaseId, TaskStatus.FAULTED);
+
+    assertThat(subcaseItem.getStatus())
+        .as("failPlanItem with FAULTED must transition the PlanItem to FAULTED")
+        .isEqualTo(TaskStatus.FAULTED);
   }
 
   @Test

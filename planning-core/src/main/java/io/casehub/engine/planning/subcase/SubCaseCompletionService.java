@@ -219,7 +219,7 @@ public class SubCaseCompletionService {
             new SubCaseExecutionCompleted(parentCaseId, childCaseId, event.tenancyId()));
 
       } else {
-        cancelPlanItemOnRejected(parentCaseId, event.tenancyId(), childCaseId);
+        failPlanItem(parentCaseId, event.tenancyId(), childCaseId, TaskStatus.CANCELLED);
         writeCompletedLog(parentCaseId, childCaseId, groupId, groupStatus, null, event.tenancyId());
         LOG.warnf(
             "SubCaseGroup REJECTED: parentCaseId=%s groupId=%s — threshold unreachable. Cancelling parent case.",
@@ -277,7 +277,8 @@ public class SubCaseCompletionService {
         new SubCaseExecutionCompleted(parentCaseId, childCaseId, event.tenancyId()));
   }
 
-  void cancelPlanItemOnRejected(UUID parentCaseId, String tenancyId, UUID childCaseId) {
+  void failPlanItem(
+      UUID parentCaseId, String tenancyId, UUID childCaseId, TaskStatus targetStatus) {
     registry
         .getPlanItemId(parentCaseId, childCaseId.toString())
         .flatMap(
@@ -291,11 +292,7 @@ public class SubCaseCompletionService {
         .ifPresent(
             pi ->
                 transitionService.transition(
-                    parentCaseId,
-                    tenancyId,
-                    pi,
-                    TaskStatus.CANCELLED,
-                    TransitionContext.standard()));
+                    parentCaseId, tenancyId, pi, targetStatus, TransitionContext.standard()));
   }
 
   private Map<String, Object> applyOutputMapping(
