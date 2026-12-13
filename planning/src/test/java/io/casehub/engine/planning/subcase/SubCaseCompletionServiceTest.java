@@ -34,6 +34,7 @@ import io.casehub.engine.common.internal.jq.JQEvaluator;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.GroupStatus;
 import io.casehub.engine.common.internal.model.SubCaseGroup;
+import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
@@ -66,6 +67,7 @@ class SubCaseCompletionServiceTest {
   private EventLogRepository eventLogRepository;
   private CaseHubRuntime caseHubRuntime;
   private SubCaseGroupRepository subCaseGroupRepository;
+  private CaseInstanceRepository caseInstanceRepository;
 
   private final List<SubCaseGroupLifecycleEvent> capturedGroupEvents = new ArrayList<>();
   private final Consumer<SubCaseGroupLifecycleEvent> groupLifecycleEvents =
@@ -84,6 +86,7 @@ class SubCaseCompletionServiceTest {
     caseInstanceCache = mock(CaseInstanceCache.class);
     eventLogRepository = mock(EventLogRepository.class);
     caseHubRuntime = mock(CaseHubRuntime.class);
+    caseInstanceRepository = mock(CaseInstanceRepository.class);
 
     subCaseGroupRepository = mock(SubCaseGroupRepository.class);
 
@@ -104,6 +107,7 @@ class SubCaseCompletionServiceTest {
             eventLogRepository,
             mock(JQEvaluator.class),
             caseInstanceCache,
+            caseInstanceRepository,
             caseResumptionService,
             subCaseGroupRepository,
             caseHubRuntime,
@@ -132,6 +136,11 @@ class SubCaseCompletionServiceTest {
   private CaseLifecycleEvent completionEvent(UUID caseId) {
     return CaseLifecycleEvent.of(
         caseId, null, "CompleteCase", "CaseCompleted", "COMPLETED", null, "system", null);
+  }
+
+  private CaseLifecycleEvent completionEvent(UUID caseId, String tenancyId) {
+    return CaseLifecycleEvent.of(
+        caseId, tenancyId, "CompleteCase", "CaseCompleted", "COMPLETED", null, "system", null);
   }
 
   @Test
@@ -206,5 +215,27 @@ class SubCaseCompletionServiceTest {
     assertThat(subcaseItem.getStatus())
         .as("M-of-N REJECTED must cancel the SubCase PlanItem for observability")
         .isEqualTo(TaskStatus.CANCELLED);
+  }
+
+  @Test
+  void ungrouped_completion_loads_parent_from_repository_on_cache_miss() {
+    EventLog startedEntry = subcaseStartedEntry(parentCaseId, childCaseId, true);
+    when(eventLogRepository.findByWorkerAndType(
+            eq(childCaseId.toString()), eq(CaseHubEventType.SUBCASE_STARTED), any()))
+        .thenReturn(List.of(startedEntry));
+
+    when(caseInstanceCache.get(parentCaseId)).thenReturn(null);
+
+    CaseInstance parent = mock(CaseInstance.class);
+    when(parent.getUuid()).thenReturn(parentCaseId);
+    when(caseInstanceRepository.findByUuid(eq(parentCaseId), eq("test-tenant")))
+        .thenReturn(java.util.Optional.of(parent));
+
+    service.handleCompletion(completionEvent(childCaseId, "test-tenant"));
+
+    verify(caseInstanceRepository).findByUuid(eq(parentCaseId), eq("test-tenant"));
+    verify(caseInstanceCache).put(parent);
+    verify(mockDispatcher)
+        .dispatch(eq(new SubCaseExecutionCompleted(parentCaseId, childCaseId, "test-tenant")));
   }
 }

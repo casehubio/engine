@@ -35,6 +35,7 @@ import io.casehub.engine.common.internal.model.GroupStatus;
 import io.casehub.engine.common.internal.model.SubCaseGroup;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
+import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
@@ -83,11 +84,13 @@ public class SubCaseCompletionService {
   private final io.casehub.engine.common.spi.CaseDefinitionRegistry caseDefinitionRegistry;
   private final io.casehub.api.engine.ExpressionEngineRegistry expressionEngineRegistry;
   private final PlanItemTransitionService transitionService;
+  private final CaseInstanceRepository caseInstanceRepository;
 
   public SubCaseCompletionService(
       EventLogRepository eventLogRepository,
       JQEvaluator jqEvaluator,
       CaseInstanceCache caseInstanceCache,
+      CaseInstanceRepository caseInstanceRepository,
       CaseResumptionService caseResumptionService,
       SubCaseGroupRepository subCaseGroupRepository,
       CaseHubRuntime caseHubRuntime,
@@ -100,6 +103,7 @@ public class SubCaseCompletionService {
     this.eventLogRepository = eventLogRepository;
     this.jqEvaluator = jqEvaluator;
     this.caseInstanceCache = caseInstanceCache;
+    this.caseInstanceRepository = caseInstanceRepository;
     this.caseResumptionService = caseResumptionService;
     this.subCaseGroupRepository = subCaseGroupRepository;
     this.caseHubRuntime = caseHubRuntime;
@@ -136,6 +140,27 @@ public class SubCaseCompletionService {
     } else {
       handleUngroupedCompletion(childCaseId, event, startedEntry);
     }
+  }
+
+  private CaseInstance loadParent(UUID parentCaseId, String tenancyId) {
+    CaseInstance parent = caseInstanceCache.get(parentCaseId);
+    if (parent != null) {
+      return parent;
+    }
+    if (tenancyId == null) {
+      LOG.errorf(
+          "SubCaseCompletionService: parent %s not in cache and no tenancyId for repository fallback",
+          parentCaseId);
+      return null;
+    }
+    parent = caseInstanceRepository.findByUuid(parentCaseId, tenancyId).orElse(null);
+    if (parent != null) {
+      caseInstanceCache.put(parent);
+      return parent;
+    }
+    LOG.errorf(
+        "SubCaseCompletionService: parent %s not found in cache or repository", parentCaseId);
+    return null;
   }
 
   private void handleGroupedCompletion(
@@ -184,13 +209,8 @@ public class SubCaseCompletionService {
         writeCompletedLog(
             parentCaseId, childCaseId, groupId, groupStatus, appliedData, event.tenancyId());
 
-        CaseInstance parent = caseInstanceCache.get(parentCaseId);
-        if (parent == null) {
-          LOG.warnf(
-              "SubCaseCompletionService: parent %s not in cache after group completed",
-              parentCaseId);
-          return;
-        }
+        CaseInstance parent = loadParent(parentCaseId, event.tenancyId());
+        if (parent == null) return;
 
         caseResumptionService.resumeIfWaiting(
             parent, groupId, childCaseId.toString(), Map.of(), CaseHubEventType.SUBCASE_COMPLETED);
@@ -225,11 +245,8 @@ public class SubCaseCompletionService {
     CaseStatus childStatus =
         event.caseStatus() != null ? CaseStatus.valueOf(event.caseStatus()) : CaseStatus.FAULTED;
 
-    CaseInstance parent = caseInstanceCache.get(parentCaseId);
-    if (parent == null) {
-      LOG.warnf("SubCaseCompletionService: parent %s not in cache", parentCaseId);
-      return;
-    }
+    CaseInstance parent = loadParent(parentCaseId, event.tenancyId());
+    if (parent == null) return;
 
     io.casehub.api.model.SubCaseMapping mapping = resolveOutputMapping(startedEntry, parentCaseId);
     Map<String, Object> appliedData = null;
@@ -285,7 +302,7 @@ public class SubCaseCompletionService {
       EventLog startedEntry, UUID childCaseId, UUID parentCaseId) {
     io.casehub.api.model.SubCaseMapping mapping = resolveOutputMapping(startedEntry, parentCaseId);
     if (mapping == null) return null;
-    CaseInstance parent = caseInstanceCache.get(parentCaseId);
+    CaseInstance parent = loadParent(parentCaseId, null);
     if (parent == null) return null;
     return applyMappingToParent(childCaseId, parent, mapping);
   }
