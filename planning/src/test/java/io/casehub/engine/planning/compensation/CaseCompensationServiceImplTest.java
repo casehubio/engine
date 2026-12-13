@@ -33,11 +33,15 @@ import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.CaseStatusChanged;
 import io.casehub.engine.common.internal.event.WorkerScheduleEvent;
 import io.casehub.engine.common.internal.model.CaseInstance;
+import io.casehub.engine.common.internal.model.PlanItemRecord;
+import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
+import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.JudgmentPayload;
 import io.casehub.engine.common.spi.JudgmentRequest;
 import io.casehub.engine.common.spi.JudgmentScheduler;
+import io.casehub.engine.common.spi.PlanItemStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
@@ -61,6 +65,7 @@ class CaseCompensationServiceImplTest {
   private BlackboardRegistry blackboardRegistry;
   private CaseDefinitionRegistry caseDefinitionRegistry;
   private EventLogRepository eventLogRepository;
+  private PlanItemStore planItemStore;
 
   @SuppressWarnings("unchecked")
   private final jakarta.enterprise.inject.Instance<JudgmentScheduler> judgmentSchedulerInstance =
@@ -79,6 +84,7 @@ class CaseCompensationServiceImplTest {
     blackboardRegistry = new BlackboardRegistry();
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
     eventLogRepository = mock(EventLogRepository.class);
+    planItemStore = mock(PlanItemStore.class);
 
     service =
         new CaseCompensationServiceImpl(
@@ -87,7 +93,8 @@ class CaseCompensationServiceImplTest {
             blackboardRegistry,
             caseDefinitionRegistry,
             eventLogRepository,
-            judgmentSchedulerInstance);
+            judgmentSchedulerInstance,
+            planItemStore);
 
     caseId = UUID.randomUUID();
     instance = new CaseInstance();
@@ -142,6 +149,21 @@ class CaseCompensationServiceImplTest {
     plan.addPlanItem(completedItem);
     completedItem.markRunning();
     completedItem.markCompleted();
+
+    PlanItemRecord completedRecord =
+        PlanItemRecord.primitive(
+            caseId,
+            completedItem.getPlanItemId(),
+            originalBindingName,
+            TaskStatus.COMPLETED,
+            java.time.Instant.now(),
+            TargetType.CAPABILITY,
+            null,
+            "test-tenant",
+            null,
+            "worker-a",
+            null);
+    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
   }
 
   // --- Dispatch tests ---
@@ -172,7 +194,7 @@ class CaseCompensationServiceImplTest {
     PlanItem compensatingItem =
         plan.getAllPlanItems().stream().filter(PlanItem::isCompensation).findFirst().orElse(null);
     assertThat(compensatingItem).isNotNull();
-    assertThat(compensatingItem.getStatus()).isEqualTo(TaskStatus.DISPATCHING);
+    assertThat(compensatingItem.getStatus()).isEqualTo(TaskStatus.RUNNING);
   }
 
   @Test
@@ -207,6 +229,21 @@ class CaseCompensationServiceImplTest {
     plan.addPlanItem(completedItem);
     completedItem.markRunning();
     completedItem.markCompleted();
+
+    PlanItemRecord completedRecord =
+        PlanItemRecord.primitive(
+            caseId,
+            completedItem.getPlanItemId(),
+            "step-a",
+            TaskStatus.COMPLETED,
+            java.time.Instant.now(),
+            TargetType.CAPABILITY,
+            null,
+            "test-tenant",
+            null,
+            "worker-a",
+            null);
+    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
 
     service.compensate(caseId, "operator", "testing");
 
@@ -254,6 +291,21 @@ class CaseCompensationServiceImplTest {
     plan.addPlanItem(completedItem);
     completedItem.markRunning();
     completedItem.markCompleted();
+
+    PlanItemRecord completedRecord =
+        PlanItemRecord.primitive(
+            caseId,
+            completedItem.getPlanItemId(),
+            "step-a",
+            TaskStatus.COMPLETED,
+            java.time.Instant.now(),
+            TargetType.JUDGMENT,
+            null,
+            "test-tenant",
+            null,
+            "worker-a",
+            null);
+    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
 
     service.compensate(caseId, "operator", "testing judgment dispatch");
 
@@ -433,6 +485,34 @@ class CaseCompensationServiceImplTest {
     itemB.markRunning();
     itemB.markCompleted();
 
+    PlanItemRecord recordA =
+        PlanItemRecord.primitive(
+            caseId,
+            itemA.getPlanItemId(),
+            "step-a",
+            TaskStatus.COMPLETED,
+            java.time.Instant.now(),
+            TargetType.CAPABILITY,
+            null,
+            "test-tenant",
+            null,
+            "worker-a",
+            null);
+    PlanItemRecord recordB =
+        PlanItemRecord.primitive(
+            caseId,
+            itemB.getPlanItemId(),
+            "step-b",
+            TaskStatus.COMPLETED,
+            java.time.Instant.now(),
+            TargetType.CAPABILITY,
+            null,
+            "test-tenant",
+            null,
+            "worker-b",
+            null);
+    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(recordA, recordB));
+
     service.compensate(caseId, "operator", "full saga test");
 
     ArgumentCaptor<WorkerScheduleEvent> scheduleCaptor =
@@ -445,7 +525,6 @@ class CaseCompensationServiceImplTest {
             .filter(pi -> pi.isCompensation() && "undo-b".equals(pi.getBindingName()))
             .findFirst()
             .orElseThrow();
-    undoBItem.markDelegated();
     undoBItem.markCompleted();
 
     instance.setState(CaseStatus.COMPENSATING);
@@ -455,7 +534,7 @@ class CaseCompensationServiceImplTest {
             caseId,
             undoBItem.getPlanItemId(),
             "undo-b",
-            TaskStatus.DELEGATED,
+            TaskStatus.RUNNING,
             TaskStatus.COMPLETED,
             "test-tenant");
 
@@ -464,5 +543,131 @@ class CaseCompensationServiceImplTest {
     verify(eventDispatcher, org.mockito.Mockito.times(2)).dispatch(scheduleCaptor.capture());
     WorkerScheduleEvent secondDispatch = scheduleCaptor.getValue();
     assertThat(secondDispatch.bindingName()).isEqualTo("undo-a");
+  }
+
+  // --- Store-based sourcing tests ---
+
+  @Test
+  void compensate_queries_planItemStore_not_planModel() {
+    Worker worker = testWorker("undo-worker", "undo-cap");
+    Capability capability = Capability.of("undo-cap", "", "");
+    CapabilityTarget target = new CapabilityTarget(capability);
+    ContextChangeTrigger trigger = new ContextChangeTrigger(".");
+
+    Binding original =
+        Binding.builder()
+            .name("step-a")
+            .target(target)
+            .on(trigger)
+            .compensatedBy("undo-step-a")
+            .build();
+    Binding compensating = Binding.builder().name("undo-step-a").target(target).on(trigger).build();
+
+    definition = mock(CaseDefinition.class);
+    when(definition.getBindings()).thenReturn(List.of(original, compensating));
+    when(definition.getWorkers()).thenReturn(List.of(worker));
+
+    io.casehub.engine.common.internal.model.CaseMetaModel metaModel =
+        mock(io.casehub.engine.common.internal.model.CaseMetaModel.class);
+    instance.setCaseMetaModel(metaModel);
+    when(caseDefinitionRegistry.getCaseDefinition(metaModel)).thenReturn(definition);
+    instance.setState(CaseStatus.COMPLETED);
+
+    // Plan model is empty (simulates eviction after case completion)
+    // But PlanItemStore has the completed record
+    String planItemId = UUID.randomUUID().toString();
+    PlanItemRecord completedRecord =
+        PlanItemRecord.primitive(
+            caseId,
+            planItemId,
+            "step-a",
+            TaskStatus.COMPLETED,
+            java.time.Instant.now(),
+            TargetType.CAPABILITY,
+            null,
+            "test-tenant",
+            null,
+            "worker-a",
+            null);
+    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
+
+    service.compensate(caseId, "operator", "testing store-based sourcing");
+
+    // Should have dispatched the compensating worker
+    ArgumentCaptor<WorkerScheduleEvent> captor = ArgumentCaptor.forClass(WorkerScheduleEvent.class);
+    verify(eventDispatcher).dispatch(captor.capture());
+    assertThat(captor.getValue().bindingName()).isEqualTo("undo-step-a");
+  }
+
+  @Test
+  void compensating_capability_item_reaches_running() {
+    setUpCompensableCase("step-a", "undo-step-a", "undo-cap");
+
+    // Set up store to return the completed original item
+    CasePlanModel plan = blackboardRegistry.getOrCreate(caseId, "test-tenant");
+    PlanItem originalItem =
+        plan.getAllPlanItems().stream()
+            .filter(pi -> "step-a".equals(pi.getBindingName()))
+            .findFirst()
+            .orElseThrow();
+    PlanItemRecord completedRecord =
+        PlanItemRecord.primitive(
+            caseId,
+            originalItem.getPlanItemId(),
+            "step-a",
+            TaskStatus.COMPLETED,
+            java.time.Instant.now(),
+            TargetType.CAPABILITY,
+            null,
+            "test-tenant",
+            null,
+            "worker-a",
+            null);
+    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
+
+    service.compensate(caseId, "operator", "testing");
+
+    PlanItem compensatingItem =
+        plan.getAllPlanItems().stream().filter(PlanItem::isCompensation).findFirst().orElse(null);
+    assertThat(compensatingItem).isNotNull();
+    assertThat(compensatingItem.getStatus()).isEqualTo(TaskStatus.RUNNING);
+  }
+
+  @Test
+  void compensating_planItem_is_persisted_to_store() {
+    setUpCompensableCase("step-a", "undo-step-a", "undo-cap");
+
+    CasePlanModel plan = blackboardRegistry.getOrCreate(caseId, "test-tenant");
+    PlanItem originalItem =
+        plan.getAllPlanItems().stream()
+            .filter(pi -> "step-a".equals(pi.getBindingName()))
+            .findFirst()
+            .orElseThrow();
+    PlanItemRecord completedRecord =
+        PlanItemRecord.primitive(
+            caseId,
+            originalItem.getPlanItemId(),
+            "step-a",
+            TaskStatus.COMPLETED,
+            java.time.Instant.now(),
+            TargetType.CAPABILITY,
+            null,
+            "test-tenant",
+            null,
+            "worker-a",
+            null);
+    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
+
+    service.compensate(caseId, "operator", "testing persistence");
+
+    ArgumentCaptor<PlanItemSaveRequest> saveCaptor =
+        ArgumentCaptor.forClass(PlanItemSaveRequest.class);
+    verify(planItemStore)
+        .save(saveCaptor.capture(), org.mockito.ArgumentMatchers.eq("test-tenant"));
+
+    PlanItemSaveRequest saved = saveCaptor.getValue();
+    assertThat(saved.caseId()).isEqualTo(caseId);
+    assertThat(saved.bindingName()).isEqualTo("undo-step-a");
+    assertThat(saved.status()).isEqualTo(TaskStatus.RUNNING);
   }
 }

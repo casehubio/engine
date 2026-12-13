@@ -31,12 +31,17 @@ import io.casehub.engine.common.internal.event.CaseStatusChanged;
 import io.casehub.engine.common.internal.event.WorkerScheduleEvent;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
+import io.casehub.engine.common.internal.model.PlanItemRecord;
+import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
+import io.casehub.engine.common.internal.model.PlanItemType;
+import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.internal.routing.BindingExecutorResolver;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.JudgmentPayload;
 import io.casehub.engine.common.spi.JudgmentRequest;
 import io.casehub.engine.common.spi.JudgmentScheduler;
+import io.casehub.engine.common.spi.PlanItemStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
@@ -70,6 +75,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
   private final CaseDefinitionRegistry caseDefinitionRegistry;
   private final EventLogRepository eventLogRepository;
   private final Instance<JudgmentScheduler> judgmentScheduler;
+  private final PlanItemStore planItemStore;
 
   @Inject
   public CaseCompensationServiceImpl(
@@ -78,13 +84,15 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
       BlackboardRegistry blackboardRegistry,
       CaseDefinitionRegistry caseDefinitionRegistry,
       EventLogRepository eventLogRepository,
-      Instance<JudgmentScheduler> judgmentScheduler) {
+      Instance<JudgmentScheduler> judgmentScheduler,
+      PlanItemStore planItemStore) {
     this.caseInstanceCache = caseInstanceCache;
     this.eventDispatcher = eventDispatcher;
     this.blackboardRegistry = blackboardRegistry;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
     this.eventLogRepository = eventLogRepository;
     this.judgmentScheduler = judgmentScheduler;
+    this.planItemStore = planItemStore;
   }
 
   @Override
@@ -128,36 +136,61 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
       bindingsByName.put(b.getName(), b);
     }
 
-    CasePlanModel plan = blackboardRegistry.getOrCreate(caseId, instance.tenancyId);
-    List<PlanItem> completedItems =
-        plan.getAllPlanItems().stream()
-            .filter(pi -> pi.getStatus() == TaskStatus.COMPLETED)
-            .filter(pi -> !pi.isCompensation())
+    List<PlanItemRecord> storeRecords = planItemStore.findByCaseId(caseId, instance.tenancyId);
+
+    List<PlanItemRecord> completedRecords =
+        storeRecords.stream()
+            .filter(r -> r.status() == TaskStatus.COMPLETED)
             .filter(
-                pi -> {
-                  Binding b = bindingsByName.get(pi.getBindingName());
+                r -> {
+                  Binding b = bindingsByName.get(r.bindingName());
                   return b != null && b.getCompensatedBy() != null;
                 })
             .toList();
 
-    if (completedItems.isEmpty()) {
+    if (completedRecords.isEmpty()) {
       LOG.infof("No compensable PlanItems for caseId=%s — marking COMPENSATED", caseId);
       transitionToCompensated(instance);
       return;
     }
 
-    Set<String> alreadyCompensated = new HashSet<>();
+    Set<String> compensatingBindingNames = new HashSet<>();
+    for (PlanItemRecord r : completedRecords) {
+      Binding b = bindingsByName.get(r.bindingName());
+      if (b != null && b.getCompensatedBy() != null) {
+        compensatingBindingNames.add(b.getCompensatedBy());
+      }
+    }
+
+    Set<String> alreadyCompensatedBindings =
+        storeRecords.stream()
+            .filter(r -> r.status() == TaskStatus.COMPLETED)
+            .filter(r -> compensatingBindingNames.contains(r.bindingName()))
+            .map(PlanItemRecord::bindingName)
+            .collect(java.util.stream.Collectors.toSet());
+
+    CasePlanModel plan = blackboardRegistry.getOrCreate(caseId, instance.tenancyId);
     for (PlanItem pi : plan.getAllPlanItems()) {
       if (pi.isCompensation()
           && pi.getStatus() == TaskStatus.COMPLETED
           && pi.getCompensatesItemId() != null) {
-        alreadyCompensated.add(pi.getCompensatesItemId());
+        PlanItem original = plan.getPlanItem(pi.getCompensatesItemId()).orElse(null);
+        if (original != null) {
+          Binding ob = bindingsByName.get(original.getBindingName());
+          if (ob != null && ob.getCompensatedBy() != null) {
+            alreadyCompensatedBindings.add(ob.getCompensatedBy());
+          }
+        }
       }
     }
 
-    List<PlanItem> remaining =
-        completedItems.stream()
-            .filter(pi -> !alreadyCompensated.contains(pi.getPlanItemId()))
+    List<PlanItemRecord> remaining =
+        completedRecords.stream()
+            .filter(
+                r -> {
+                  Binding b = bindingsByName.get(r.bindingName());
+                  return b != null && !alreadyCompensatedBindings.contains(b.getCompensatedBy());
+                })
             .toList();
 
     if (remaining.isEmpty()) {
@@ -166,10 +199,10 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
       return;
     }
 
-    List<PlanItem> ordered = buildReverseTopologicalOrder(remaining, bindingsByName);
+    List<PlanItemRecord> ordered = buildReverseTopologicalOrder(remaining, bindingsByName);
 
-    PlanItem next = ordered.get(0);
-    Binding originalBinding = bindingsByName.get(next.getBindingName());
+    PlanItemRecord next = ordered.get(0);
+    Binding originalBinding = bindingsByName.get(next.bindingName());
     String compensatedBy = originalBinding.getCompensatedBy();
     Binding compensatingBinding = bindingsByName.get(compensatedBy);
 
@@ -183,18 +216,18 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
     PlanItem compensatingItem =
         PlanItem.create(compensatingBinding.getName(), executor, 0, compensatingBinding.target());
     compensatingItem.setCompensation(true);
-    compensatingItem.setCompensatesItemId(next.getPlanItemId());
+    compensatingItem.setCompensatesItemId(next.planItemId());
     plan.addPlanItem(compensatingItem);
 
     appendStepEvent(
         instance,
         CaseHubEventType.COMPENSATION_STEP_STARTED,
-        next.getBindingName(),
+        next.bindingName(),
         compensatingBinding.getName());
 
     LOG.infof(
         "Fired compensating binding '%s' for original '%s' (caseId=%s)",
-        compensatingBinding.getName(), next.getBindingName(), caseId);
+        compensatingBinding.getName(), next.bindingName(), caseId);
 
     dispatchCompensatingBinding(instance, definition, compensatingBinding, compensatingItem);
   }
@@ -204,8 +237,6 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
       CaseDefinition definition,
       Binding compensatingBinding,
       PlanItem compensatingItem) {
-    compensatingItem.tryMarkDispatching();
-
     switch (compensatingBinding.target()) {
       case CapabilityTarget ct -> {
         String executorName = compensatingItem.executorName();
@@ -221,6 +252,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
           transitionToFaulted(instance, "Worker '" + executorName + "' not found");
           return;
         }
+        compensatingItem.markRunning();
         eventDispatcher.dispatch(
             new WorkerScheduleEvent(
                 instance, worker, ct.capability(), compensatingBinding.getName()));
@@ -233,6 +265,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
           transitionToFaulted(instance, "No JudgmentScheduler available");
           return;
         }
+        compensatingItem.tryMarkDispatching();
         judgmentScheduler
             .get()
             .schedule(
@@ -241,6 +274,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
                     instance.tenancyId,
                     compensatingBinding.getName(),
                     new JudgmentPayload.BindingPayload(jt, Map.of(), null, null)));
+        compensatingItem.markDelegated();
       }
       default -> {
         String targetType =
@@ -251,8 +285,41 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
             "Unsupported target type '%s' for compensation binding '%s', caseId=%s",
             targetType, compensatingBinding.getName(), instance.getUuid());
         transitionToFaulted(instance, "Unsupported compensation target type: " + targetType);
+        return;
       }
     }
+
+    TargetType targetType =
+        switch (compensatingBinding.target()) {
+          case CapabilityTarget ignored -> TargetType.CAPABILITY;
+          case JudgmentTarget ignored -> TargetType.JUDGMENT;
+          default -> TargetType.CAPABILITY;
+        };
+    String capabilityName =
+        compensatingBinding.target() instanceof CapabilityTarget ct ? ct.capability().name() : null;
+    planItemStore.save(
+        new PlanItemSaveRequest(
+            instance.getUuid(),
+            compensatingItem.getPlanItemId(),
+            compensatingItem.getBindingName(),
+            compensatingItem.getStatus(),
+            compensatingItem.getCreatedAt(),
+            targetType,
+            null,
+            instance.tenancyId,
+            compensatingItem.getDescription(),
+            compensatingItem.executorName(),
+            null,
+            PlanItemType.PRIMITIVE,
+            null,
+            null,
+            null,
+            false,
+            null,
+            null,
+            null,
+            capabilityName),
+        instance.tenancyId);
   }
 
   void onCompensationPlanItemStateChanged(@ObservesAsync PlanItemStateChangedEvent event) {
@@ -292,34 +359,38 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
     }
   }
 
-  List<PlanItem> buildReverseTopologicalOrder(
-      List<PlanItem> items, Map<String, Binding> bindingsByName) {
-    Map<String, PlanItem> byId = new LinkedHashMap<>();
-    for (PlanItem pi : items) {
-      byId.put(pi.getPlanItemId(), pi);
+  List<PlanItemRecord> buildReverseTopologicalOrder(
+      List<PlanItemRecord> items, Map<String, Binding> bindingsByName) {
+    Map<String, PlanItemRecord> byId = new LinkedHashMap<>();
+    for (PlanItemRecord r : items) {
+      byId.put(r.planItemId(), r);
     }
 
     Map<String, Set<String>> dependsOn = new HashMap<>();
-    for (PlanItem pi : items) {
-      Binding b = bindingsByName.get(pi.getBindingName());
-      if (b == null) continue;
+    for (PlanItemRecord r : items) {
+      Binding b = bindingsByName.get(r.bindingName());
+      if (b == null) {
+        continue;
+      }
       Set<String> deps = new HashSet<>();
       if (b.getConsumes() != null) {
-        for (PlanItem other : items) {
-          if (other == pi) continue;
-          Binding ob = bindingsByName.get(other.getBindingName());
+        for (PlanItemRecord other : items) {
+          if (other == r) {
+            continue;
+          }
+          Binding ob = bindingsByName.get(other.bindingName());
           if (ob != null && b.getConsumes().equals(ob.getProduces())) {
-            deps.add(other.getPlanItemId());
+            deps.add(other.planItemId());
           }
         }
       }
-      dependsOn.put(pi.getPlanItemId(), deps);
+      dependsOn.put(r.planItemId(), deps);
     }
 
-    List<PlanItem> sorted = new ArrayList<>();
+    List<PlanItemRecord> sorted = new ArrayList<>();
     Set<String> visited = new HashSet<>();
-    for (PlanItem pi : items) {
-      topoVisit(pi.getPlanItemId(), byId, dependsOn, visited, sorted);
+    for (PlanItemRecord r : items) {
+      topoVisit(r.planItemId(), byId, dependsOn, visited, sorted);
     }
     java.util.Collections.reverse(sorted);
     return sorted;
@@ -327,16 +398,20 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
 
   private void topoVisit(
       String id,
-      Map<String, PlanItem> byId,
+      Map<String, PlanItemRecord> byId,
       Map<String, Set<String>> dependsOn,
       Set<String> visited,
-      List<PlanItem> sorted) {
-    if (!visited.add(id)) return;
+      List<PlanItemRecord> sorted) {
+    if (!visited.add(id)) {
+      return;
+    }
     for (String dep : dependsOn.getOrDefault(id, Set.of())) {
       topoVisit(dep, byId, dependsOn, visited, sorted);
     }
-    PlanItem pi = byId.get(id);
-    if (pi != null) sorted.add(pi);
+    PlanItemRecord r = byId.get(id);
+    if (r != null) {
+      sorted.add(r);
+    }
   }
 
   private void transitionToCompensated(CaseInstance instance) {
