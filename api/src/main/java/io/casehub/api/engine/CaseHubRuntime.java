@@ -40,6 +40,13 @@ public interface CaseHubRuntime {
       UUID parentCaseId,
       PropagationContext propagationContext);
 
+  UUID startCase(
+      CaseDefinition definition,
+      Object inputData,
+      UUID caseId,
+      UUID parentCaseId,
+      PropagationContext propagationContext);
+
   UUID startCase(CaseDefinition definition, Object inputData, Map<String, Object> semanticData);
 
   UUID startCase(

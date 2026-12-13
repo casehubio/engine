@@ -87,6 +87,17 @@ class CaseTransitionExecutorTest {
 
     @Override
     public UUID startCase(
+        CaseDefinition definition,
+        Object inputData,
+        UUID caseId,
+        UUID parentCaseId,
+        PropagationContext ctx) {
+      casesStarted++;
+      return caseId;
+    }
+
+    @Override
+    public UUID startCase(
         CaseDefinition definition, Object inputData, Map<String, Object> semanticData) {
       casesStarted++;
       return UUID.randomUUID();

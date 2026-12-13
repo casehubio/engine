@@ -64,6 +64,20 @@ public class TestCaseHubRuntime implements CaseHubRuntime {
 
   @Override
   public UUID startCase(
+      CaseDefinition definition,
+      Object inputData,
+      UUID caseId,
+      UUID parentCaseId,
+      PropagationContext propagationContext) {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> ctx = inputData instanceof Map ? (Map<String, Object>) inputData : Map.of();
+    caseContexts.put(caseId, ctx);
+    startedCases.put(caseId, caseId);
+    return caseId;
+  }
+
+  @Override
+  public UUID startCase(
       CaseDefinition definition, Object inputData, Map<String, Object> semanticData) {
     return startCase(definition, inputData);
   }

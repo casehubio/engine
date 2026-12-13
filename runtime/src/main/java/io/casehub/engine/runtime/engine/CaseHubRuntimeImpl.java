@@ -88,6 +88,22 @@ class CaseHubRuntimeImpl implements CaseHubRuntime {
 
   @Override
   public UUID startCase(
+      CaseDefinition definition,
+      Object inputData,
+      UUID caseId,
+      UUID parentCaseId,
+      PropagationContext propagationContext) {
+    var factory = resolveFactory(definition);
+    return reactor.startCase(
+        definition,
+        createContext(factory, caseId, inputData),
+        caseId,
+        parentCaseId,
+        propagationContext);
+  }
+
+  @Override
+  public UUID startCase(
       CaseDefinition definition, Object inputData, Map<String, Object> semanticData) {
     var factory = resolveFactory(definition);
     UUID caseId = UUID.randomUUID();

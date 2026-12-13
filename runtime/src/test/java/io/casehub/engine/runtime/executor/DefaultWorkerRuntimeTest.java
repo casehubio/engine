@@ -375,6 +375,11 @@ class DefaultWorkerRuntimeTest {
     }
 
     @Override
+    public UUID startCase(CaseDefinition d, Object i, UUID caseId, UUID p, PropagationContext pc) {
+      return caseId;
+    }
+
+    @Override
     public UUID startCase(CaseDefinition d, Object i, Map<String, Object> s) {
       return null;
     }
