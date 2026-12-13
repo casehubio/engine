@@ -116,7 +116,7 @@ class CasePlanModelReplaceCompoundTest {
   }
 
   @Test
-  void replaceCompoundRemovesPendingPlanItems() {
+  void replaceCompoundObsoletesPendingPlanItems() {
     var compound = buildCompound("goal", "cap-a", "cap-b");
     plan.registerDefinition(compound);
     plan.addPlanItem(createPlanItem("goal-step-0", "cap-a"));
@@ -125,8 +125,10 @@ class CasePlanModelReplaceCompoundTest {
     var newCompound = buildCompound("goal", "cap-d");
     plan.replaceCompound("goal", newCompound, 1);
 
-    assertFalse(plan.findPlanItemByBindingName("cap-a").isPresent());
-    assertFalse(plan.findPlanItemByBindingName("cap-b").isPresent());
+    assertTrue(plan.findPlanItemByBindingName("cap-a").isPresent());
+    assertEquals(TaskStatus.OBSOLETE, plan.findPlanItemByBindingName("cap-a").get().getStatus());
+    assertTrue(plan.findPlanItemByBindingName("cap-b").isPresent());
+    assertEquals(TaskStatus.OBSOLETE, plan.findPlanItemByBindingName("cap-b").get().getStatus());
   }
 
   @Test

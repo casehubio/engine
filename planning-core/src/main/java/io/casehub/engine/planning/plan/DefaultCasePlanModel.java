@@ -61,6 +61,9 @@ public class DefaultCasePlanModel implements CasePlanModel {
   private final ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>
       adaptationGenerations = new ConcurrentHashMap<>();
 
+  private final java.util.concurrent.locks.ReentrantReadWriteLock planLock =
+      new java.util.concurrent.locks.ReentrantReadWriteLock();
+
   public DefaultCasePlanModel(UUID caseId) {
     this.caseId = caseId;
   }
@@ -279,174 +282,211 @@ public class DefaultCasePlanModel implements CasePlanModel {
 
   @Override
   public boolean evaluateCompletion(String compoundId) {
-    PlanItemDefinition def = definitions.get(compoundId);
-    if (!(def instanceof PlanItemDefinition.Compound compound)) {
-      return false;
+    planLock.readLock().lock();
+    try {
+      PlanItemDefinition def = definitions.get(compoundId);
+      if (!(def instanceof PlanItemDefinition.Compound compound)) {
+        return false;
+      }
+      java.util.Set<String> children = getChildrenOf(compoundId);
+      java.util.Map<String, io.casehub.api.model.Participation> scoped = compound.scopedBindings();
+
+      java.util.Set<String> participantBindings =
+          scoped.entrySet().stream()
+              .filter(e -> e.getValue() == io.casehub.api.model.Participation.PARTICIPANT)
+              .map(java.util.Map.Entry::getKey)
+              .collect(java.util.stream.Collectors.toSet());
+
+      java.util.List<String> compoundChildren =
+          children.stream()
+              .filter(childId -> definitions.get(childId) instanceof PlanItemDefinition.Compound)
+              .toList();
+
+      if (compoundChildren.isEmpty() && participantBindings.isEmpty()) {
+        return false;
+      }
+
+      long structuralCompleted =
+          compoundChildren.stream()
+              .map(this::getDefinitionStatus)
+              .filter(s -> s == TaskStatus.COMPLETED)
+              .count();
+
+      long scopedCompleted =
+          participantBindings.stream()
+              .map(
+                  bindingName -> {
+                    PlanItem pi = latestByBinding.get(bindingName);
+                    return pi != null ? pi.getStatus() : TaskStatus.PENDING;
+                  })
+              .filter(s -> s == TaskStatus.COMPLETED)
+              .count();
+
+      long totalCompleted = structuralCompleted + scopedCompleted;
+      long totalCount = compoundChildren.size() + participantBindings.size();
+
+      return switch (compound.completion()) {
+        case CompletionSemantics.All ignored -> totalCompleted == totalCount;
+        case CompletionSemantics.MOfN mOfN -> totalCompleted >= mOfN.m();
+        case CompletionSemantics.FirstWins ignored -> totalCompleted >= 1;
+      };
+    } finally {
+      planLock.readLock().unlock();
     }
-    java.util.Set<String> children = getChildrenOf(compoundId);
-    java.util.Map<String, io.casehub.api.model.Participation> scoped = compound.scopedBindings();
-
-    java.util.Set<String> participantBindings =
-        scoped.entrySet().stream()
-            .filter(e -> e.getValue() == io.casehub.api.model.Participation.PARTICIPANT)
-            .map(java.util.Map.Entry::getKey)
-            .collect(java.util.stream.Collectors.toSet());
-
-    // Structural children: only Compound definitions count (Primitives are templates, not
-    // executable)
-    java.util.List<String> compoundChildren =
-        children.stream()
-            .filter(childId -> definitions.get(childId) instanceof PlanItemDefinition.Compound)
-            .toList();
-
-    if (compoundChildren.isEmpty() && participantBindings.isEmpty()) {
-      return false;
-    }
-
-    long structuralCompleted =
-        compoundChildren.stream()
-            .map(this::getDefinitionStatus)
-            .filter(s -> s == TaskStatus.COMPLETED)
-            .count();
-
-    long scopedCompleted =
-        participantBindings.stream()
-            .map(
-                bindingName -> {
-                  PlanItem pi = latestByBinding.get(bindingName);
-                  return pi != null ? pi.getStatus() : TaskStatus.PENDING;
-                })
-            .filter(s -> s == TaskStatus.COMPLETED)
-            .count();
-
-    long totalCompleted = structuralCompleted + scopedCompleted;
-    long totalCount = compoundChildren.size() + participantBindings.size();
-
-    return switch (compound.completion()) {
-      case CompletionSemantics.All ignored -> totalCompleted == totalCount;
-      case CompletionSemantics.MOfN mOfN -> totalCompleted >= mOfN.m();
-      case CompletionSemantics.FirstWins ignored -> totalCompleted >= 1;
-    };
   }
 
   @Override
   public boolean evaluateUnreachability(String compoundId) {
-    PlanItemDefinition def = definitions.get(compoundId);
-    if (!(def instanceof PlanItemDefinition.Compound compound)) {
-      return false;
-    }
-    java.util.Set<String> children = getChildrenOf(compoundId);
-    java.util.Map<String, io.casehub.api.model.Participation> scoped = compound.scopedBindings();
-
-    java.util.Set<String> participantBindings =
-        scoped.entrySet().stream()
-            .filter(e -> e.getValue() == io.casehub.api.model.Participation.PARTICIPANT)
-            .map(java.util.Map.Entry::getKey)
-            .collect(java.util.stream.Collectors.toSet());
-
-    // Structural children: only Compound definitions count
-    java.util.List<String> compoundChildren =
-        children.stream()
-            .filter(childId -> definitions.get(childId) instanceof PlanItemDefinition.Compound)
-            .toList();
-
-    long structuralCompleted = 0;
-    long structuralLive = 0;
-    for (String childId : compoundChildren) {
-      TaskStatus status = getDefinitionStatus(childId);
-      if (status == TaskStatus.COMPLETED) {
-        structuralCompleted++;
-      } else if (!status.isTerminal()) {
-        structuralLive++;
+    planLock.readLock().lock();
+    try {
+      PlanItemDefinition def = definitions.get(compoundId);
+      if (!(def instanceof PlanItemDefinition.Compound compound)) {
+        return false;
       }
-    }
+      java.util.Set<String> children = getChildrenOf(compoundId);
+      java.util.Map<String, io.casehub.api.model.Participation> scoped = compound.scopedBindings();
 
-    long scopedCompleted = 0;
-    long scopedLive = 0;
-    for (String bindingName : participantBindings) {
-      PlanItem pi = latestByBinding.get(bindingName);
-      TaskStatus status = pi != null ? pi.getStatus() : TaskStatus.PENDING;
-      if (status == TaskStatus.COMPLETED) {
-        scopedCompleted++;
-      } else if (!status.isTerminal()) {
-        scopedLive++;
+      java.util.Set<String> participantBindings =
+          scoped.entrySet().stream()
+              .filter(e -> e.getValue() == io.casehub.api.model.Participation.PARTICIPANT)
+              .map(java.util.Map.Entry::getKey)
+              .collect(java.util.stream.Collectors.toSet());
+
+      java.util.List<String> compoundChildren =
+          children.stream()
+              .filter(childId -> definitions.get(childId) instanceof PlanItemDefinition.Compound)
+              .toList();
+
+      long structuralCompleted = 0;
+      long structuralLive = 0;
+      for (String childId : compoundChildren) {
+        TaskStatus status = getDefinitionStatus(childId);
+        if (status == TaskStatus.COMPLETED) {
+          structuralCompleted++;
+        } else if (!status.isTerminal()) {
+          structuralLive++;
+        }
       }
+
+      long scopedCompleted = 0;
+      long scopedLive = 0;
+      for (String bindingName : participantBindings) {
+        PlanItem pi = latestByBinding.get(bindingName);
+        TaskStatus status = pi != null ? pi.getStatus() : TaskStatus.PENDING;
+        if (status == TaskStatus.COMPLETED) {
+          scopedCompleted++;
+        } else if (!status.isTerminal()) {
+          scopedLive++;
+        }
+      }
+
+      long totalCompleted = structuralCompleted + scopedCompleted;
+      long totalLive = structuralLive + scopedLive;
+      long totalCount = compoundChildren.size() + participantBindings.size();
+
+      return switch (compound.completion()) {
+        case CompletionSemantics.All ignored -> (totalCompleted + totalLive) < totalCount;
+        case CompletionSemantics.MOfN mOfN -> (totalCompleted + totalLive) < mOfN.m();
+        case CompletionSemantics.FirstWins ignored -> totalLive == 0 && totalCompleted == 0;
+      };
+    } finally {
+      planLock.readLock().unlock();
     }
-
-    long totalCompleted = structuralCompleted + scopedCompleted;
-    long totalLive = structuralLive + scopedLive;
-    long totalCount = compoundChildren.size() + participantBindings.size();
-
-    return switch (compound.completion()) {
-      case CompletionSemantics.All ignored -> (totalCompleted + totalLive) < totalCount;
-      case CompletionSemantics.MOfN mOfN -> (totalCompleted + totalLive) < mOfN.m();
-      case CompletionSemantics.FirstWins ignored -> totalLive == 0 && totalCompleted == 0;
-    };
   }
 
   @Override
   public java.util.List<PlanItemDefinition.Compound> getAllCompounds() {
-    return definitions.values().stream()
-        .filter(d -> d instanceof PlanItemDefinition.Compound)
-        .map(d -> (PlanItemDefinition.Compound) d)
-        .collect(java.util.stream.Collectors.toUnmodifiableList());
+    planLock.readLock().lock();
+    try {
+      return definitions.values().stream()
+          .filter(d -> d instanceof PlanItemDefinition.Compound)
+          .map(d -> (PlanItemDefinition.Compound) d)
+          .collect(java.util.stream.Collectors.toUnmodifiableList());
+    } finally {
+      planLock.readLock().unlock();
+    }
   }
 
   @Override
   public java.util.List<PlanItemDefinition.Compound> getCompoundsByStatus(TaskStatus status) {
-    return definitions.values().stream()
-        .filter(d -> d instanceof PlanItemDefinition.Compound)
-        .map(d -> (PlanItemDefinition.Compound) d)
-        .filter(c -> getDefinitionStatus(c.id()) == status)
-        .collect(java.util.stream.Collectors.toUnmodifiableList());
+    planLock.readLock().lock();
+    try {
+      return definitions.values().stream()
+          .filter(d -> d instanceof PlanItemDefinition.Compound)
+          .map(d -> (PlanItemDefinition.Compound) d)
+          .filter(c -> getDefinitionStatus(c.id()) == status)
+          .collect(java.util.stream.Collectors.toUnmodifiableList());
+    } finally {
+      planLock.readLock().unlock();
+    }
+  }
+
+  private void removeChildDefinitionsRecursively(String compoundId) {
+    java.util.Set<String> childIds = childrenIndex.getOrDefault(compoundId, java.util.Set.of());
+    for (String childId : new java.util.ArrayList<>(childIds)) {
+      PlanItemDefinition childDef = definitions.get(childId);
+      if (childDef instanceof PlanItemDefinition.Compound) {
+        removeChildDefinitionsRecursively(childId);
+        childrenIndex.remove(childId);
+      }
+      definitions.remove(childId);
+      definitionStates.remove(childId);
+      parentIndex.remove(childId);
+    }
   }
 
   @Override
   public void replaceCompound(
       String compoundId, PlanItemDefinition.Compound newCompound, int newGeneration) {
-    PlanItemDefinition existing = definitions.get(compoundId);
-    if (existing == null) {
-      throw new IllegalArgumentException("Unknown compound: " + compoundId);
-    }
-    if (!(existing instanceof PlanItemDefinition.Compound oldCompound)) {
-      throw new IllegalArgumentException("Not a compound: " + compoundId);
-    }
-
-    // 1. Remove old children's definitions
-    java.util.Set<String> oldChildIds = childrenIndex.getOrDefault(compoundId, java.util.Set.of());
-    for (String childId : new java.util.ArrayList<>(oldChildIds)) {
-      definitions.remove(childId);
-      definitionStates.remove(childId);
-      parentIndex.remove(childId);
-    }
-
-    // 2. Remove PlanItems for old scoped bindings (only non-terminal, non-running)
-    for (String bindingName : oldCompound.scopedBindings().keySet()) {
-      PlanItem item = latestByBinding.get(bindingName);
-      if (item != null
-          && !item.getStatus().isTerminal()
-          && item.getStatus() != io.casehub.api.model.TaskStatus.RUNNING) {
-        removePlanItem(item.id());
+    planLock.writeLock().lock();
+    try {
+      PlanItemDefinition existing = definitions.get(compoundId);
+      if (existing == null) {
+        throw new IllegalArgumentException("Unknown compound: " + compoundId);
       }
-      parentIndex.remove(bindingName);
+      if (!(existing instanceof PlanItemDefinition.Compound oldCompound)) {
+        throw new IllegalArgumentException("Not a compound: " + compoundId);
+      }
+
+      // 1. Save compound's current execution state
+      PlanItemExecutionState savedState = definitionStates.get(compoundId);
+
+      // 2. Recursively remove old children's definitions
+      removeChildDefinitionsRecursively(compoundId);
+
+      // 3. Obsolete all non-terminal PlanItems for displaced scoped bindings
+      for (String bindingName : oldCompound.scopedBindings().keySet()) {
+        PlanItem item = latestByBinding.get(bindingName);
+        if (item != null && !item.getStatus().isTerminal()) {
+          item.markObsolete();
+        }
+        parentIndex.remove(bindingName);
+      }
+
+      // 4. Remove old compound definition
+      definitions.remove(compoundId);
+      definitionStates.remove(compoundId);
+      childrenIndex.remove(compoundId);
+
+      // 5. Register new compound (populates all index structures)
+      registerDefinition(newCompound);
+
+      // 6. Restore saved execution state to preserve compound's RUNNING status
+      if (savedState != null) {
+        definitionStates.put(compoundId, savedState);
+      }
+
+      // 7. Update generation
+      adaptationGenerations
+          .computeIfAbsent(compoundId, k -> new java.util.concurrent.atomic.AtomicInteger())
+          .set(newGeneration);
+
+      LOG.debugf(
+          "Compound '%s' replaced with %d children (generation %d)",
+          compoundId, newCompound.children().size(), newGeneration);
+    } finally {
+      planLock.writeLock().unlock();
     }
-
-    // 3. Remove old compound definition
-    definitions.remove(compoundId);
-    definitionStates.remove(compoundId);
-    childrenIndex.remove(compoundId);
-
-    // 4. Register new compound (populates all index structures)
-    registerDefinition(newCompound);
-
-    // 5. Update generation
-    adaptationGenerations
-        .computeIfAbsent(compoundId, k -> new java.util.concurrent.atomic.AtomicInteger())
-        .set(newGeneration);
-
-    LOG.debugf(
-        "Compound '%s' replaced with %d children (generation %d)",
-        compoundId, newCompound.children().size(), newGeneration);
   }
 
   @Override
@@ -457,45 +497,50 @@ public class DefaultCasePlanModel implements CasePlanModel {
 
   @Override
   public void promoteToCompound(String bindingName, PlanItemDefinition.Compound newCompound) {
-    PlanItemDefinition existing = definitions.get(bindingName);
-    if (existing == null) {
-      throw new IllegalArgumentException("No definition found for: " + bindingName);
+    planLock.writeLock().lock();
+    try {
+      PlanItemDefinition existing = definitions.get(bindingName);
+      if (existing == null) {
+        throw new IllegalArgumentException("No definition found for: " + bindingName);
+      }
+      if (existing instanceof PlanItemDefinition.Compound) {
+        throw new IllegalArgumentException("Definition is already a Compound: " + bindingName);
+      }
+
+      String parentId = parentIndex.get(bindingName);
+      if (parentId == null) {
+        throw new IllegalArgumentException("No parent compound for: " + bindingName);
+      }
+
+      // Remove old Primitive from all indices
+      definitions.remove(bindingName);
+      definitionStates.remove(bindingName);
+      var parentChildren = childrenIndex.get(parentId);
+      if (parentChildren != null) {
+        parentChildren.remove(bindingName);
+      }
+      parentIndex.remove(bindingName);
+
+      // Register new Compound — populates definitions, definitionStates, childrenIndex, parentIndex
+      registerDefinition(newCompound);
+
+      // Re-establish parent link
+      childrenIndex
+          .computeIfAbsent(parentId, k -> ConcurrentHashMap.newKeySet())
+          .add(newCompound.id());
+      parentIndex.put(newCompound.id(), parentId);
+
+      // Mark old PlanItem OBSOLETE if present and not already terminal
+      getPlanItemByBindingName(bindingName)
+          .ifPresent(
+              item -> {
+                if (!item.getStatus().isTerminal()) {
+                  item.markObsolete();
+                }
+              });
+    } finally {
+      planLock.writeLock().unlock();
     }
-    if (existing instanceof PlanItemDefinition.Compound) {
-      throw new IllegalArgumentException("Definition is already a Compound: " + bindingName);
-    }
-
-    String parentId = parentIndex.get(bindingName);
-    if (parentId == null) {
-      throw new IllegalArgumentException("No parent compound for: " + bindingName);
-    }
-
-    // Remove old Primitive from all indices
-    definitions.remove(bindingName);
-    definitionStates.remove(bindingName);
-    var parentChildren = childrenIndex.get(parentId);
-    if (parentChildren != null) {
-      parentChildren.remove(bindingName);
-    }
-    parentIndex.remove(bindingName);
-
-    // Register new Compound — populates definitions, definitionStates, childrenIndex, parentIndex
-    registerDefinition(newCompound);
-
-    // Re-establish parent link
-    childrenIndex
-        .computeIfAbsent(parentId, k -> ConcurrentHashMap.newKeySet())
-        .add(newCompound.id());
-    parentIndex.put(newCompound.id(), parentId);
-
-    // Mark old PlanItem OBSOLETE if present and not already terminal
-    getPlanItemByBindingName(bindingName)
-        .ifPresent(
-            item -> {
-              if (!item.getStatus().isTerminal()) {
-                item.markObsolete();
-              }
-            });
   }
 
   @Override
