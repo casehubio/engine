@@ -555,6 +555,9 @@ public final class YamlCaseDefinitionConverter {
           continue;
         }
 
+        if (rawWorker instanceof com.fasterxml.jackson.databind.node.ObjectNode rawObj) {
+          rawObj.put("_workerName", yw.name());
+        }
         WorkerFunction<?, ?> function = providers.createFunction(rawWorker);
         if (function == null) {
           if (yw.contextType() != null) {

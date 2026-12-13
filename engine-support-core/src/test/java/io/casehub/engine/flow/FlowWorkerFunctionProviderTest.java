@@ -86,4 +86,29 @@ class FlowWorkerFunctionProviderTest {
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("Failed to parse workflow definition");
   }
+
+  @Test
+  void doc_less_workers_with_different_names_produce_distinct_documents() {
+    var provider = new FlowWorkerFunctionProvider();
+
+    ObjectNode nodeA = MAPPER.createObjectNode();
+    nodeA.putArray("do");
+    nodeA.put("_workerName", "workerA");
+
+    ObjectNode nodeB = MAPPER.createObjectNode();
+    nodeB.putArray("do");
+    nodeB.put("_workerName", "workerB");
+
+    var fnA = (FlowWorkerFunction) provider.create(nodeA);
+    var fnB = (FlowWorkerFunction) provider.create(nodeB);
+
+    var docA = fnA.workflow().getDocument();
+    var docB = fnB.workflow().getDocument();
+
+    assertThat(docA.getName()).isEqualTo("workerA");
+    assertThat(docB.getName()).isEqualTo("workerB");
+    assertThat(docA.getNamespace()).isEqualTo("casehub");
+    assertThat(docB.getNamespace()).isEqualTo("casehub");
+    assertThat(docA.getName()).isNotEqualTo(docB.getName());
+  }
 }
