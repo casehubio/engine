@@ -143,6 +143,16 @@ class SubCaseCompletionServiceTest {
         caseId, tenancyId, "CompleteCase", "CaseCompleted", "COMPLETED", null, "system", null);
   }
 
+  private CaseLifecycleEvent faultEvent(UUID caseId, String tenancyId) {
+    return CaseLifecycleEvent.of(
+        caseId, tenancyId, "FaultCase", "CaseFaulted", "FAULTED", null, "system", null);
+  }
+
+  private CaseLifecycleEvent cancelEvent(UUID caseId, String tenancyId) {
+    return CaseLifecycleEvent.of(
+        caseId, tenancyId, "CancelCase", "CaseCancelled", "CANCELLED", null, "system", null);
+  }
+
   @Test
   void ungrouped_completion_publishes_subcase_execution_completed_event() {
     EventLog startedEntry = subcaseStartedEntry(parentCaseId, childCaseId, true);
@@ -254,5 +264,87 @@ class SubCaseCompletionServiceTest {
     verify(caseInstanceCache).put(parent);
     verify(mockDispatcher)
         .dispatch(eq(new SubCaseExecutionCompleted(parentCaseId, childCaseId, "test-tenant")));
+  }
+
+  @Test
+  void ungrouped_faulted_child_faults_parent_plan_item() {
+    EventLog startedEntry = subcaseStartedEntry(parentCaseId, childCaseId, true);
+    when(eventLogRepository.findByWorkerAndType(
+            eq(childCaseId.toString()), eq(CaseHubEventType.SUBCASE_STARTED), any()))
+        .thenReturn(List.of(startedEntry));
+
+    CaseInstance parent = mock(CaseInstance.class);
+    when(parent.getUuid()).thenReturn(parentCaseId);
+    when(caseInstanceCache.get(parentCaseId)).thenReturn(parent);
+
+    DefaultCasePlanModel plan =
+        (DefaultCasePlanModel) registry.getOrCreate(parentCaseId, "test-tenant");
+    PlanItem subcaseItem = PlanItem.create("spawn-child", ExecutorRef.of("unknown"), 0);
+    plan.addPlanItem(subcaseItem);
+    subcaseItem.tryMarkDispatching();
+    subcaseItem.markDelegated();
+    registry.indexForCompletion(parentCaseId, childCaseId.toString(), subcaseItem.id());
+
+    service.handleCompletion(faultEvent(childCaseId, "test-tenant"));
+
+    assertThat(subcaseItem.getStatus())
+        .as("faulted child must fault the parent PlanItem")
+        .isEqualTo(TaskStatus.FAULTED);
+    verify(caseResumptionService).resumeIfWaiting(eq(parent), any(), any(), any(), any());
+    verify(mockDispatcher, org.mockito.Mockito.never())
+        .dispatch(any(SubCaseExecutionCompleted.class));
+  }
+
+  @Test
+  void ungrouped_cancelled_child_cancels_parent_plan_item() {
+    EventLog startedEntry = subcaseStartedEntry(parentCaseId, childCaseId, true);
+    when(eventLogRepository.findByWorkerAndType(
+            eq(childCaseId.toString()), eq(CaseHubEventType.SUBCASE_STARTED), any()))
+        .thenReturn(List.of(startedEntry));
+
+    CaseInstance parent = mock(CaseInstance.class);
+    when(parent.getUuid()).thenReturn(parentCaseId);
+    when(caseInstanceCache.get(parentCaseId)).thenReturn(parent);
+
+    DefaultCasePlanModel plan =
+        (DefaultCasePlanModel) registry.getOrCreate(parentCaseId, "test-tenant");
+    PlanItem subcaseItem = PlanItem.create("spawn-child", ExecutorRef.of("unknown"), 0);
+    plan.addPlanItem(subcaseItem);
+    subcaseItem.tryMarkDispatching();
+    subcaseItem.markDelegated();
+    registry.indexForCompletion(parentCaseId, childCaseId.toString(), subcaseItem.id());
+
+    service.handleCompletion(cancelEvent(childCaseId, "test-tenant"));
+
+    assertThat(subcaseItem.getStatus())
+        .as("cancelled child must cancel the parent PlanItem")
+        .isEqualTo(TaskStatus.CANCELLED);
+    verify(caseResumptionService).resumeIfWaiting(eq(parent), any(), any(), any(), any());
+    verify(mockDispatcher, org.mockito.Mockito.never())
+        .dispatch(any(SubCaseExecutionCompleted.class));
+  }
+
+  @Test
+  void ungrouped_faulted_child_does_not_apply_output_mapping() {
+    com.fasterxml.jackson.databind.node.ObjectNode metaWithMapping = MAPPER.createObjectNode();
+    metaWithMapping.put("childCaseId", childCaseId.toString());
+    metaWithMapping.put("waitForCompletion", true);
+    metaWithMapping.put("outputMapping", ".result");
+    EventLog startedEntry = mock(EventLog.class);
+    when(startedEntry.getMetadata()).thenReturn(metaWithMapping);
+    when(startedEntry.getCaseId()).thenReturn(parentCaseId);
+    when(startedEntry.getWorkerId()).thenReturn(childCaseId.toString());
+
+    when(eventLogRepository.findByWorkerAndType(
+            eq(childCaseId.toString()), eq(CaseHubEventType.SUBCASE_STARTED), any()))
+        .thenReturn(List.of(startedEntry));
+
+    CaseInstance parent = mock(CaseInstance.class);
+    when(parent.getUuid()).thenReturn(parentCaseId);
+    when(caseInstanceCache.get(parentCaseId)).thenReturn(parent);
+
+    service.handleCompletion(faultEvent(childCaseId, "test-tenant"));
+
+    verify(parent, org.mockito.Mockito.never()).getCaseContext();
   }
 }

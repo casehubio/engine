@@ -207,7 +207,13 @@ public class SubCaseCompletionService {
         }
 
         writeCompletedLog(
-            parentCaseId, childCaseId, groupId, groupStatus, appliedData, event.tenancyId());
+            parentCaseId,
+            childCaseId,
+            groupId,
+            groupStatus,
+            appliedData,
+            childStatus,
+            event.tenancyId());
 
         CaseInstance parent = loadParent(parentCaseId, event.tenancyId());
         if (parent == null) return;
@@ -220,7 +226,8 @@ public class SubCaseCompletionService {
 
       } else {
         failPlanItem(parentCaseId, event.tenancyId(), childCaseId, TaskStatus.CANCELLED);
-        writeCompletedLog(parentCaseId, childCaseId, groupId, groupStatus, null, event.tenancyId());
+        writeCompletedLog(
+            parentCaseId, childCaseId, groupId, groupStatus, null, childStatus, event.tenancyId());
         LOG.warnf(
             "SubCaseGroup REJECTED: parentCaseId=%s groupId=%s — threshold unreachable. Cancelling parent case.",
             parentCaseId, groupId);
@@ -234,7 +241,13 @@ public class SubCaseCompletionService {
       }
     } else {
       writeCompletedLog(
-          parentCaseId, childCaseId, groupId, groupStatus, appliedData, event.tenancyId());
+          parentCaseId,
+          childCaseId,
+          groupId,
+          groupStatus,
+          appliedData,
+          childStatus,
+          event.tenancyId());
     }
   }
 
@@ -244,21 +257,28 @@ public class SubCaseCompletionService {
 
     CaseStatus childStatus =
         event.caseStatus() != null ? CaseStatus.valueOf(event.caseStatus()) : CaseStatus.FAULTED;
+    boolean childCompleted = childStatus == CaseStatus.COMPLETED;
 
     CaseInstance parent = loadParent(parentCaseId, event.tenancyId());
-    if (parent == null) return;
+    if (parent == null) {
+      return;
+    }
 
-    io.casehub.api.model.SubCaseMapping mapping = resolveOutputMapping(startedEntry, parentCaseId);
     Map<String, Object> appliedData = null;
-    if (mapping != null) {
-      appliedData = applyMappingToParent(childCaseId, parent, mapping);
+    if (childCompleted) {
+      io.casehub.api.model.SubCaseMapping mapping =
+          resolveOutputMapping(startedEntry, parentCaseId);
+      if (mapping != null) {
+        appliedData = applyMappingToParent(childCaseId, parent, mapping);
+      }
     }
 
     LOG.infof(
         "SubCaseCompletionService (ungrouped): child %s (%s) → parent %s",
         childCaseId, childStatus, parentCaseId);
 
-    writeCompletedLog(parentCaseId, childCaseId, null, null, appliedData, event.tenancyId());
+    writeCompletedLog(
+        parentCaseId, childCaseId, null, null, appliedData, childStatus, event.tenancyId());
 
     caseResumptionService.resumeIfWaiting(
         parent,
@@ -267,14 +287,14 @@ public class SubCaseCompletionService {
         Map.of(),
         CaseHubEventType.SUBCASE_COMPLETED);
 
-    // Notify PlanItemCompletionHandler so it can mark the SubCase PlanItem COMPLETED and evaluate
-    // stage autocomplete. For fire-and-forget subcases (waitForCompletion=false), the PlanItem was
-    // already marked COMPLETED synchronously by SubCaseExecutionHandler when the child was spawned.
-    // In that case PlanItemCompletionHandler will find the status not in COMPLETABLE and log a
-    // debug
-    // line — harmless, no transition occurs.
-    eventDispatcher.dispatch(
-        new SubCaseExecutionCompleted(parentCaseId, childCaseId, event.tenancyId()));
+    if (childCompleted) {
+      eventDispatcher.dispatch(
+          new SubCaseExecutionCompleted(parentCaseId, childCaseId, event.tenancyId()));
+    } else {
+      TaskStatus targetStatus =
+          childStatus == CaseStatus.FAULTED ? TaskStatus.FAULTED : TaskStatus.CANCELLED;
+      failPlanItem(parentCaseId, event.tenancyId(), childCaseId, targetStatus);
+    }
   }
 
   void failPlanItem(
@@ -395,6 +415,7 @@ public class SubCaseCompletionService {
       String groupId,
       GroupStatus groupStatus,
       Map<String, Object> appliedData,
+      CaseStatus childStatus,
       String tenancyId) {
     EventLog log = new EventLog();
     log.setCaseId(parentCaseId);
@@ -404,8 +425,15 @@ public class SubCaseCompletionService {
     log.setTimestamp(Instant.now());
     ObjectNode meta = OBJECT_MAPPER.createObjectNode();
     meta.put("childCaseId", childCaseId.toString());
-    if (groupId != null) meta.put("groupId", groupId);
-    if (groupStatus != null) meta.put("groupStatus", groupStatus.name());
+    if (groupId != null) {
+      meta.put("groupId", groupId);
+    }
+    if (groupStatus != null) {
+      meta.put("groupStatus", groupStatus.name());
+    }
+    if (childStatus != null) {
+      meta.put("childStatus", childStatus.name());
+    }
     meta.put("origin", io.casehub.api.model.event.ExecutionOrigin.SUBCASE_COMPLETION.name());
     log.setMetadata(meta);
     if (appliedData != null && !appliedData.isEmpty()) {
