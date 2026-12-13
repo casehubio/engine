@@ -148,7 +148,7 @@ public class SubCaseCompletionService {
       return parent;
     }
     if (tenancyId == null) {
-      LOG.errorf(
+      LOG.warnf(
           "SubCaseCompletionService: parent %s not in cache and no tenancyId for repository fallback",
           parentCaseId);
       return null;
