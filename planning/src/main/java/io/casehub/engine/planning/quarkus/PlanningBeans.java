@@ -359,17 +359,20 @@ public class PlanningBeans {
       BlackboardRegistry registry,
       CrossTenantCaseInstanceRepository caseInstanceRepository,
       QuiescenceTracker quiescenceTracker) {
-    return new PlanItemTransitionService(
-        planItemStore,
-        eventDispatcher,
-        event -> planItemStateChangedEvents.fireAsync(event),
-        compoundCompletionEvaluator,
-        planAdaptationEvaluator.isResolvable()
-            ? Optional.of(planAdaptationEvaluator.get())
-            : Optional.empty(),
-        registry,
-        caseInstanceRepository,
-        Optional.of(quiescenceTracker));
+    var service =
+        new PlanItemTransitionService(
+            planItemStore,
+            eventDispatcher,
+            event -> planItemStateChangedEvents.fireAsync(event),
+            compoundCompletionEvaluator,
+            planAdaptationEvaluator.isResolvable()
+                ? Optional.of(planAdaptationEvaluator.get())
+                : Optional.empty(),
+            registry,
+            caseInstanceRepository,
+            Optional.of(quiescenceTracker));
+    compoundCompletionEvaluator.setTransitionService(service);
+    return service;
   }
 
   @Produces

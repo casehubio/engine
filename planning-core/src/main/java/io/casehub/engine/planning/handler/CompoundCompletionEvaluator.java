@@ -27,6 +27,11 @@ public class CompoundCompletionEvaluator {
   private static final Logger LOG = Logger.getLogger(CompoundCompletionEvaluator.class);
 
   private final EventDispatcher eventDispatcher;
+  private volatile PlanItemTransitionService transitionService;
+
+  public void setTransitionService(PlanItemTransitionService transitionService) {
+    this.transitionService = transitionService;
+  }
 
   public CompoundCompletionEvaluator(EventDispatcher eventDispatcher) {
     this.eventDispatcher = eventDispatcher;
@@ -85,7 +90,16 @@ public class CompoundCompletionEvaluator {
             .ifPresent(
                 item -> {
                   if (!item.getStatus().isTerminal()) {
-                    item.markCancelled();
+                    if (transitionService != null) {
+                      transitionService.transition(
+                          caseId,
+                          tenancyId,
+                          item,
+                          io.casehub.api.model.TaskStatus.CANCELLED,
+                          TransitionContext.withinCascade(compoundId));
+                    } else {
+                      item.markCancelled();
+                    }
                   }
                 });
       }

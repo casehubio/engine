@@ -425,9 +425,12 @@ public class DefaultCasePlanModel implements CasePlanModel {
     java.util.Set<String> childIds = childrenIndex.getOrDefault(compoundId, java.util.Set.of());
     for (String childId : new java.util.ArrayList<>(childIds)) {
       PlanItemDefinition childDef = definitions.get(childId);
-      if (childDef instanceof PlanItemDefinition.Compound) {
+      if (childDef instanceof PlanItemDefinition.Compound childCompound) {
         removeChildDefinitionsRecursively(childId);
         childrenIndex.remove(childId);
+        for (String binding : childCompound.scopedBindings().keySet()) {
+          parentIndex.remove(binding);
+        }
       }
       definitions.remove(childId);
       definitionStates.remove(childId);

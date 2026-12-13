@@ -259,15 +259,18 @@ public class PlanningManualConfig {
       BlackboardRegistry registry,
       CrossTenantCaseInstanceRepository caseInstanceRepository,
       QuiescenceTracker quiescenceTracker) {
-    return new PlanItemTransitionService(
-        planItemStore,
-        eventDispatcher,
-        publisher::publishEvent,
-        compoundCompletionEvaluator,
-        planAdaptationEvaluator,
-        registry,
-        caseInstanceRepository,
-        Optional.of(quiescenceTracker));
+    var service =
+        new PlanItemTransitionService(
+            planItemStore,
+            eventDispatcher,
+            publisher::publishEvent,
+            compoundCompletionEvaluator,
+            planAdaptationEvaluator,
+            registry,
+            caseInstanceRepository,
+            Optional.of(quiescenceTracker));
+    compoundCompletionEvaluator.setTransitionService(service);
+    return service;
   }
 
   @Bean
