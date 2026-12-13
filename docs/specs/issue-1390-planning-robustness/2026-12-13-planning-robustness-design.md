@@ -185,8 +185,10 @@ COMPLETED and terminates healthy siblings.
 
 **Fix:** Count only COMPLETED toward thresholds:
 
-- **All:** complete when all participants are COMPLETED. Fault when any
-  participant is terminal but not COMPLETED.
+- **All:** complete when all participants are COMPLETED. Fault as soon as any
+  single participant reaches a terminal non-COMPLETED status — at that point
+  all-COMPLETED is unreachable. This is the unreachability check for All
+  semantics.
 - **MOfN(m):** complete when COMPLETED count >= m. Fault when
   `completedCount + liveCount < m` (unreachable).
 - **FirstWins:** complete when COMPLETED count >= 1. Fault when all
@@ -279,8 +281,11 @@ Inside the per-case lock:
   cleaned up, not just direct children.
 - **Preserve compound status.** Don't create fresh PENDING state via
   `registerDefinition`. If the compound was RUNNING, it stays RUNNING after
-  replacement. Register children and scoped bindings without resetting the
-  compound's own definition status.
+  replacement. `replaceCompound` needs a registration path that registers new
+  children's definition states (fresh PENDING) while preserving the compound's
+  own definition status — either by saving and restoring the compound's
+  `PlanItemExecutionState` around the `registerDefinition` call, or by
+  splitting registration into compound-level and child-level operations.
 
 ### 3c. promoteToCompound Lookup Fix (PLAN-08)
 
