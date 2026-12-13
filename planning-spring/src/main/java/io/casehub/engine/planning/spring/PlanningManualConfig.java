@@ -60,14 +60,13 @@ import io.casehub.engine.runtime.routing.GoalAbandonmentEvaluator;
 import io.casehub.engine.runtime.work.CaseResumptionService;
 import io.casehub.platform.agent.AgentProvider;
 import io.casehub.platform.api.routing.StrategyResolver;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 @AutoConfiguration
 public class PlanningManualConfig {
@@ -129,23 +128,23 @@ public class PlanningManualConfig {
 
   @Bean
   public PlanItemCompletionApplier planItemCompletionApplier(
-          BlackboardRegistry registry,
-          CrossTenantCaseInstanceRepository caseInstanceRepository,
-          EventDispatcher eventDispatcher,
-          JQEvaluator jqEvaluator,
-          BridgeResolver bridgeResolver,
-          CaseDefinitionRegistry caseDefinitionRegistry,
-          ApplicationEventPublisher publisher,
-          PlanItemTransitionService transitionService) {
+      BlackboardRegistry registry,
+      CrossTenantCaseInstanceRepository caseInstanceRepository,
+      EventDispatcher eventDispatcher,
+      JQEvaluator jqEvaluator,
+      BridgeResolver bridgeResolver,
+      CaseDefinitionRegistry caseDefinitionRegistry,
+      ApplicationEventPublisher publisher,
+      PlanItemTransitionService transitionService) {
     return new PlanItemCompletionApplier(
-            registry,
-            caseInstanceRepository,
-            eventDispatcher,
-            jqEvaluator,
-            bridgeResolver,
-            caseDefinitionRegistry,
-            publisher::publishEvent,
-            transitionService);
+        registry,
+        caseInstanceRepository,
+        eventDispatcher,
+        jqEvaluator,
+        bridgeResolver,
+        caseDefinitionRegistry,
+        publisher::publishEvent,
+        transitionService);
   }
 
   // ── control (Instance<T> → List<T>) ──
@@ -202,40 +201,43 @@ public class PlanningManualConfig {
 
   // ── handler (Event<T> + Instance<T> → publisher + Optional<T>) ──
 
-    @Bean
-    public ActionGateExpiredPlanItemHandler actionGateExpiredPlanItemHandler(
-            BlackboardRegistry registry, PlanItemTransitionService transitionService) {
-        return new ActionGateExpiredPlanItemHandler(registry, transitionService);
-    }
+  @Bean
+  public ActionGateExpiredPlanItemHandler actionGateExpiredPlanItemHandler(
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+    return new ActionGateExpiredPlanItemHandler(registry, transitionService);
+  }
 
   @Bean
   public ActionGateRejectedPlanItemHandler actionGateRejectedPlanItemHandler(
-          BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
     return new ActionGateRejectedPlanItemHandler(registry, transitionService);
   }
 
   @Bean
   public PlanItemEscalationHandler planItemEscalationHandler(
-          BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
     return new PlanItemEscalationHandler(registry, transitionService);
   }
 
   @Bean
   public WorkerRetryExhaustionHandler workerRetryExhaustionHandler(
-          BlackboardRegistry registry, PlanItemTransitionService transitionService) {
+      BlackboardRegistry registry, PlanItemTransitionService transitionService) {
     return new WorkerRetryExhaustionHandler(registry, transitionService);
   }
 
   @Bean
   public JudgmentPlanItemHandler judgmentPlanItemHandler(
-          BlackboardRegistry registry,
-          CaseDefinitionRegistry caseDefinitionRegistry,
-          Optional<JudgmentScheduler> judgmentScheduler,
-          ApplicationEventPublisher publisher,
-          PlanItemTransitionService transitionService) {
+      BlackboardRegistry registry,
+      CaseDefinitionRegistry caseDefinitionRegistry,
+      Optional<JudgmentScheduler> judgmentScheduler,
+      ApplicationEventPublisher publisher,
+      PlanItemTransitionService transitionService) {
     return new JudgmentPlanItemHandler(
-            registry, caseDefinitionRegistry, judgmentScheduler, publisher::publishEvent,
-            transitionService);
+        registry,
+        caseDefinitionRegistry,
+        judgmentScheduler,
+        publisher::publishEvent,
+        transitionService);
   }
 
   @Bean
@@ -267,16 +269,16 @@ public class PlanningManualConfig {
 
   @Bean
   public WorkerOutcomeResolvedHandler workerOutcomeResolvedHandler(
-          BlackboardRegistry registry,
-          PlanItemTransitionService transitionService,
-          Optional<DeeperDecompositionHandler> deeperDecompositionHandler) {
+      BlackboardRegistry registry,
+      PlanItemTransitionService transitionService,
+      Optional<DeeperDecompositionHandler> deeperDecompositionHandler) {
     return new WorkerOutcomeResolvedHandler(
-            registry, transitionService, deeperDecompositionHandler);
+        registry, transitionService, deeperDecompositionHandler);
   }
 
   @Bean
   public RequiresThresholdEvaluator requiresThresholdEvaluator(
-          PlanItemTransitionService transitionService) {
+      PlanItemTransitionService transitionService) {
     return new RequiresThresholdEvaluator(transitionService);
   }
 
@@ -284,30 +286,30 @@ public class PlanningManualConfig {
 
   @Bean
   public SubCaseCompletionService subCaseCompletionService(
-          EventLogRepository eventLogRepository,
-          JQEvaluator jqEvaluator,
-          CaseInstanceCache caseInstanceCache,
-          CaseResumptionService caseResumptionService,
-          SubCaseGroupRepository subCaseGroupRepository,
-          CaseHubRuntime caseHubRuntime,
-          EventDispatcher eventDispatcher,
-          BlackboardRegistry registry,
-          ApplicationEventPublisher publisher,
-          CaseDefinitionRegistry caseDefinitionRegistry,
-          ExpressionEngineRegistry expressionEngineRegistry,
-          PlanItemTransitionService transitionService) {
+      EventLogRepository eventLogRepository,
+      JQEvaluator jqEvaluator,
+      CaseInstanceCache caseInstanceCache,
+      CaseResumptionService caseResumptionService,
+      SubCaseGroupRepository subCaseGroupRepository,
+      CaseHubRuntime caseHubRuntime,
+      EventDispatcher eventDispatcher,
+      BlackboardRegistry registry,
+      ApplicationEventPublisher publisher,
+      CaseDefinitionRegistry caseDefinitionRegistry,
+      ExpressionEngineRegistry expressionEngineRegistry,
+      PlanItemTransitionService transitionService) {
     return new SubCaseCompletionService(
-            eventLogRepository,
-            jqEvaluator,
-            caseInstanceCache,
-            caseResumptionService,
-            subCaseGroupRepository,
-            caseHubRuntime,
-            eventDispatcher,
-            registry,
-            publisher::publishEvent,
-            caseDefinitionRegistry,
-            expressionEngineRegistry,
-            transitionService);
+        eventLogRepository,
+        jqEvaluator,
+        caseInstanceCache,
+        caseResumptionService,
+        subCaseGroupRepository,
+        caseHubRuntime,
+        eventDispatcher,
+        registry,
+        publisher::publishEvent,
+        caseDefinitionRegistry,
+        expressionEngineRegistry,
+        transitionService);
   }
 }
