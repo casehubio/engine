@@ -300,6 +300,19 @@ public class CaseContextChangedEventHandler {
     final java.util.UUID signalId = event.signalId();
     final String traceId = traceIdProvider.currentTraceId().orElse(null);
 
+    final com.fasterxml.jackson.databind.JsonNode workingSnapshot =
+        contextSnapshot.layer(io.casehub.api.context.ContextLayer.WORKING) != null
+            ? contextSnapshot.layer(io.casehub.api.context.ContextLayer.WORKING).asJsonNode()
+            : null;
+    final java.util.Set<String> changedKeys =
+        workingSnapshot != null
+            ? contextHistoryBuffer.computeChangedKeys(caseInstance.getUuid(), workingSnapshot)
+            : java.util.Set.of();
+    final java.util.Map<String, com.fasterxml.jackson.databind.JsonNode> changedValues =
+        workingSnapshot != null
+            ? contextHistoryBuffer.extractChangedValues(workingSnapshot, changedKeys)
+            : java.util.Map.of();
+
     long evalStart = System.nanoTime();
     try {
       long stepStart = System.nanoTime();
@@ -323,11 +336,17 @@ public class CaseContextChangedEventHandler {
       long completionMs = (System.nanoTime() - stepStart) / 1_000_000;
 
       stepStart = System.nanoTime();
-      observations(caseInstance, contextSnapshot, caseDefinition);
+      observations(
+          caseInstance,
+          contextSnapshot,
+          caseDefinition,
+          changedKeys,
+          changedValues,
+          workingSnapshot);
       long observationsMs = (System.nanoTime() - stepStart) / 1_000_000;
 
       stepStart = System.nanoTime();
-      localRules(caseInstance, contextSnapshot, caseDefinition);
+      localRules(caseInstance, contextSnapshot, caseDefinition, changedKeys, workingSnapshot);
       long localRulesMs = (System.nanoTime() - stepStart) / 1_000_000;
 
       stepStart = System.nanoTime();
@@ -1314,7 +1333,10 @@ public class CaseContextChangedEventHandler {
   private void observations(
       CaseInstance caseInstance,
       io.casehub.api.context.CaseContext contextSnapshot,
-      io.casehub.api.model.CaseDefinition definition) {
+      io.casehub.api.model.CaseDefinition definition,
+      java.util.Set<String> changedKeys,
+      java.util.Map<String, com.fasterxml.jackson.databind.JsonNode> changedValues,
+      com.fasterxml.jackson.databind.JsonNode workingSnapshot) {
     io.casehub.api.model.signal.SignalConfig signalConfig = definition.getSignalConfig();
     java.util.Map<String, io.casehub.api.model.signal.PerceivedSignal> signals =
         signalRegistry.perceive(caseInstance.getUuid(), signalConfig.effectiveZeroThreshold());
@@ -1336,14 +1358,6 @@ public class CaseContextChangedEventHandler {
     }
 
     io.casehub.api.spi.observation.ObservationConfig config = definition.getObservationConfig();
-
-    com.fasterxml.jackson.databind.JsonNode snapshot =
-        contextSnapshot.layer(io.casehub.api.context.ContextLayer.WORKING).asJsonNode();
-
-    java.util.Set<String> changedKeys =
-        contextHistoryBuffer.computeChangedKeys(caseInstance.getUuid(), snapshot);
-    java.util.Map<String, com.fasterxml.jackson.databind.JsonNode> changedValues =
-        contextHistoryBuffer.extractChangedValues(snapshot, changedKeys);
 
     contextHistoryBuffer.record(
         caseInstance.getUuid(),
@@ -1375,7 +1389,7 @@ public class CaseContextChangedEventHandler {
 
         io.casehub.api.spi.observation.ObservationContext ctx =
             new io.casehub.api.spi.observation.ObservationContext(
-                snapshot,
+                workingSnapshot,
                 changedKeys,
                 history,
                 agentId,
@@ -1416,7 +1430,9 @@ public class CaseContextChangedEventHandler {
   private void localRules(
       CaseInstance caseInstance,
       io.casehub.api.context.CaseContext contextSnapshot,
-      io.casehub.api.model.CaseDefinition definition) {
+      io.casehub.api.model.CaseDefinition definition,
+      java.util.Set<String> changedKeys,
+      com.fasterxml.jackson.databind.JsonNode workingSnapshot) {
     if (ruleRegistry.ruleCount(caseInstance.getUuid()) == 0) {
       return;
     }
@@ -1426,12 +1442,6 @@ public class CaseContextChangedEventHandler {
     java.util.Map<String, io.casehub.api.model.signal.PerceivedSignal> signals =
         signalRegistry.perceive(
             caseInstance.getUuid(), definition.getSignalConfig().effectiveZeroThreshold());
-
-    com.fasterxml.jackson.databind.JsonNode snapshot =
-        contextSnapshot.layer(io.casehub.api.context.ContextLayer.WORKING).asJsonNode();
-
-    java.util.Set<String> changedKeys =
-        contextHistoryBuffer.computeChangedKeys(caseInstance.getUuid(), snapshot);
 
     io.casehub.api.spi.observation.InterestLandscape landscape =
         observationRegistry.computeLandscape(caseInstance.getUuid());
@@ -1453,7 +1463,7 @@ public class CaseContextChangedEventHandler {
           new io.casehub.api.spi.observation.RuleContext(
               observationRegistry.getObservations(caseInstance.getUuid(), agentId),
               signals,
-              snapshot,
+              workingSnapshot,
               changedKeys,
               landscape,
               agentId,
@@ -1494,16 +1504,15 @@ public class CaseContextChangedEventHandler {
     }
 
     if (!batchedWrites.isEmpty()) {
-      io.casehub.api.context.WritableLayer workingLayer =
-          ((io.casehub.api.context.MutableCaseContext) contextSnapshot)
-              .writableLayer(io.casehub.api.context.ContextLayer.WORKING);
+      io.casehub.api.context.CaseContext liveContext = caseInstance.getCaseContext();
       for (io.casehub.api.spi.observation.RuleAction.WriteContext wc : batchedWrites) {
-        workingLayer.set(wc.key(), wc.value());
+        liveContext.set(wc.key(), wc.value());
       }
       LOG.debugf(
           "Applied %d batched rule context writes for case=%s, publishing CONTEXT_CHANGED",
           batchedWrites.size(), caseInstance.getUuid());
-      eventDispatcher.dispatch(new CaseContextChangedEvent(caseInstance, contextSnapshot, null));
+      eventDispatcher.dispatch(
+          new CaseContextChangedEvent(caseInstance, liveContext.snapshot(), null));
     }
   }
 
