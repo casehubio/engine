@@ -69,4 +69,48 @@ public class CompoundCompletionEvaluator {
       parentOpt = plan.getParentOf(parentId);
     }
   }
+
+  public void terminateCompound(
+      UUID caseId,
+      String tenancyId,
+      CasePlanModel plan,
+      String compoundId,
+      io.casehub.api.model.TaskStatus targetStatus) {
+    plan.tryDefinitionTransition(compoundId, plan.getDefinitionStatus(compoundId), targetStatus);
+
+    io.casehub.engine.planning.plan.PlanItemDefinition def = plan.getDefinition(compoundId);
+    if (def instanceof io.casehub.engine.planning.plan.PlanItemDefinition.Compound compound) {
+      for (String bindingName : compound.scopedBindings().keySet()) {
+        plan.findPlanItemByBindingName(bindingName)
+            .ifPresent(
+                item -> {
+                  if (!item.getStatus().isTerminal()) {
+                    item.markCancelled();
+                  }
+                });
+      }
+
+      for (String childId : plan.getChildrenOf(compoundId)) {
+        io.casehub.engine.planning.plan.PlanItemDefinition childDef = plan.getDefinition(childId);
+        if (childDef instanceof io.casehub.engine.planning.plan.PlanItemDefinition.Compound
+            && !plan.getDefinitionStatus(childId).isTerminal()) {
+          terminateCompound(
+              caseId, tenancyId, plan, childId, io.casehub.api.model.TaskStatus.CANCELLED);
+        }
+      }
+    }
+
+    String name = def != null ? def.name() : compoundId;
+    java.util.Set<String> scopedBindings =
+        (def instanceof io.casehub.engine.planning.plan.PlanItemDefinition.Compound c)
+            ? c.scopedBindings().keySet()
+            : java.util.Set.of();
+    eventDispatcher.dispatch(
+        new CompoundCompletedEvent(caseId, tenancyId, compoundId, name, scopedBindings));
+
+    LOG.debugf("Compound '%s' terminated as %s for case %s", compoundId, targetStatus, caseId);
+
+    plan.getParentOf(compoundId)
+        .ifPresent(parentId -> evaluate(caseId, tenancyId, plan, compoundId));
+  }
 }

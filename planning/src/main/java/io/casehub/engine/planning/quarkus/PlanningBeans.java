@@ -250,8 +250,11 @@ public class PlanningBeans {
   @Produces
   @ApplicationScoped
   CompoundLifecycleEvaluator compoundLifecycleEvaluator(
-      ExpressionEngineRegistry expressionEngineRegistry, EventDispatcher eventDispatcher) {
-    return new CompoundLifecycleEvaluator(expressionEngineRegistry, eventDispatcher);
+      ExpressionEngineRegistry expressionEngineRegistry,
+      EventDispatcher eventDispatcher,
+      CompoundCompletionEvaluator compoundCompletionEvaluator) {
+    return new CompoundLifecycleEvaluator(
+        expressionEngineRegistry, eventDispatcher, compoundCompletionEvaluator);
   }
 
   @Produces

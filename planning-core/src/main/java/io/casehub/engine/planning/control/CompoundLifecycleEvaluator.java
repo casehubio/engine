@@ -31,17 +31,22 @@ public class CompoundLifecycleEvaluator {
 
   private final io.casehub.api.engine.ExpressionEngineRegistry expressionEngineRegistry;
   private final EventDispatcher eventDispatcher;
+  private final io.casehub.engine.planning.handler.CompoundCompletionEvaluator
+      compoundCompletionEvaluator;
 
   public CompoundLifecycleEvaluator(
       io.casehub.api.engine.ExpressionEngineRegistry expressionEngineRegistry,
-      EventDispatcher eventDispatcher) {
+      EventDispatcher eventDispatcher,
+      io.casehub.engine.planning.handler.CompoundCompletionEvaluator compoundCompletionEvaluator) {
     this.expressionEngineRegistry = expressionEngineRegistry;
     this.eventDispatcher = eventDispatcher;
+    this.compoundCompletionEvaluator = compoundCompletionEvaluator;
   }
 
   CompoundLifecycleEvaluator() {
     this.expressionEngineRegistry = null;
     this.eventDispatcher = null;
+    this.compoundCompletionEvaluator = null;
   }
 
   public java.util.List<PlanItemDefinition.Compound> evaluate(
@@ -89,10 +94,16 @@ public class CompoundLifecycleEvaluator {
         continue;
       }
       if (evaluateCondition(compound.exitCondition(), ctx.caseContext())) {
-        if (plan.tryDefinitionTransition(compound.id(), TaskStatus.RUNNING, TaskStatus.COMPLETED)) {
-          LOG.debugf(
-              "Compound '%s' terminated via exit condition for case %s",
-              compound.name(), ctx.caseId());
+        if (compoundCompletionEvaluator != null) {
+          compoundCompletionEvaluator.terminateCompound(
+              ctx.caseId(), ctx.tenancyId(), plan, compound.id(), TaskStatus.COMPLETED);
+        } else {
+          if (plan.tryDefinitionTransition(
+              compound.id(), TaskStatus.RUNNING, TaskStatus.COMPLETED)) {
+            LOG.debugf(
+                "Compound '%s' terminated via exit condition for case %s",
+                compound.name(), ctx.caseId());
+          }
         }
       }
     }

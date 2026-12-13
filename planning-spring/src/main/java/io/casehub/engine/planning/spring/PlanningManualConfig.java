@@ -150,6 +150,15 @@ public class PlanningManualConfig {
   // ── control (Instance<T> → List<T>) ──
 
   @Bean
+  public CompoundLifecycleEvaluator compoundLifecycleEvaluator(
+      ExpressionEngineRegistry expressionEngineRegistry,
+      ApplicationEventPublisher publisher,
+      CompoundCompletionEvaluator compoundCompletionEvaluator) {
+    return new CompoundLifecycleEvaluator(
+        expressionEngineRegistry, publisher::publishEvent, compoundCompletionEvaluator);
+  }
+
+  @Bean
   public CompoundStrategyDispatcher compoundStrategyDispatcher(
       List<PlanningStrategy> strategyBeans) {
     var strategies = strategyBeans.stream().collect(Collectors.toMap(PlanningStrategy::id, s -> s));

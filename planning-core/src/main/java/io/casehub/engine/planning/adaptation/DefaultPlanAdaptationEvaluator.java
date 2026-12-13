@@ -500,8 +500,6 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
       CasePlanModel plan,
       io.casehub.engine.plan.adaptation.AdaptationDecision.Concede decision,
       AdaptationConfig config) {
-    plan.faultCompound(compoundId);
-
     var eventLog = new EventLog();
     eventLog.setCaseId(caseId);
     eventLog.setEventType(CaseHubEventType.PLAN_CONCEDED);
@@ -517,7 +515,8 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
     eventLogRepository.append(eventLog, tenancyId);
 
     if (compoundCompletionEvaluator != null) {
-      compoundCompletionEvaluator.evaluate(caseId, tenancyId, plan, compoundId);
+      compoundCompletionEvaluator.terminateCompound(
+          caseId, tenancyId, plan, compoundId, TaskStatus.FAULTED);
     }
   }
 
