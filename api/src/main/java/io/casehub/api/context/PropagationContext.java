@@ -162,7 +162,11 @@ public class PropagationContext {
 
     Duration childBudget = null;
     Instant childDeadline = null;
-    if (this.remainingBudget != null) {
+    if (this.deadline != null) {
+      Duration remaining = Duration.between(Instant.now(), this.deadline);
+      childBudget = remaining.isNegative() ? Duration.ZERO : remaining;
+      childDeadline = childBudget.isZero() ? Instant.now() : Instant.now().plus(childBudget);
+    } else if (this.remainingBudget != null) {
       Duration elapsed = Duration.between(this.createdAt, Instant.now());
       Duration remaining = this.remainingBudget.minus(elapsed);
       childBudget = remaining.isNegative() ? Duration.ZERO : remaining;

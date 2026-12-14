@@ -365,6 +365,32 @@ class PropagationContextTest {
   }
 
   @Test
+  void createChild_afterFromStorage_budgetDerivedFromDeadline_notRemainingBudget() {
+    // DSL-F-13 regression: after fromStorage(), createdAt resets to Instant.now(),
+    // making the full remainingBudget available again. The child budget should be
+    // derived from the deadline (absolute), not from remainingBudget - elapsed.
+    Instant deadline = Instant.now().plusSeconds(60); // 60s from now
+    PropagationContext restored =
+        PropagationContext.fromStorage("trace-1", Map.of(), deadline, Duration.ofMinutes(10));
+
+    PropagationContext child = restored.createChild();
+
+    Duration childBudget = child.getRemainingBudget().orElseThrow();
+    // Child should get ~60s (from deadline), not ~10min (from remainingBudget)
+    assertThat(childBudget.toSeconds()).isLessThanOrEqualTo(65);
+    assertThat(childBudget.toSeconds()).isGreaterThanOrEqualTo(55);
+  }
+
+  @Test
+  void createChild_afterFromStorage_expiredDeadline_zeroBudget() {
+    Instant pastDeadline = Instant.now().minusSeconds(10);
+    PropagationContext restored =
+        PropagationContext.fromStorage("trace-1", Map.of(), pastDeadline, Duration.ofMinutes(5));
+    PropagationContext child = restored.createChild();
+    assertThat(child.getRemainingBudget().orElseThrow()).isEqualTo(Duration.ZERO);
+  }
+
+  @Test
   void traceId_isNeverNull() {
     assertThat(PropagationContext.createRoot().getTraceId()).isNotNull();
     assertThat(PropagationContext.createRoot(Map.of()).getTraceId()).isNotNull();
