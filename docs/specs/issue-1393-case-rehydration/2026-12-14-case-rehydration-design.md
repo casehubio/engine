@@ -138,7 +138,7 @@ rehydrate.reachedGoalNames(instance):
      b. instance.addReachedGoalName(goalName)
 ```
 
-Requires `EventLogRepository.findByCaseIdAndType(UUID, CaseHubEventType)` — if this method doesn't exist, it can be added to the SPI (simple query by caseId + eventType), or implemented as a filter over `findByCaseId()`.
+Uses the existing `EventLogRepository.findByCaseAndTypes(UUID, Collection<CaseHubEventType>, String)` with `Set.of(GOAL_REACHED)`. No new SPI method needed.
 
 ### 3.3 Caller migration
 
