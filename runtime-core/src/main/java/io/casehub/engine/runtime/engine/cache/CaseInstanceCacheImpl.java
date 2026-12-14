@@ -17,6 +17,7 @@ package io.casehub.engine.runtime.engine.cache;
 
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -52,7 +53,14 @@ public class CaseInstanceCacheImpl
     return List.copyOf(cache.values());
   }
 
-  @Override
+    @Override
+    public CaseInstance computeIfAbsent(UUID caseId, CaseInstance instance) {
+        CaseInstance existing = cache.putIfAbsent(caseId, instance);
+        return existing != null ? existing : instance;
+    }
+
+
+    @Override
   public void reset() {
     cache.clear();
   }

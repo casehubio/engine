@@ -16,6 +16,7 @@
 package io.casehub.engine.common.spi.cache;
 
 import io.casehub.engine.common.internal.model.CaseInstance;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -30,4 +31,16 @@ public interface CaseInstanceCache {
   void clear();
 
   List<CaseInstance> getAll();
+
+    /**
+     * If a cached instance exists for caseId, returns it. Otherwise caches the given instance and
+     * returns it. Implementations should be atomic (e.g. ConcurrentHashMap.putIfAbsent).
+     */
+    default CaseInstance computeIfAbsent(UUID caseId, CaseInstance instance) {
+        CaseInstance existing = get(caseId);
+        if (existing != null) {return existing;}
+        put(instance);
+        return instance;
+    }
+
 }
