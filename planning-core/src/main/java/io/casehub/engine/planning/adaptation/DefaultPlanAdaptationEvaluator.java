@@ -18,6 +18,7 @@ package io.casehub.engine.planning.adaptation;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.api.context.ContextLayer;
 import io.casehub.api.model.AdaptationConfig;
+import io.casehub.api.model.CapabilityTarget;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.ExecutorRef;
 import io.casehub.api.model.SubCaseTarget;
@@ -214,11 +215,11 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
       AdaptationConfig config,
       int currentGeneration) {
 
-    List<CompletedStep> completedSteps = buildCompletedSteps(plan, compoundId);
+    List<CompletedStep> completedSteps = buildCompletedSteps(plan, compoundId, definition);
     List<PlanStepDescriptor> pendingSteps =
-        buildStepDescriptors(plan, compoundId, TaskStatus.PENDING);
+        buildStepDescriptors(plan, compoundId, TaskStatus.PENDING, definition);
     List<PlanStepDescriptor> runningSteps =
-        buildStepDescriptors(plan, compoundId, TaskStatus.RUNNING);
+        buildStepDescriptors(plan, compoundId, TaskStatus.RUNNING, definition);
 
     var currentContext =
         instance.getCaseContext() != null
@@ -362,7 +363,7 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
 
     var obsoletedPlanItemIds = new ArrayList<String>();
     for (var pending : pendingSteps) {
-      plan.getPlanItemByBindingName(pending.capabilityName())
+      plan.getPlanItemByBindingName(pending.id())
           .ifPresent(
               item -> {
                 planItemStore.updateStatus(item.id(), TaskStatus.OBSOLETE, tenancyId);
@@ -377,20 +378,21 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
             .dispatchMode(DispatchMode.CHOREOGRAPHED);
 
     for (var completed : completedSteps) {
-      compoundBuilder.binding(completed.capabilityName());
+      compoundBuilder.binding(completed.stepId());
     }
     for (var running : runningSteps) {
-      compoundBuilder.binding(running.capabilityName());
+      compoundBuilder.binding(running.id());
     }
 
     var materializedIds = new ArrayList<String>();
     for (int i = 0; i < revisedPlan.steps().size(); i++) {
       var step = revisedPlan.steps().get(i);
+      String resolvedBindingName = resolveBindingName(step.capabilityName(), definition);
       var primitiveId = compoundId + "-adapted-" + i;
       compoundBuilder.child(
           new PlanItemDefinition.Primitive(
               primitiveId, step.description(), ExecutorRef.of(step.capabilityName(), null), null));
-      compoundBuilder.binding(step.capabilityName());
+      compoundBuilder.binding(resolvedBindingName);
       materializedIds.add(step.id());
     }
 
@@ -400,11 +402,12 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
 
     for (int i = 0; i < revisedPlan.steps().size(); i++) {
       var step = revisedPlan.steps().get(i);
+      String resolvedBindingName = resolveBindingName(step.capabilityName(), definition);
       TargetType resolvedType = TargetType.CAPABILITY;
       String capName = null;
       if (definition.getBindings() != null) {
         for (var b : definition.getBindings()) {
-          if (step.capabilityName().equals(b.getName()) && b.target() instanceof SubCaseTarget st) {
+          if (resolvedBindingName.equals(b.getName()) && b.target() instanceof SubCaseTarget st) {
             resolvedType = TargetType.SUB_CASE;
             capName = st.subCase().name();
             break;
@@ -415,7 +418,7 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
           new PlanItemSaveRequest(
               caseId,
               step.id(),
-              step.capabilityName(),
+              resolvedBindingName,
               TaskStatus.PENDING,
               Instant.now(),
               resolvedType,
@@ -520,7 +523,8 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
     }
   }
 
-  private List<CompletedStep> buildCompletedSteps(CasePlanModel plan, String compoundId) {
+  private List<CompletedStep> buildCompletedSteps(
+      CasePlanModel plan, String compoundId, CaseDefinition definition) {
     var steps = new ArrayList<CompletedStep>();
     PlanItemDefinition def = plan.getDefinition(compoundId);
     if (!(def instanceof PlanItemDefinition.Compound compound)) return steps;
@@ -530,10 +534,11 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
           .ifPresent(
               item -> {
                 if (item.getStatus() == TaskStatus.COMPLETED) {
+                  String capabilityName = resolveCapabilityName(bindingName, definition);
                   steps.add(
                       new CompletedStep(
                           bindingName,
-                          bindingName,
+                          capabilityName,
                           item.getDescription() != null ? item.getDescription() : bindingName,
                           Map.of(),
                           Instant.now()));
@@ -544,7 +549,7 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
   }
 
   private List<PlanStepDescriptor> buildStepDescriptors(
-      CasePlanModel plan, String compoundId, TaskStatus filterStatus) {
+      CasePlanModel plan, String compoundId, TaskStatus filterStatus, CaseDefinition definition) {
     var steps = new ArrayList<PlanStepDescriptor>();
     PlanItemDefinition def = plan.getDefinition(compoundId);
     if (!(def instanceof PlanItemDefinition.Compound compound)) return steps;
@@ -554,15 +559,33 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
           .ifPresent(
               item -> {
                 if (item.getStatus() == filterStatus) {
+                  String capabilityName = resolveCapabilityName(bindingName, definition);
                   steps.add(
                       new PlanStepDescriptor(
                           bindingName,
                           item.getDescription() != null ? item.getDescription() : bindingName,
-                          bindingName));
+                          capabilityName));
                 }
               });
     }
     return steps;
+  }
+
+  private static String resolveCapabilityName(String bindingName, CaseDefinition definition) {
+    if (definition.getBindings() == null) {
+      return bindingName;
+    }
+    for (var b : definition.getBindings()) {
+      if (b.getName().equals(bindingName) && b.target() instanceof CapabilityTarget ct) {
+        return ct.capability().name();
+      }
+    }
+    return bindingName;
+  }
+
+  private static String resolveBindingName(String capabilityName, CaseDefinition definition) {
+    var bindings = definition.findBindingsByCapability(capabilityName);
+    return bindings.isEmpty() ? capabilityName : bindings.get(0).getName();
   }
 
   private void writeEventLog(

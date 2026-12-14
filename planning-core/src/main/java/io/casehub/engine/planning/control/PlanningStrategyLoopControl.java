@@ -245,8 +245,29 @@ public class PlanningStrategyLoopControl implements LoopControl {
 
   private List<Binding> filterAndIndexForDispatch(
       UUID caseId, CasePlanModel plan, List<Binding> selected, PlanExecutionContext ctx) {
+    Integer maxDispatches = ctx.definition().getMaxConcurrentDispatches();
+    int budget = Integer.MAX_VALUE;
+    if (maxDispatches != null) {
+      long active =
+          plan.getAllPlanItems().stream()
+              .filter(
+                  pi -> {
+                    var s = pi.getStatus();
+                    return s == TaskStatus.RUNNING
+                        || s == TaskStatus.DISPATCHING
+                        || s == io.casehub.api.model.TaskStatus.DELEGATED;
+                  })
+              .count();
+      budget = maxDispatches - (int) active;
+      if (budget <= 0) {
+        return List.of();
+      }
+    }
     List<Binding> dispatched = new ArrayList<>();
     for (Binding binding : selected) {
+      if (dispatched.size() >= budget) {
+        break;
+      }
       Optional<PlanItem> piOpt = plan.findPlanItemByBindingName(binding.getName());
       if (piOpt.isEmpty()) {
         dispatched.add(binding);
