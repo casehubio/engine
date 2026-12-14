@@ -43,22 +43,24 @@ class DefaultWorkerExecutionRecoveryServiceTest {
     CaseInstance instance = new CaseInstance();
     instance.setUuid(caseId);
     instance.setState(CaseStatus.RUNNING);
-    org.mockito.Mockito.when(loader.load(caseId, null)).thenReturn(instance);
+    org.mockito.Mockito.when(loader.require(caseId, null)).thenReturn(instance);
 
     CaseInstance result = service.loadOrRestoreCaseInstance(caseId);
 
     assertNotNull(result);
     assertEquals(caseId, result.getUuid());
-    org.mockito.Mockito.verify(loader).load(caseId, null);
+    org.mockito.Mockito.verify(loader).require(caseId, null);
   }
 
   @Test
   void loadOrRestoreCaseInstance_throwsWhenNotFound() {
     UUID caseId = UUID.randomUUID();
-    org.mockito.Mockito.when(loader.load(caseId, null)).thenReturn(null);
+    org.mockito.Mockito.when(loader.require(caseId, null))
+        .thenThrow(new io.casehub.engine.common.internal.model.CaseNotFoundException(caseId));
 
     org.junit.jupiter.api.Assertions.assertThrows(
-        IllegalStateException.class, () -> service.loadOrRestoreCaseInstance(caseId));
+        io.casehub.engine.common.internal.model.CaseNotFoundException.class,
+        () -> service.loadOrRestoreCaseInstance(caseId));
   }
 
   @Test
@@ -67,7 +69,7 @@ class DefaultWorkerExecutionRecoveryServiceTest {
     CaseInstance instance = new CaseInstance();
     instance.setUuid(caseId);
     instance.setCaseContext(new io.casehub.engine.runtime.context.CaseContextImpl());
-    org.mockito.Mockito.when(loader.load(caseId, null)).thenReturn(instance);
+    org.mockito.Mockito.when(loader.require(caseId, null)).thenReturn(instance);
 
     CaseInstance recovered = service.loadOrRestoreCaseInstance(caseId);
 

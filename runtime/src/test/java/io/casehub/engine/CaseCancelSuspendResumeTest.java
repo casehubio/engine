@@ -130,8 +130,7 @@ class CaseCancelSuspendResumeTest {
   @Test
   void cancelUnknownCaseThrowsIllegalArgumentException() {
     assertThatThrownBy(() -> idleBean.cancelCase(UUID.randomUUID()))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("not found");
+        .isInstanceOf(io.casehub.engine.common.internal.model.CaseNotFoundException.class);
   }
 
   // ------------------------------------------------------------------ //
@@ -199,8 +198,7 @@ class CaseCancelSuspendResumeTest {
   @Test
   void suspendUnknownCaseThrowsIllegalArgumentException() {
     assertThatThrownBy(() -> idleBean.suspendCase(UUID.randomUUID()))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("not found");
+        .isInstanceOf(io.casehub.engine.common.internal.model.CaseNotFoundException.class);
   }
 
   // ------------------------------------------------------------------ //
@@ -296,8 +294,7 @@ class CaseCancelSuspendResumeTest {
   @Test
   void resumeUnknownCaseThrowsIllegalArgumentException() {
     assertThatThrownBy(() -> idleBean.resumeCase(UUID.randomUUID()))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("not found");
+        .isInstanceOf(io.casehub.engine.common.internal.model.CaseNotFoundException.class);
   }
 
   // ------------------------------------------------------------------ //
