@@ -361,7 +361,16 @@ public class SignalReceivedEventHandler {
 
   private void applyBulkSignalUnderLock(
       CaseInstance instance, BulkSignalReceivedEvent event, String traceId) {
+    JsonNode before = instance.getCaseContext().layer(ContextLayer.WORKING).asJsonNode().deepCopy();
+
     instance.getCaseContext().setAll(event.updates());
+
+    JsonNode after = instance.getCaseContext().layer(ContextLayer.WORKING).asJsonNode();
+
+    if (before.equals(after)) {
+      LOG.debugf("Bulk signal produced no state change for caseId=%s — skipping", event.caseId());
+      return;
+    }
 
     EventLog eventLog = buildBulkSignalEventLog(instance, event.updates());
 

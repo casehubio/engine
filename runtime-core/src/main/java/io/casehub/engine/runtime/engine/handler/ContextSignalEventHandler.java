@@ -46,11 +46,31 @@ public class ContextSignalEventHandler {
     var bindingName = event.bindingName();
     var payload = event.payload();
 
+    com.fasterxml.jackson.databind.JsonNode before =
+        caseInstance
+            .getCaseContext()
+            .layer(io.casehub.api.context.ContextLayer.WORKING)
+            .asJsonNode()
+            .deepCopy();
+
+    payload.forEach((key, value) -> caseInstance.getCaseContext().set(key, value));
+
+    com.fasterxml.jackson.databind.JsonNode after =
+        caseInstance
+            .getCaseContext()
+            .layer(io.casehub.api.context.ContextLayer.WORKING)
+            .asJsonNode();
+
+    if (before.equals(after)) {
+      LOG.debugf(
+          "Context signal '%s' produced no state change for caseId=%s — skipping",
+          bindingName, caseInstance.getUuid());
+      return;
+    }
+
     LOG.infof(
         "Applying context signal: case=%s, binding=%s, keys=%s",
         caseInstance.getUuid(), bindingName, payload.keySet());
-
-    payload.forEach((key, value) -> caseInstance.getCaseContext().set(key, value));
 
     var metadata = MAPPER.createObjectNode();
     metadata.put("bindingName", bindingName);

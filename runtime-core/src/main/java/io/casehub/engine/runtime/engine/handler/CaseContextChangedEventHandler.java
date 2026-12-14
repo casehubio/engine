@@ -1504,15 +1504,24 @@ public class CaseContextChangedEventHandler {
     }
 
     if (!batchedWrites.isEmpty()) {
+      com.fasterxml.jackson.databind.JsonNode before = workingSnapshot.deepCopy();
       io.casehub.api.context.CaseContext liveContext = caseInstance.getCaseContext();
       for (io.casehub.api.spi.observation.RuleAction.WriteContext wc : batchedWrites) {
         liveContext.set(wc.key(), wc.value());
       }
-      LOG.debugf(
-          "Applied %d batched rule context writes for case=%s, publishing CONTEXT_CHANGED",
-          batchedWrites.size(), caseInstance.getUuid());
-      eventDispatcher.dispatch(
-          new CaseContextChangedEvent(caseInstance, liveContext.snapshot(), null));
+      com.fasterxml.jackson.databind.JsonNode afterNode =
+          liveContext.layer(io.casehub.api.context.ContextLayer.WORKING).asJsonNode();
+      if (!before.equals(afterNode)) {
+        LOG.debugf(
+            "Applied %d batched rule context writes for case=%s, publishing CONTEXT_CHANGED",
+            batchedWrites.size(), caseInstance.getUuid());
+        eventDispatcher.dispatch(
+            new CaseContextChangedEvent(caseInstance, liveContext.snapshot(), null));
+      } else {
+        LOG.debugf(
+            "Rule writes produced no state change for case=%s — skipping re-publish",
+            caseInstance.getUuid());
+      }
     }
   }
 
