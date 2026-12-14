@@ -33,17 +33,21 @@ public class CaseInstanceLoader implements io.casehub.engine.common.spi.loader.C
   private final CaseInstanceCache cache;
   private final io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy recoveryStrategy;
   private final io.casehub.engine.common.spi.EventLogRepository eventLogRepository;
+  private final io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository
+      crossTenantRepository;
 
   @jakarta.inject.Inject
   public CaseInstanceLoader(
       CaseInstanceRepository repository,
       CaseInstanceCache cache,
       io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy recoveryStrategy,
-      io.casehub.engine.common.spi.EventLogRepository eventLogRepository) {
+      io.casehub.engine.common.spi.EventLogRepository eventLogRepository,
+      io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository crossTenantRepository) {
     this.repository = repository;
     this.cache = cache;
     this.recoveryStrategy = recoveryStrategy;
     this.eventLogRepository = eventLogRepository;
+    this.crossTenantRepository = crossTenantRepository;
   }
 
   @Override
@@ -52,11 +56,21 @@ public class CaseInstanceLoader implements io.casehub.engine.common.spi.loader.C
     if (cached != null) {
       return cached;
     }
-    CaseInstance instance = repository.findByUuid(caseId, tenancyId).orElse(null);
+
+    CaseInstance instance;
+    String resolvedTenancyId;
+    if (tenancyId != null) {
+      instance = repository.findByUuid(caseId, tenancyId).orElse(null);
+      resolvedTenancyId = tenancyId;
+    } else {
+      instance = crossTenantRepository.findByUuid(caseId).orElse(null);
+      resolvedTenancyId = instance != null ? instance.tenancyId : null;
+    }
     if (instance == null) {
       return null;
     }
-    rehydrate(instance, tenancyId);
+
+    rehydrate(instance, resolvedTenancyId);
     return cache.computeIfAbsent(caseId, instance);
   }
 

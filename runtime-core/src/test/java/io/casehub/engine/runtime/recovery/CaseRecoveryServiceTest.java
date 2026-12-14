@@ -28,8 +28,6 @@ import io.casehub.api.spi.CaseChannelProvider;
 import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
-import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.runtime.engine.CaseCompletionTracker;
 import io.casehub.engine.runtime.scheduler.SchedulerService;
 import java.util.Optional;
@@ -39,8 +37,7 @@ import org.junit.jupiter.api.Test;
 
 class CaseRecoveryServiceTest {
 
-  private CaseInstanceCache cache;
-  private CrossTenantCaseInstanceRepository crossTenantRepo;
+  private io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader;
   private CaseCompletionTracker completionTracker;
   private EventDispatcher eventDispatcher;
   private CaseInstanceRepository caseInstanceRepo;
@@ -50,8 +47,7 @@ class CaseRecoveryServiceTest {
 
   @BeforeEach
   void setUp() {
-    cache = mock(CaseInstanceCache.class);
-    crossTenantRepo = mock(CrossTenantCaseInstanceRepository.class);
+    caseInstanceLoader = mock(io.casehub.engine.runtime.engine.loader.CaseInstanceLoader.class);
     completionTracker = mock(CaseCompletionTracker.class);
     eventDispatcher = mock(EventDispatcher.class);
     caseInstanceRepo = mock(CaseInstanceRepository.class);
@@ -59,8 +55,7 @@ class CaseRecoveryServiceTest {
     schedulerService = mock(SchedulerService.class);
     service =
         new CaseRecoveryService(
-            cache,
-            crossTenantRepo,
+            caseInstanceLoader,
             completionTracker,
             eventDispatcher,
             caseInstanceRepo,
@@ -72,7 +67,7 @@ class CaseRecoveryServiceTest {
   void unfault_persistsStateSynchronously_beforeEventDispatch() {
     UUID caseId = UUID.randomUUID();
     CaseInstance instance = createFaultedInstance(caseId);
-    when(cache.get(caseId)).thenReturn(instance);
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(instance);
 
     service.unfault(caseId);
 
@@ -82,14 +77,14 @@ class CaseRecoveryServiceTest {
   }
 
   @Test
-  void unfault_putsInstanceInCache() {
+  void unfault_loadsViaLoader() {
     UUID caseId = UUID.randomUUID();
     CaseInstance instance = createFaultedInstance(caseId);
-    when(crossTenantRepo.findByUuid(caseId)).thenReturn(Optional.of(instance));
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(instance);
 
     service.unfault(caseId);
 
-    verify(cache).put(instance);
+    verify(caseInstanceLoader).load(caseId, null);
   }
 
   @Test
@@ -99,7 +94,7 @@ class CaseRecoveryServiceTest {
     instance.setUuid(caseId);
     instance.setState(CaseStatus.CANCELLED);
     instance.tenancyId = "test-tenant";
-    when(cache.get(caseId)).thenReturn(instance);
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(instance);
 
     Optional<CaseInstance> result = service.unfault(caseId);
 
@@ -115,7 +110,7 @@ class CaseRecoveryServiceTest {
     instance.setUuid(caseId);
     instance.setState(CaseStatus.COMPLETED);
     instance.tenancyId = "test-tenant";
-    when(cache.get(caseId)).thenReturn(instance);
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(instance);
 
     Optional<CaseInstance> result = service.unfault(caseId);
 
@@ -127,7 +122,7 @@ class CaseRecoveryServiceTest {
   void unfault_reopensChannelAndReregistersScheduledTriggers() {
     UUID caseId = UUID.randomUUID();
     CaseInstance instance = createFaultedInstance(caseId);
-    when(cache.get(caseId)).thenReturn(instance);
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(instance);
 
     service.unfault(caseId);
 
@@ -136,33 +131,15 @@ class CaseRecoveryServiceTest {
   }
 
   @Test
-  void unfault_cacheMiss_loadsFromCrossTenantRepo() {
-    UUID caseId = UUID.randomUUID();
-    CaseInstance instance = createFaultedInstance(caseId);
-    when(cache.get(caseId)).thenReturn(null);
-    when(crossTenantRepo.findByUuid(caseId)).thenReturn(Optional.of(instance));
-
-    Optional<CaseInstance> result = service.unfault(caseId);
-
-    assertThat(result).isPresent();
-    assertThat(result.get().getState()).isEqualTo(CaseStatus.RUNNING);
-    verify(crossTenantRepo).findByUuid(caseId);
-    verify(caseInstanceRepo).update(instance, "test-tenant");
-    verify(cache).put(instance);
-  }
-
-  @Test
   void unfault_fullOrdering_persistBeforeChannelBeforeTriggerBeforeDispatch() {
     UUID caseId = UUID.randomUUID();
     CaseInstance instance = createFaultedInstance(caseId);
-    when(cache.get(caseId)).thenReturn(instance);
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(instance);
 
     service.unfault(caseId);
 
-    var inOrder =
-        inOrder(caseInstanceRepo, cache, channelProvider, schedulerService, eventDispatcher);
+    var inOrder = inOrder(caseInstanceRepo, channelProvider, schedulerService, eventDispatcher);
     inOrder.verify(caseInstanceRepo).update(instance, "test-tenant");
-    inOrder.verify(cache).put(instance);
     inOrder.verify(channelProvider).openChannel(caseId, "coordination");
     inOrder.verify(schedulerService).registerScheduledTriggers(instance);
     inOrder.verify(eventDispatcher).dispatch(any());
@@ -171,8 +148,7 @@ class CaseRecoveryServiceTest {
   @Test
   void unfault_unknownCase_returnsEmpty() {
     UUID caseId = UUID.randomUUID();
-    when(cache.get(caseId)).thenReturn(null);
-    when(crossTenantRepo.findByUuid(caseId)).thenReturn(Optional.empty());
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(null);
 
     Optional<CaseInstance> result = service.unfault(caseId);
 

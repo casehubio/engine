@@ -41,8 +41,10 @@ class CaseInstanceLoaderTest {
       mock(io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy.class);
   private final io.casehub.engine.common.spi.EventLogRepository eventLogRepository =
       mock(io.casehub.engine.common.spi.EventLogRepository.class);
+  private final io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository crossTenantRepo =
+      mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class);
   private final CaseInstanceLoader loader =
-      new CaseInstanceLoader(repo, cache, recoveryStrategy, eventLogRepository);
+      new CaseInstanceLoader(repo, cache, recoveryStrategy, eventLogRepository, crossTenantRepo);
 
   @Test
   void load_returns_cached_instance() {
