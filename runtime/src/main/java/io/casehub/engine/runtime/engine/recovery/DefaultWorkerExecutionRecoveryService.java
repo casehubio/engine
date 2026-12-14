@@ -24,12 +24,13 @@ import io.casehub.engine.common.spi.recovery.WorkerExecutionRecoveryService;
 import io.casehub.engine.common.spi.scheduler.WorkerExecutionManager;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.jboss.logging.Logger;
+
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.jboss.logging.Logger;
 
 @ApplicationScoped
 public class DefaultWorkerExecutionRecoveryService implements WorkerExecutionRecoveryService {
@@ -52,14 +53,8 @@ public class DefaultWorkerExecutionRecoveryService implements WorkerExecutionRec
 
   @Inject WorkerExecutionManager workflowExecutionManager;
 
-  @Override
-  public CaseInstance loadOrRestoreCaseInstance(UUID caseId) {
-    CaseInstance cached = caseInstanceLoader.load(caseId, null);
-    if (cached != null) {
-      return cached;
-    }
-    throw new IllegalStateException("CaseInstance not found for caseId=" + caseId);
-  }
+    @Override
+    public CaseInstance loadOrRestoreCaseInstance(UUID caseId) {return caseInstanceLoader.require(caseId, null);}
 
   @Override
   public void recoverPendingScheduledWorkers() {

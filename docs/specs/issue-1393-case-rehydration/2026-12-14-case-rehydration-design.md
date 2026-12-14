@@ -134,8 +134,8 @@ rehydrate.propagationContext(instance):
 rehydrate.reachedGoalNames(instance):
   1. goalEvents = eventLogRepository.findByCaseIdAndType(instance.getUuid(), GOAL_REACHED)
   2. for each event:
-     a. goalName = event.getMetadata().get("goalName").asText()
-     b. instance.addReachedGoalName(goalName)
+     a. name = event.getMetadata().get("name").asText()
+     b. instance.addReachedGoalName(name)
 ```
 
 Uses the existing `EventLogRepository.findByCaseAndTypes(UUID, Collection<CaseHubEventType>, String)` with `Set.of(GOAL_REACHED)`. No new SPI method needed.
