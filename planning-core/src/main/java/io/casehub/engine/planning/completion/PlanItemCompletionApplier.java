@@ -32,7 +32,6 @@ import io.casehub.engine.common.internal.jq.ValidationResult;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.event.PlanItemObsoleteEvent;
 import io.casehub.engine.planning.handler.PlanItemTransitionService;
 import io.casehub.engine.planning.handler.TransitionContext;
@@ -53,7 +52,7 @@ public class PlanItemCompletionApplier {
   private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
 
   private final BlackboardRegistry registry;
-  private final CrossTenantCaseInstanceRepository caseInstanceRepository;
+  private final io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader;
   private final EventDispatcher eventDispatcher;
   private final JQEvaluator jqEvaluator;
   private final BridgeResolver bridgeResolver;
@@ -63,7 +62,7 @@ public class PlanItemCompletionApplier {
 
   public PlanItemCompletionApplier(
       BlackboardRegistry registry,
-      CrossTenantCaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader,
       EventDispatcher eventDispatcher,
       JQEvaluator jqEvaluator,
       BridgeResolver bridgeResolver,
@@ -71,7 +70,7 @@ public class PlanItemCompletionApplier {
       Consumer<PlanItemObsoleteEvent> planItemObsoleteEvents,
       PlanItemTransitionService transitionService) {
     this.registry = registry;
-    this.caseInstanceRepository = caseInstanceRepository;
+    this.caseInstanceLoader = caseInstanceLoader;
     this.eventDispatcher = eventDispatcher;
     this.jqEvaluator = jqEvaluator;
     this.bridgeResolver = bridgeResolver;
@@ -93,7 +92,7 @@ public class PlanItemCompletionApplier {
       return;
     }
 
-    CaseInstance instance = caseInstanceRepository.findByUuid(caseId).orElse(null);
+    CaseInstance instance = caseInstanceLoader.load(caseId, null);
 
     if (instance != null && instance.getState() != null && instance.getState().isTerminal()) {
       LOG.infof(

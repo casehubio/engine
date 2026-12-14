@@ -39,7 +39,6 @@ import io.casehub.engine.common.internal.jq.ValidationResult;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.event.PlanItemObsoleteEvent;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
@@ -56,7 +55,7 @@ class PlanItemCompletionApplierTest {
 
   private PlanItemCompletionApplier applier;
   private BlackboardRegistry registry;
-  private CrossTenantCaseInstanceRepository caseInstanceRepository;
+  private io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader;
   private EventDispatcher eventDispatcher;
 
   private Consumer<PlanItemStateChangedEvent> stateChangedEvents;
@@ -72,7 +71,7 @@ class PlanItemCompletionApplierTest {
   @BeforeEach
   void setUp() {
     registry = mock(BlackboardRegistry.class);
-    caseInstanceRepository = mock(CrossTenantCaseInstanceRepository.class);
+    caseInstanceLoader = mock(io.casehub.engine.common.spi.loader.CaseInstanceLoader.class);
     eventDispatcher = mock(EventDispatcher.class);
     stateChangedEvents = mock(Consumer.class);
     obsoleteEvents = mock(Consumer.class);
@@ -87,12 +86,12 @@ class PlanItemCompletionApplierTest {
             new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(eventDispatcher),
             java.util.Optional.empty(),
             registry,
-            caseInstanceRepository,
+            mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class),
             java.util.Optional.empty());
     applier =
         new PlanItemCompletionApplier(
             registry,
-            caseInstanceRepository,
+            caseInstanceLoader,
             eventDispatcher,
             jqEvaluator,
             mock(BridgeResolver.class),
@@ -179,7 +178,7 @@ class PlanItemCompletionApplierTest {
   @Test
   void caseInstance_not_found_still_transitions_but_no_context_changed() {
     PlanItem item = mockPlanItem(TaskStatus.DELEGATED);
-    when(caseInstanceRepository.findByUuid(CASE_ID)).thenReturn(java.util.Optional.empty());
+    when(caseInstanceLoader.load(CASE_ID, null)).thenReturn(null);
 
     applier.apply(CASE_ID, PLAN_ITEM_ID, TaskStatus.COMPLETED, null, null);
 
@@ -305,7 +304,7 @@ class PlanItemCompletionApplierTest {
     CaseInstance instance = mock(CaseInstance.class);
     CaseContext context = mock(CaseContext.class);
     WritableLayer workingLayer = mock(WritableLayer.class);
-    when(caseInstanceRepository.findByUuid(CASE_ID)).thenReturn(java.util.Optional.of(instance));
+    when(caseInstanceLoader.load(CASE_ID, null)).thenReturn(instance);
     when(instance.getUuid()).thenReturn(CASE_ID);
     when(instance.getCaseContext()).thenReturn(context);
     when(context.snapshot()).thenReturn(context);

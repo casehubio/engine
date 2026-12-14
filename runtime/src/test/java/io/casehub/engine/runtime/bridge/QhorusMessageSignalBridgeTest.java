@@ -34,7 +34,6 @@ import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.qhorus.api.gateway.MessageReceivedEvent;
 import io.casehub.qhorus.api.message.MessageType;
@@ -57,7 +56,7 @@ class QhorusMessageSignalBridgeTest {
 
   private CaseHubRuntime runtime;
   private CrossTenantEventLogRepository eventLogRepository;
-  private CrossTenantCaseInstanceRepository caseInstanceRepository;
+  private io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader;
   private CaseDefinitionRegistry caseDefinitionRegistry;
   private EventBus eventBus;
   private QhorusMessageSignalBridge bridge;
@@ -66,13 +65,13 @@ class QhorusMessageSignalBridgeTest {
   void setUp() {
     runtime = mock(CaseHubRuntime.class);
     eventLogRepository = mock(CrossTenantEventLogRepository.class);
-    caseInstanceRepository = mock(CrossTenantCaseInstanceRepository.class);
+    caseInstanceLoader = mock(io.casehub.engine.runtime.engine.loader.CaseInstanceLoader.class);
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
     eventBus = mock(EventBus.class);
 
     bridge = new QhorusMessageSignalBridge(runtime);
     bridge.eventLogRepository = eventLogRepository;
-    bridge.caseInstanceRepository = caseInstanceRepository;
+    bridge.caseInstanceLoader = caseInstanceLoader;
     bridge.caseDefinitionRegistry = caseDefinitionRegistry;
     bridge.eventBus = eventBus;
   }
@@ -226,7 +225,7 @@ class QhorusMessageSignalBridgeTest {
     UUID caseId = UUID.randomUUID();
     long eventLogId = 42L;
     stubEventLog(eventLogId, "worker-1", "binding-1", "hash-1");
-    when(caseInstanceRepository.findByUuid(caseId)).thenReturn(java.util.Optional.empty());
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(null);
 
     bridge.onMessage(
         event(
@@ -404,7 +403,7 @@ class QhorusMessageSignalBridgeTest {
   }
 
   private void stubCaseInstance(UUID caseId, CaseInstance instance) {
-    when(caseInstanceRepository.findByUuid(caseId)).thenReturn(java.util.Optional.of(instance));
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(instance);
   }
 
   private void stubWorkerInDefinition(CaseInstance instance, String workerName) {

@@ -33,7 +33,6 @@ import io.casehub.engine.common.internal.jq.JQEvaluator;
 import io.casehub.engine.common.internal.jq.ValidationResult;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.PlanItemStore;
 import io.casehub.engine.common.spi.event.PlanItemObsoleteEvent;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
@@ -59,7 +58,7 @@ public class PlanItemCompletionApplier {
 
   private final BlackboardRegistry registry;
   private final CaseDefinitionRegistry caseDefinitionRegistry;
-  private final CrossTenantCaseInstanceRepository caseInstanceRepository;
+  private final io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader;
   private final EventDispatcher eventDispatcher;
   private final JQEvaluator jqEvaluator;
   private final io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver;
@@ -71,7 +70,7 @@ public class PlanItemCompletionApplier {
   public PlanItemCompletionApplier(
       BlackboardRegistry registry,
       CaseDefinitionRegistry caseDefinitionRegistry,
-      CrossTenantCaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader,
       EventDispatcher eventDispatcher,
       JQEvaluator jqEvaluator,
       io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver,
@@ -80,7 +79,7 @@ public class PlanItemCompletionApplier {
       PlanItemStore planItemStore) {
     this.registry = registry;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
-    this.caseInstanceRepository = caseInstanceRepository;
+    this.caseInstanceLoader = caseInstanceLoader;
     this.eventDispatcher = eventDispatcher;
     this.jqEvaluator = jqEvaluator;
     this.bridgeResolver = bridgeResolver;
@@ -104,7 +103,7 @@ public class PlanItemCompletionApplier {
       return CompletionResult.NOT_FOUND;
     }
 
-    CaseInstance instance = caseInstanceRepository.findByUuid(caseId).orElse(null);
+    CaseInstance instance = caseInstanceLoader.load(caseId, null);
     if (instance == null) {
       LOG.warnf("CaseInstance not found for caseId=%s — CONTEXT_CHANGED not fired", caseId);
       return CompletionResult.NOT_FOUND;

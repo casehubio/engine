@@ -31,7 +31,6 @@ import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
@@ -50,7 +49,7 @@ class DeadLetterReplayServiceTest {
 
   private DeadLetterQueue queue;
   private CrossTenantEventLogRepository eventLogRepository;
-  private CrossTenantCaseInstanceRepository caseInstanceRepository;
+  private io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader;
   private CaseDefinitionRegistry caseDefinitionRegistry;
   private List<Object> dispatched;
   private EventDispatcher eventDispatcher;
@@ -60,17 +59,13 @@ class DeadLetterReplayServiceTest {
   void setup() {
     queue = new DeadLetterQueue(new InMemoryDeadLetterEntryStore());
     eventLogRepository = mock(CrossTenantEventLogRepository.class);
-    caseInstanceRepository = mock(CrossTenantCaseInstanceRepository.class);
+    caseInstanceLoader = mock(io.casehub.engine.common.spi.loader.CaseInstanceLoader.class);
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
     dispatched = new ArrayList<>();
     eventDispatcher = dispatched::add;
     service =
         new DeadLetterReplayService(
-            queue,
-            eventLogRepository,
-            caseInstanceRepository,
-            caseDefinitionRegistry,
-            eventDispatcher);
+            queue, eventLogRepository, caseInstanceLoader, caseDefinitionRegistry, eventDispatcher);
   }
 
   @Test
@@ -118,7 +113,7 @@ class DeadLetterReplayServiceTest {
 
     CaseInstance faulted = new CaseInstance();
     faulted.setState(CaseStatus.FAULTED);
-    when(caseInstanceRepository.findByUuid(caseId)).thenReturn(java.util.Optional.of(faulted));
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(faulted);
 
     assertThat(service.replay(entry.deadLetterId())).isEmpty();
     assertThat(entry.status()).isEqualTo(DeadLetterStatus.PENDING_REVIEW);
@@ -144,7 +139,7 @@ class DeadLetterReplayServiceTest {
     CaseInstance running = new CaseInstance();
     running.setState(CaseStatus.RUNNING);
     running.setCaseMetaModel(metaModel);
-    when(caseInstanceRepository.findByUuid(caseId)).thenReturn(java.util.Optional.of(running));
+    when(caseInstanceLoader.load(caseId, null)).thenReturn(running);
 
     Capability cap =
         Capability.builder().name(workerId).inputSchema("{}").outputSchema("{}").build();

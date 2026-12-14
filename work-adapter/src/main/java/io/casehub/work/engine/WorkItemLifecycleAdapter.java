@@ -20,7 +20,6 @@ import io.casehub.api.model.TaskStatus;
 import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
 import io.casehub.engine.common.internal.model.CaseInstance;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
@@ -39,7 +38,7 @@ public class WorkItemLifecycleAdapter {
   private static final Logger LOG = Logger.getLogger(WorkItemLifecycleAdapter.class);
 
   private final BlackboardRegistry registry;
-  private final CrossTenantCaseInstanceRepository caseInstanceRepository;
+  private final io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader;
   private final EventDispatcher eventDispatcher;
   private final PlanItemCompletionApplier applier;
   private final ActionGateCompletionApplier gateApplier;
@@ -47,12 +46,12 @@ public class WorkItemLifecycleAdapter {
   @Inject
   public WorkItemLifecycleAdapter(
       BlackboardRegistry registry,
-      CrossTenantCaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader,
       EventDispatcher eventDispatcher,
       PlanItemCompletionApplier applier,
       ActionGateCompletionApplier gateApplier) {
     this.registry = registry;
-    this.caseInstanceRepository = caseInstanceRepository;
+    this.caseInstanceLoader = caseInstanceLoader;
     this.eventDispatcher = eventDispatcher;
     this.applier = applier;
     this.gateApplier = gateApplier;
@@ -128,14 +127,12 @@ public class WorkItemLifecycleAdapter {
       return;
     }
 
-    java.util.Optional<CaseInstance> instanceOpt =
-        caseInstanceRepository.findByUuid(piRef.caseId());
-    if (instanceOpt.isEmpty()) {
+    CaseInstance instance = caseInstanceLoader.load(piRef.caseId(), null);
+    if (instance == null) {
       LOG.warnf(
           "CaseInstance not found for caseId=%s — cannot fire CONTEXT_CHANGED", piRef.caseId());
       return;
     }
-    CaseInstance instance = instanceOpt.get();
 
     eventDispatcher.dispatch(
         new CaseContextChangedEvent(

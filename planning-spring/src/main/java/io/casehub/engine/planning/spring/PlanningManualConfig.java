@@ -129,7 +129,7 @@ public class PlanningManualConfig {
   @Bean
   public PlanItemCompletionApplier planItemCompletionApplier(
       BlackboardRegistry registry,
-      CrossTenantCaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader,
       EventDispatcher eventDispatcher,
       JQEvaluator jqEvaluator,
       BridgeResolver bridgeResolver,
@@ -138,7 +138,7 @@ public class PlanningManualConfig {
       PlanItemTransitionService transitionService) {
     return new PlanItemCompletionApplier(
         registry,
-        caseInstanceRepository,
+        caseInstanceLoader,
         eventDispatcher,
         jqEvaluator,
         bridgeResolver,

@@ -19,7 +19,6 @@ import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.qualifier.CrossTenant;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.resilience.conflict.LastWriterWinsConflictResolver;
@@ -91,11 +90,11 @@ public class ResilienceBeans {
   DeadLetterReplayService deadLetterReplayService(
       DeadLetterQueue dlq,
       @CrossTenant CrossTenantEventLogRepository eventLogRepository,
-      @CrossTenant CrossTenantCaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader,
       CaseDefinitionRegistry caseDefinitionRegistry,
       EventDispatcher eventDispatcher) {
     return new DeadLetterReplayService(
-        dlq, eventLogRepository, caseInstanceRepository, caseDefinitionRegistry, eventDispatcher);
+        dlq, eventLogRepository, caseInstanceLoader, caseDefinitionRegistry, eventDispatcher);
   }
 
   @Produces

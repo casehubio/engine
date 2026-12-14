@@ -25,7 +25,6 @@ import io.casehub.engine.common.internal.event.WorkerScheduleEvent;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
@@ -45,19 +44,19 @@ public class DeadLetterReplayService {
 
   private final DeadLetterQueue deadLetterQueue;
   private final CrossTenantEventLogRepository eventLogRepository;
-  private final CrossTenantCaseInstanceRepository caseInstanceRepository;
+  private final io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader;
   private final CaseDefinitionRegistry caseDefinitionRegistry;
   private final EventDispatcher eventDispatcher;
 
   public DeadLetterReplayService(
       DeadLetterQueue deadLetterQueue,
       CrossTenantEventLogRepository eventLogRepository,
-      CrossTenantCaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader,
       CaseDefinitionRegistry caseDefinitionRegistry,
       EventDispatcher eventDispatcher) {
     this.deadLetterQueue = deadLetterQueue;
     this.eventLogRepository = eventLogRepository;
-    this.caseInstanceRepository = caseInstanceRepository;
+    this.caseInstanceLoader = caseInstanceLoader;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
     this.eventDispatcher = eventDispatcher;
   }
@@ -118,13 +117,11 @@ public class DeadLetterReplayService {
       return Optional.empty();
     }
 
-    java.util.Optional<CaseInstance> caseOpt = caseInstanceRepository.findByUuid(caseId);
-
-    if (caseOpt.isEmpty()) {
+    CaseInstance caseInstance = caseInstanceLoader.load(caseId, null);
+    if (caseInstance == null) {
       LOG.warnf("DLQ replay: CaseInstance not found for caseId=%s", caseId);
       return Optional.empty();
     }
-    CaseInstance caseInstance = caseOpt.get();
     if (caseInstance.getState().isTerminal()) {
       LOG.warnf(
           "DLQ replay: case %s is %s — cannot accept new work", caseId, caseInstance.getState());

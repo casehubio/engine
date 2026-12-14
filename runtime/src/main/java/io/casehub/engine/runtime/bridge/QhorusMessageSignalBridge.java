@@ -26,7 +26,6 @@ import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.qualifier.CrossTenant;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.qhorus.api.gateway.MessageReceivedEvent;
 import io.casehub.qhorus.api.message.MessageType;
@@ -78,7 +77,7 @@ public class QhorusMessageSignalBridge {
   private final CaseHubRuntime runtime;
 
   @Inject @CrossTenant CrossTenantEventLogRepository eventLogRepository;
-  @Inject @CrossTenant CrossTenantCaseInstanceRepository caseInstanceRepository;
+  @Inject io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader;
   @Inject CaseDefinitionRegistry caseDefinitionRegistry;
   @Inject EventBus eventBus;
 
@@ -167,7 +166,7 @@ public class QhorusMessageSignalBridge {
       return false;
     }
 
-    CaseInstance caseInstance = caseInstanceRepository.findByUuid(caseId).orElse(null);
+    CaseInstance caseInstance = caseInstanceLoader.load(caseId, null);
     if (caseInstance == null) {
       LOG.infof(
           "CaseInstance %s not found — case already terminal, skipping failure cascade", caseId);

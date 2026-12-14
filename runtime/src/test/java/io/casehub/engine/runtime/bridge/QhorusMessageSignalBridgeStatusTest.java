@@ -24,7 +24,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.casehub.api.engine.CaseHubRuntime;
 import io.casehub.api.model.CaseChannel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.qhorus.api.gateway.MessageReceivedEvent;
 import io.casehub.qhorus.api.message.MessageType;
@@ -40,7 +39,7 @@ class QhorusMessageSignalBridgeStatusTest {
 
   private CaseHubRuntime runtime;
   private CrossTenantEventLogRepository eventLogRepository;
-  private CrossTenantCaseInstanceRepository caseInstanceRepository;
+  private io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader;
   private CaseDefinitionRegistry caseDefinitionRegistry;
   private EventBus eventBus;
   private QhorusMessageSignalBridge bridge;
@@ -49,13 +48,13 @@ class QhorusMessageSignalBridgeStatusTest {
   void setUp() {
     runtime = mock(CaseHubRuntime.class);
     eventLogRepository = mock(CrossTenantEventLogRepository.class);
-    caseInstanceRepository = mock(CrossTenantCaseInstanceRepository.class);
+    caseInstanceLoader = mock(io.casehub.engine.runtime.engine.loader.CaseInstanceLoader.class);
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
     eventBus = mock(EventBus.class);
 
     bridge = new QhorusMessageSignalBridge(runtime);
     bridge.eventLogRepository = eventLogRepository;
-    bridge.caseInstanceRepository = caseInstanceRepository;
+    bridge.caseInstanceLoader = caseInstanceLoader;
     bridge.caseDefinitionRegistry = caseDefinitionRegistry;
     bridge.eventBus = eventBus;
   }
@@ -108,7 +107,7 @@ class QhorusMessageSignalBridgeStatusTest {
 
     // Verify no EventLog/EventBus interactions (STATUS is not commitment-resolving)
     verifyNoInteractions(eventLogRepository);
-    verifyNoInteractions(caseInstanceRepository);
+    verifyNoInteractions(caseInstanceLoader);
     verifyNoInteractions(eventBus);
   }
 
