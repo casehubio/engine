@@ -98,6 +98,7 @@ class CaseHubReactor {
   @Inject EventLogRepository eventLogRepository;
 
   @Inject CurrentPrincipal currentPrincipal;
+  @Inject io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader;
 
   @Inject CaseMemoryStore caseMemoryStore;
 
@@ -431,18 +432,12 @@ class CaseHubReactor {
   }
 
   private CaseInstance requireInstance(UUID caseId) {
-    final CaseInstance instance = caseInstanceCache.get(caseId);
-    if (instance == null) {
-      throw new IllegalArgumentException("Case instance not found: " + caseId);
-    }
-    return instance;
+    return caseInstanceLoader.require(caseId, currentPrincipal.tenancyId());
   }
 
   Object query(UUID caseId, String path) {
-    if (caseInstanceCache.get(caseId) == null) {
-      throw new RuntimeException("Case instance not found for caseId: " + caseId);
-    }
-    return caseInstanceCache.get(caseId).getCaseContext().getPath(path);
+    CaseInstance instance = caseInstanceLoader.require(caseId, currentPrincipal.tenancyId());
+    return instance.getCaseContext().getPath(path);
   }
 
   @SuppressWarnings("unchecked")
