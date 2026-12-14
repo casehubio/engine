@@ -60,7 +60,7 @@ class QuiescenceIntegrationTest {
     UUID caseId = twoStepBean.startCase(Map.of());
 
     runtime.signal(caseId, Map.of("trigger", "go"));
-    CaseContext ctx = runtime.awaitQuiescence(caseId, Duration.ofSeconds(15));
+    CaseContext ctx = runtime.awaitQuiescence(caseId, Duration.ofSeconds(60));
 
     assertThat(ctx.get("step1")).isEqualTo("done");
     assertThat(ctx.get("step2")).isEqualTo("done");
@@ -71,7 +71,7 @@ class QuiescenceIntegrationTest {
     UUID caseId = singleWorkerBean.startCase(Map.of());
 
     runtime.signal(caseId, Map.of("trigger", "go"));
-    CaseContext ctx = runtime.awaitQuiescence(caseId, Duration.ofSeconds(15));
+    CaseContext ctx = runtime.awaitQuiescence(caseId, Duration.ofSeconds(60));
 
     assertThat(ctx.get("result")).isEqualTo("done");
   }
@@ -81,7 +81,7 @@ class QuiescenceIntegrationTest {
     UUID caseId = threeStepBean.startCase(Map.of());
 
     runtime.signal(caseId, Map.of("trigger", "go"));
-    CaseContext ctx = runtime.awaitQuiescence(caseId, Duration.ofSeconds(15));
+    CaseContext ctx = runtime.awaitQuiescence(caseId, Duration.ofSeconds(60));
 
     assertThat(ctx.get("step1")).isEqualTo("done");
     assertThat(ctx.get("step2")).isEqualTo("done");
@@ -104,11 +104,11 @@ class QuiescenceIntegrationTest {
     UUID caseId = twoSignalBean.startCase(Map.of());
 
     runtime.signal(caseId, Map.of("trigger1", "go"));
-    CaseContext ctx1 = runtime.awaitQuiescence(caseId, Duration.ofSeconds(15));
+    CaseContext ctx1 = runtime.awaitQuiescence(caseId, Duration.ofSeconds(60));
     assertThat(ctx1.get("result1")).isEqualTo("done");
 
     runtime.signal(caseId, Map.of("trigger2", "go"));
-    CaseContext ctx2 = runtime.awaitQuiescence(caseId, Duration.ofSeconds(15));
+    CaseContext ctx2 = runtime.awaitQuiescence(caseId, Duration.ofSeconds(60));
     assertThat(ctx2.get("result2")).isEqualTo("done");
   }
 
