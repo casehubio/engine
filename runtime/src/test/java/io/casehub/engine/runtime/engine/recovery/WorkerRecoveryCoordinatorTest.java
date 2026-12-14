@@ -72,7 +72,7 @@ class WorkerRecoveryCoordinatorTest {
   }
 
   @Test
-  void hungRecovery_transitionsToFailedAfterTimeout() {
+  void hungRecovery_transitionsToTimedOutAfterTimeout() {
     var coordinator =
         new WorkerRecoveryCoordinator(
             serviceWith(
@@ -86,13 +86,12 @@ class WorkerRecoveryCoordinatorTest {
             emptyCredentialStore(),
             Duration.ofMillis(100));
 
+    long start = System.currentTimeMillis();
     coordinator.triggerRecovery();
+    long elapsed = System.currentTimeMillis() - start;
 
-    org.awaitility.Awaitility.await()
-        .atMost(Duration.ofSeconds(5))
-        .pollInterval(Duration.ofMillis(50))
-        .untilAsserted(
-            () -> assertThat(coordinator.getRecoveryStatus()).isEqualTo(RecoveryStatus.FAILED));
+    assertThat(coordinator.getRecoveryStatus()).isEqualTo(RecoveryStatus.TIMED_OUT);
+    assertThat(elapsed).as("shutdownNow should not block startup").isLessThan(2000);
   }
 
   @SuppressWarnings("unchecked")

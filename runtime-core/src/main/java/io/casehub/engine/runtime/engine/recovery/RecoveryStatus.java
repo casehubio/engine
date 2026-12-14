@@ -18,5 +18,6 @@ package io.casehub.engine.runtime.engine.recovery;
 public enum RecoveryStatus {
   PENDING,
   COMPLETED,
+  TIMED_OUT,
   FAILED
 }

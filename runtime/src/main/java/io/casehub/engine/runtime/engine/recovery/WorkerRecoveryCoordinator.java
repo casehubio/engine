@@ -57,17 +57,22 @@ public class WorkerRecoveryCoordinator
   }
 
   void triggerRecovery() {
-    try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+    var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+    try {
       var future = executor.submit(() -> recoveryService.recoverPendingScheduledWorkers());
       future.get(recoveryTimeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
       status = RecoveryStatus.COMPLETED;
       LOG.info("Worker execution recovery completed");
     } catch (java.util.concurrent.TimeoutException t) {
-      status = RecoveryStatus.FAILED;
-      LOG.errorf("Worker execution recovery timed out after %s", recoveryTimeout);
+      status = RecoveryStatus.TIMED_OUT;
+      LOG.errorf(
+          "Worker execution recovery timed out after %s — proceeding with startup",
+          recoveryTimeout);
     } catch (Exception t) {
       status = RecoveryStatus.FAILED;
-      LOG.errorf(t, "Worker execution recovery failed");
+      LOG.errorf(t, "Worker execution recovery failed — proceeding with startup");
+    } finally {
+      executor.shutdownNow();
     }
   }
 

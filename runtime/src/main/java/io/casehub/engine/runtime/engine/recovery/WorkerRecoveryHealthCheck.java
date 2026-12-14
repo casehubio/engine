@@ -41,6 +41,8 @@ public class WorkerRecoveryHealthCheck implements HealthCheck {
               .withData("status", "in-progress")
               .build();
       case COMPLETED -> HealthCheckResponse.named("worker-recovery").up().build();
+      case TIMED_OUT ->
+          HealthCheckResponse.named("worker-recovery").up().withData("status", "timed-out").build();
       case FAILED ->
           HealthCheckResponse.named("worker-recovery").down().withData("status", "failed").build();
     };
