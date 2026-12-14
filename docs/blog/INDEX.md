@@ -21,3 +21,4 @@
 | [2026-12-13-mdp05-the-store-the-plan-forgot.md](2026-12-13-mdp05-the-store-the-plan-forgot.md) | 2026-12-13 | Compensation sourced from evicted plan model — fix queries PlanItemStore, persists items, reaches RUNNING |
 | [2026-12-13-mdp06-the-child-that-finished-first.md](2026-12-13-mdp06-the-child-that-finished-first.md) | 2026-12-13 | Sub-case lifecycle fixes: fault propagation, SUBCASE_STARTED ordering, cache-miss fallback |
 | [2026-12-14-mdp01-the-loop-that-listened-twice.md](2026-12-14-mdp01-the-loop-that-listened-twice.md) | 2026-12-14 | Five correctness fixes to the evaluation loop — changedKeys race, ghost goals, phantom publishes, lost rule writes, binding resilience — plus two unimplemented plan items |
+| [2026-12-14-mdp02-eight-paths-to-load-a-case.md](2026-12-14-mdp02-eight-paths-to-load-a-case.md) | 2026-12-14 | One CaseInstanceLoader replaces eight partial loading paths — full rehydration with PropagationContext budget fix and goal dedup |
