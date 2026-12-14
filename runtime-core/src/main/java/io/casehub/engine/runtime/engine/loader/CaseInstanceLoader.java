@@ -21,40 +21,113 @@ import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import java.util.UUID;
 
-public class CaseInstanceLoader {
+@jakarta.enterprise.context.ApplicationScoped
+public class CaseInstanceLoader implements io.casehub.engine.common.spi.loader.CaseInstanceLoader {
+
+  private static final org.jboss.logging.Logger LOG =
+      org.jboss.logging.Logger.getLogger(CaseInstanceLoader.class);
+  private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
+      new com.fasterxml.jackson.databind.ObjectMapper();
+
   private final CaseInstanceRepository repository;
   private final CaseInstanceCache cache;
+  private final io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy recoveryStrategy;
+  private final io.casehub.engine.common.spi.EventLogRepository eventLogRepository;
 
-  public CaseInstanceLoader(CaseInstanceRepository repository, CaseInstanceCache cache) {
+  @jakarta.inject.Inject
+  public CaseInstanceLoader(
+      CaseInstanceRepository repository,
+      CaseInstanceCache cache,
+      io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy recoveryStrategy,
+      io.casehub.engine.common.spi.EventLogRepository eventLogRepository) {
     this.repository = repository;
     this.cache = cache;
+    this.recoveryStrategy = recoveryStrategy;
+    this.eventLogRepository = eventLogRepository;
   }
 
+  @Override
   public CaseInstance load(UUID caseId, String tenancyId) {
     CaseInstance cached = cache.get(caseId);
-    if (cached != null) return cached;
+    if (cached != null) {
+      return cached;
+    }
     CaseInstance instance = repository.findByUuid(caseId, tenancyId).orElse(null);
-    if (instance == null) return null;
-    rehydrate(instance);
-    cache.put(instance);
-    return instance;
+    if (instance == null) {
+      return null;
+    }
+    rehydrate(instance, tenancyId);
+    return cache.computeIfAbsent(caseId, instance);
   }
 
+  @Override
   public CaseInstance require(UUID caseId, String tenancyId) {
     CaseInstance instance = load(caseId, tenancyId);
-    if (instance == null) throw new CaseNotFoundException(caseId);
+    if (instance == null) {
+      throw new CaseNotFoundException(caseId);
+    }
     return instance;
   }
 
+  @Override
   public void evict(UUID caseId) {
     cache.remove(caseId);
   }
 
-  private void rehydrate(CaseInstance instance) {
-    // Phase 1: raw JSON fields stored by CaseInstanceMapper are deserialized here.
-    // contextSnapshot → CaseContext deserialization is deferred to the engine layer
-    // since it requires CaseDefinition for context schema resolution.
-    // propagationContext JSON → PropagationContext deserialization will be added
-    // when PropagationContext persistence is fully wired (child budget derivation).
+  private void rehydrate(CaseInstance instance, String tenancyId) {
+    restoreContext(instance);
+    restorePropagationContext(instance);
+    restoreReachedGoalNames(instance, tenancyId);
+  }
+
+  private void restoreContext(CaseInstance instance) {
+    instance.setCaseContext(recoveryStrategy.recover(instance));
+  }
+
+  private void restorePropagationContext(CaseInstance instance) {
+    String json = instance.getRawPropagationContextJson();
+    if (json == null || json.isBlank()) {
+      return;
+    }
+    try {
+      com.fasterxml.jackson.databind.JsonNode node = MAPPER.readTree(json);
+      String traceId = node.get("traceId").asText();
+      java.time.Instant deadline = null;
+      if (node.has("deadline") && !node.get("deadline").isNull()) {
+        deadline = java.time.Instant.parse(node.get("deadline").asText());
+      }
+      java.time.Duration remainingBudget = null;
+      if (node.has("remainingBudget") && !node.get("remainingBudget").isNull()) {
+        remainingBudget = java.time.Duration.parse(node.get("remainingBudget").asText());
+      }
+      java.util.Map<String, String> attributes = new java.util.HashMap<>();
+      com.fasterxml.jackson.databind.JsonNode attrsNode = node.get("inheritedAttributes");
+      if (attrsNode != null && attrsNode.isObject()) {
+        attrsNode.fields().forEachRemaining(e -> attributes.put(e.getKey(), e.getValue().asText()));
+      }
+      instance.setPropagationContext(
+          io.casehub.api.context.PropagationContext.fromStorage(
+              traceId, attributes, deadline, remainingBudget));
+    } catch (Exception e) {
+      LOG.warnf(e, "Failed to deserialize PropagationContext for caseId=%s", instance.getUuid());
+    }
+  }
+
+  private void restoreReachedGoalNames(CaseInstance instance, String tenancyId) {
+    try {
+      java.util.List<io.casehub.engine.common.internal.history.EventLog> goalEvents =
+          eventLogRepository.findByCaseAndTypes(
+              instance.getUuid(),
+              java.util.Set.of(io.casehub.api.model.event.CaseHubEventType.GOAL_REACHED),
+              tenancyId);
+      for (io.casehub.engine.common.internal.history.EventLog event : goalEvents) {
+        com.fasterxml.jackson.databind.JsonNode metadata = event.getMetadata();
+        if (metadata != null && metadata.has("name")) {
+          instance.addReachedGoalName(metadata.get("name").asText());
+        }
+      }
+    } catch (Exception e) {
+      LOG.warnf(e, "Failed to restore reachedGoalNames for caseId=%s", instance.getUuid());
+    }
   }
 }

@@ -395,15 +395,6 @@ public class RuntimeBeans {
 
   @Produces
   @ApplicationScoped
-  io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader(
-      CaseInstanceRepository caseInstanceRepository,
-      io.casehub.engine.common.spi.cache.CaseInstanceCache caseInstanceCache) {
-    return new io.casehub.engine.runtime.engine.loader.CaseInstanceLoader(
-        caseInstanceRepository, caseInstanceCache);
-  }
-
-  @Produces
-  @ApplicationScoped
   CaseEvaluationSerializer caseEvaluationSerializer(
       QuiescenceTracker quiescenceTracker,
       SignalSettlementTracker settlementTracker,

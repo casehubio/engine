@@ -35,11 +35,17 @@ import org.junit.jupiter.api.Test;
 
 class CaseInstanceLoaderTest {
 
+  private final CaseInstanceCache cache = mock(CaseInstanceCache.class);
+  private final CaseInstanceRepository repo = mock(CaseInstanceRepository.class);
+  private final io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy recoveryStrategy =
+      mock(io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy.class);
+  private final io.casehub.engine.common.spi.EventLogRepository eventLogRepository =
+      mock(io.casehub.engine.common.spi.EventLogRepository.class);
+  private final CaseInstanceLoader loader =
+      new CaseInstanceLoader(repo, cache, recoveryStrategy, eventLogRepository);
+
   @Test
   void load_returns_cached_instance() {
-    var cache = mock(CaseInstanceCache.class);
-    var repo = mock(CaseInstanceRepository.class);
-    var loader = new CaseInstanceLoader(repo, cache);
     UUID caseId = UUID.randomUUID();
     var cached = new CaseInstance();
     cached.setUuid(caseId);
@@ -53,26 +59,24 @@ class CaseInstanceLoaderTest {
 
   @Test
   void load_fetches_from_db_on_cache_miss() {
-    var cache = mock(CaseInstanceCache.class);
-    var repo = mock(CaseInstanceRepository.class);
-    var loader = new CaseInstanceLoader(repo, cache);
     UUID caseId = UUID.randomUUID();
     var dbInstance = new CaseInstance();
     dbInstance.setUuid(caseId);
     when(cache.get(caseId)).thenReturn(null);
     when(repo.findByUuid(caseId, "t")).thenReturn(Optional.of(dbInstance));
+    when(cache.computeIfAbsent(any(), any())).thenAnswer(inv -> inv.getArgument(1));
+    when(eventLogRepository.findByCaseAndTypes(any(), any(), any()))
+        .thenReturn(java.util.List.of());
 
     CaseInstance result = loader.load(caseId, "t");
 
     assertNotNull(result);
-    verify(cache).put(any());
+    verify(cache).computeIfAbsent(any(), any());
+    verify(recoveryStrategy).recover(any());
   }
 
   @Test
   void load_returns_null_when_not_found() {
-    var cache = mock(CaseInstanceCache.class);
-    var repo = mock(CaseInstanceRepository.class);
-    var loader = new CaseInstanceLoader(repo, cache);
     UUID caseId = UUID.randomUUID();
     when(cache.get(caseId)).thenReturn(null);
     when(repo.findByUuid(caseId, "t")).thenReturn(Optional.empty());
@@ -84,9 +88,6 @@ class CaseInstanceLoaderTest {
 
   @Test
   void require_throws_on_absent_case() {
-    var cache = mock(CaseInstanceCache.class);
-    var repo = mock(CaseInstanceRepository.class);
-    var loader = new CaseInstanceLoader(repo, cache);
     UUID caseId = UUID.randomUUID();
     when(cache.get(caseId)).thenReturn(null);
     when(repo.findByUuid(caseId, "t")).thenReturn(Optional.empty());
@@ -96,13 +97,74 @@ class CaseInstanceLoaderTest {
 
   @Test
   void evict_removes_from_cache() {
-    var cache = mock(CaseInstanceCache.class);
-    var repo = mock(CaseInstanceRepository.class);
-    var loader = new CaseInstanceLoader(repo, cache);
     UUID caseId = UUID.randomUUID();
 
     loader.evict(caseId);
 
     verify(cache).remove(caseId);
+  }
+
+  @Test
+  void rehydrate_restores_propagation_context() {
+    UUID caseId = UUID.randomUUID();
+    var instance = new CaseInstance();
+    instance.setUuid(caseId);
+    instance.setRawPropagationContextJson(
+        "{\"traceId\":\"abc-123\",\"inheritedAttributes\":{\"userId\":\"u1\"},\"deadline\":\"2026-12-14T12:00:00Z\",\"remainingBudget\":\"PT10M\"}");
+    when(cache.get(caseId)).thenReturn(null);
+    when(repo.findByUuid(caseId, "t")).thenReturn(Optional.of(instance));
+    when(cache.computeIfAbsent(any(), any())).thenAnswer(inv -> inv.getArgument(1));
+    when(eventLogRepository.findByCaseAndTypes(any(), any(), any()))
+        .thenReturn(java.util.List.of());
+
+    CaseInstance result = loader.load(caseId, "t");
+
+    assertNotNull(result.getPropagationContext());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "abc-123", result.getPropagationContext().getTraceId());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "u1", result.getPropagationContext().getAttribute("userId").orElse(null));
+  }
+
+  @Test
+  void rehydrate_restores_reached_goal_names() {
+    UUID caseId = UUID.randomUUID();
+    var instance = new CaseInstance();
+    instance.setUuid(caseId);
+    when(cache.get(caseId)).thenReturn(null);
+    when(repo.findByUuid(caseId, "t")).thenReturn(Optional.of(instance));
+    when(cache.computeIfAbsent(any(), any())).thenAnswer(inv -> inv.getArgument(1));
+
+    var goalEvent = new io.casehub.engine.common.internal.history.EventLog();
+    goalEvent.setCaseId(caseId);
+    goalEvent.setEventType(io.casehub.api.model.event.CaseHubEventType.GOAL_REACHED);
+    goalEvent.setMetadata(
+        new com.fasterxml.jackson.databind.ObjectMapper()
+            .createObjectNode()
+            .put("name", "revenue-target"));
+    when(eventLogRepository.findByCaseAndTypes(any(), any(), any()))
+        .thenReturn(java.util.List.of(goalEvent));
+
+    CaseInstance result = loader.load(caseId, "t");
+
+    org.junit.jupiter.api.Assertions.assertTrue(
+        result.getReachedGoalNames().contains("revenue-target"));
+  }
+
+  @Test
+  void rehydrate_handles_null_propagation_context_json() {
+    UUID caseId = UUID.randomUUID();
+    var instance = new CaseInstance();
+    instance.setUuid(caseId);
+    instance.setRawPropagationContextJson(null);
+    when(cache.get(caseId)).thenReturn(null);
+    when(repo.findByUuid(caseId, "t")).thenReturn(Optional.of(instance));
+    when(cache.computeIfAbsent(any(), any())).thenAnswer(inv -> inv.getArgument(1));
+    when(eventLogRepository.findByCaseAndTypes(any(), any(), any()))
+        .thenReturn(java.util.List.of());
+
+    CaseInstance result = loader.load(caseId, "t");
+
+    assertNull(result.getPropagationContext());
   }
 }
