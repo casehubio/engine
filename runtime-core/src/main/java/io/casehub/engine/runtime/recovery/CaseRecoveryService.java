@@ -23,15 +23,14 @@ import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.runtime.engine.CaseCompletionTracker;
 import io.casehub.engine.runtime.scheduler.SchedulerService;
-import org.jboss.logging.Logger;
-
 import java.util.Optional;
 import java.util.UUID;
+import org.jboss.logging.Logger;
 
 /**
  * Administrative recovery operations for cases in terminal states. Provides the {@link
- * #unfault(java.util.UUID)} operation that transitions a FAULTED case back to RUNNING, enabling
- * DLQ replay and resumed execution.
+ * #unfault(java.util.UUID)} operation that transitions a FAULTED case back to RUNNING, enabling DLQ
+ * replay and resumed execution.
  *
  * <p>Only FAULTED cases are recoverable. CANCELLED cases are intentionally excluded — cancellation
  * is an administrative decision and recovery would undermine its semantics. To retry a cancelled
@@ -40,75 +39,75 @@ import java.util.UUID;
 @jakarta.enterprise.context.ApplicationScoped
 public class CaseRecoveryService {
 
-    private static final Logger LOG = Logger.getLogger(CaseRecoveryService.class);
+  private static final Logger LOG = Logger.getLogger(CaseRecoveryService.class);
 
-    private final io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader;
-    private final CaseCompletionTracker                                      caseCompletionTracker;
-    private final EventDispatcher                                            eventDispatcher;
-    private final CaseInstanceRepository                                     caseInstanceRepository;
-    private final CaseChannelProvider                                        caseChannelProvider;
-    private final SchedulerService                                           schedulerService;
+  private final io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader;
+  private final CaseCompletionTracker caseCompletionTracker;
+  private final EventDispatcher eventDispatcher;
+  private final CaseInstanceRepository caseInstanceRepository;
+  private final CaseChannelProvider caseChannelProvider;
+  private final SchedulerService schedulerService;
 
-    @jakarta.inject.Inject
-    public CaseRecoveryService(
-            io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader,
-            CaseCompletionTracker caseCompletionTracker,
-            EventDispatcher eventDispatcher,
-            CaseInstanceRepository caseInstanceRepository,
-            CaseChannelProvider caseChannelProvider,
-            SchedulerService schedulerService) {
-        this.caseInstanceLoader     = caseInstanceLoader;
-        this.caseCompletionTracker  = caseCompletionTracker;
-        this.eventDispatcher        = eventDispatcher;
-        this.caseInstanceRepository = caseInstanceRepository;
-        this.caseChannelProvider    = caseChannelProvider;
-        this.schedulerService       = schedulerService;
+  @jakarta.inject.Inject
+  public CaseRecoveryService(
+      io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader,
+      CaseCompletionTracker caseCompletionTracker,
+      EventDispatcher eventDispatcher,
+      CaseInstanceRepository caseInstanceRepository,
+      CaseChannelProvider caseChannelProvider,
+      SchedulerService schedulerService) {
+    this.caseInstanceLoader = caseInstanceLoader;
+    this.caseCompletionTracker = caseCompletionTracker;
+    this.eventDispatcher = eventDispatcher;
+    this.caseInstanceRepository = caseInstanceRepository;
+    this.caseChannelProvider = caseChannelProvider;
+    this.schedulerService = schedulerService;
+  }
+
+  /**
+   * Transitions a FAULTED case back to RUNNING. Returns the case instance on success, empty if the
+   * case is not found or not FAULTED.
+   *
+   * <p>CANCELLED cases are intentionally non-recoverable — cancellation is an administrative
+   * decision. Start a new instance with the same context to retry.
+   *
+   * <p>The state is persisted synchronously to the database before returning, eliminating the race
+   * between this method and DLQ replay that queries the database directly. The coordination channel
+   * is re-opened and scheduled triggers are re-registered. An async {@link CaseStatusChanged} event
+   * is dispatched to write the EventLog entry and trigger binding re-evaluation.
+   */
+  public Optional<CaseInstance> unfault(UUID caseId) {
+    CaseInstance instance = caseInstanceLoader.load(caseId, null);
+    if (instance == null) {
+      LOG.warnf("Unfault: case not found: %s", caseId);
+      return Optional.empty();
+    }
+    if (instance.getState() == CaseStatus.CANCELLED) {
+      LOG.warnf(
+          "Cannot recover CANCELLED case %s — cancellation is an administrative "
+              + "decision. Start a new instance with the same context to retry.",
+          caseId);
+      return Optional.empty();
+    }
+    if (instance.getState() != CaseStatus.FAULTED) {
+      LOG.warnf("Unfault: case %s is %s, not FAULTED", caseId, instance.getState());
+      return Optional.empty();
     }
 
-    /**
-     * Transitions a FAULTED case back to RUNNING. Returns the case instance on success, empty if the
-     * case is not found or not FAULTED.
-     *
-     * <p>CANCELLED cases are intentionally non-recoverable — cancellation is an administrative
-     * decision. Start a new instance with the same context to retry.
-     *
-     * <p>The state is persisted synchronously to the database before returning, eliminating the race
-     * between this method and DLQ replay that queries the database directly. The coordination channel
-     * is re-opened and scheduled triggers are re-registered. An async {@link CaseStatusChanged} event
-     * is dispatched to write the EventLog entry and trigger binding re-evaluation.
-     */
-    public Optional<CaseInstance> unfault(UUID caseId) {
-        CaseInstance instance = caseInstanceLoader.load(caseId, null);
-        if (instance == null) {
-            LOG.warnf("Unfault: case not found: %s", caseId);
-            return Optional.empty();
-        }
-        if (instance.getState() == CaseStatus.CANCELLED) {
-            LOG.warnf(
-                    "Cannot recover CANCELLED case %s — cancellation is an administrative "
-                    + "decision. Start a new instance with the same context to retry.",
-                    caseId);
-            return Optional.empty();
-        }
-        if (instance.getState() != CaseStatus.FAULTED) {
-            LOG.warnf("Unfault: case %s is %s, not FAULTED", caseId, instance.getState());
-            return Optional.empty();
-        }
+    String oldStatus = instance.getState().name();
+    instance.setState(CaseStatus.RUNNING);
 
-        String oldStatus = instance.getState().name();
-        instance.setState(CaseStatus.RUNNING);
+    caseInstanceRepository.update(instance, instance.tenancyId);
 
-        caseInstanceRepository.update(instance, instance.tenancyId);
+    caseCompletionTracker.remove(caseId);
+    caseCompletionTracker.register(caseId);
 
-        caseCompletionTracker.remove(caseId);
-        caseCompletionTracker.register(caseId);
+    caseChannelProvider.openChannel(caseId, "coordination");
+    schedulerService.registerScheduledTriggers(instance);
 
-        caseChannelProvider.openChannel(caseId, "coordination");
-        schedulerService.registerScheduledTriggers(instance);
+    eventDispatcher.dispatch(new CaseStatusChanged(instance, oldStatus, CaseStatus.RUNNING.name()));
 
-        eventDispatcher.dispatch(new CaseStatusChanged(instance, oldStatus, CaseStatus.RUNNING.name()));
-
-        LOG.infof("Case unfaulted: caseId=%s (%s → RUNNING)", caseId, oldStatus);
-        return Optional.of(instance);
-    }
+    LOG.infof("Case unfaulted: caseId=%s (%s → RUNNING)", caseId, oldStatus);
+    return Optional.of(instance);
+  }
 }
