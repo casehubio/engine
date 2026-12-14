@@ -73,6 +73,8 @@ class SpringJpaCaseInstanceRepository implements CaseInstanceRepository {
         instance.getExchangeHeaders().isEmpty()
             ? null
             : new java.util.LinkedHashMap<>(instance.getExchangeHeaders());
+    entity.contextSnapshot = instance.getContextSnapshot();
+    entity.propagationContext = instance.getRawPropagationContextJson();
     if (instance.getCaseMetaModel() != null) {
       entity.caseMetaModel =
           em.getReference(CaseMetaModelEntity.class, instance.getCaseMetaModel().getId());
@@ -105,6 +107,8 @@ class SpringJpaCaseInstanceRepository implements CaseInstanceRepository {
             ? null
             : new java.util.LinkedHashMap<>(instance.getExchangeHeaders());
     entity.pendingActionGate = PendingActionGateMapper.toJson(instance.getPendingActionGate());
+    entity.contextSnapshot = instance.getContextSnapshot();
+    entity.propagationContext = instance.getRawPropagationContextJson();
     return instance;
   }
 
@@ -145,6 +149,7 @@ class SpringJpaCaseInstanceRepository implements CaseInstanceRepository {
       strategy.onContextChanged(instance, instance.getCaseContext());
     }
     entity.contextSnapshot = instance.getContextSnapshot();
+    entity.propagationContext = instance.getRawPropagationContextJson();
     em.merge(entity);
 
     EventLogEntity logEntity = new EventLogEntity();
