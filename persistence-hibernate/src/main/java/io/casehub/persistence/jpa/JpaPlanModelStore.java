@@ -113,7 +113,79 @@ public class JpaPlanModelStore implements PlanModelStore, CrossTenantPlanModelSt
         .getSingleResult();
   }
 
-  @Override
+    @Override
+    @Transactional
+    public void saveCompoundDefinition(io.casehub.engine.common.internal.model.CompoundDefinitionSaveRequest request, String tenancyId) {
+        tcm.setTenantContext(tenancyId);
+        em.merge(CompoundDefinitionEntity.fromRequest(request));
+    }
+
+    @Override
+    @Transactional
+    public void updateCompoundState(String compoundId, UUID caseId, TaskStatus status, int generation, String tenancyId) {
+        tcm.setTenantContext(tenancyId);
+        em.flush();
+        em.createQuery("UPDATE CompoundDefinitionEntity SET status = :status, generation = :generation WHERE compoundId = :compoundId AND caseId = :caseId")
+          .setParameter("status", status)
+          .setParameter("generation", generation)
+          .setParameter("compoundId", compoundId)
+          .setParameter("caseId", caseId)
+          .executeUpdate();
+    }
+
+    @Override
+    @Transactional
+    public java.util.List<io.casehub.engine.common.internal.model.CompoundDefinitionRecord> findCompoundsByCaseId(UUID caseId, String tenancyId) {
+        tcm.setTenantContext(tenancyId);
+        return em.createQuery("SELECT e FROM CompoundDefinitionEntity e WHERE e.caseId = :caseId AND e.tenancyId = :tenancyId", CompoundDefinitionEntity.class)
+                 .setParameter("caseId", caseId)
+                 .setParameter("tenancyId", tenancyId)
+                 .getResultList()
+                 .stream()
+                 .map(CompoundDefinitionEntity::toRecord)
+                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public void deleteCompoundsByCaseId(UUID caseId, String tenancyId) {
+        tcm.setTenantContext(tenancyId);
+        em.createQuery("DELETE FROM CompoundDefinitionEntity WHERE caseId = :caseId AND tenancyId = :tenancyId")
+          .setParameter("caseId", caseId)
+          .setParameter("tenancyId", tenancyId)
+          .executeUpdate();
+    }
+
+    @Override
+    @Transactional
+    public void savePlanModelState(io.casehub.engine.common.internal.model.PlanModelStateSaveRequest request, String tenancyId) {
+        tcm.setTenantContext(tenancyId);
+        em.merge(PlanModelStateEntity.fromRequest(request));
+    }
+
+    @Override
+    @Transactional
+    public java.util.Optional<io.casehub.engine.common.internal.model.PlanModelStateRecord> findPlanModelState(UUID caseId, String tenancyId) {
+        tcm.setTenantContext(tenancyId);
+        var results = em.createQuery("SELECT e FROM PlanModelStateEntity e WHERE e.caseId = :caseId AND e.tenancyId = :tenancyId", PlanModelStateEntity.class)
+                        .setParameter("caseId", caseId)
+                        .setParameter("tenancyId", tenancyId)
+                        .getResultList();
+        return results.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(results.get(0).toRecord());
+    }
+
+    @Override
+    @Transactional
+    public void deletePlanModelState(UUID caseId, String tenancyId) {
+        tcm.setTenantContext(tenancyId);
+        em.createQuery("DELETE FROM PlanModelStateEntity WHERE caseId = :caseId AND tenancyId = :tenancyId")
+          .setParameter("caseId", caseId)
+          .setParameter("tenancyId", tenancyId)
+          .executeUpdate();
+    }
+
+
+    @Override
   @Transactional
   public List<PlanItemRecord> findByCaseId(UUID caseId, String tenancyId) {
     tcm.setTenantContext(tenancyId);

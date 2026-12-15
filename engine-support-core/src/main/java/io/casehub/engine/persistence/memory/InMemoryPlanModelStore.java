@@ -20,6 +20,7 @@ import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.spi.CrossTenantPlanModelStore;
 import io.casehub.engine.common.spi.PlanModelStore;
+
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,11 +36,18 @@ public class InMemoryPlanModelStore
   private final ConcurrentHashMap<String, PlanItemRecord> records = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>
       dispatchAttempts = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<String, io.casehub.engine.common.internal.model.CompoundDefinitionRecord> compounds = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, io.casehub.engine.common.internal.model.PlanModelStateRecord> planModelStates = new ConcurrentHashMap<>();
 
-  /** Clear all records — useful for test teardown. */
+
+  /**
+   * Clear all records — useful for test teardown.
+   */
   public void clear() {
     records.clear();
     dispatchAttempts.clear();
+    compounds.clear();
+    planModelStates.clear();
   }
 
   @Override
@@ -150,6 +158,56 @@ public class InMemoryPlanModelStore
         .collect(Collectors.toList());
   }
 
+  @Override
+  public void saveCompoundDefinition(io.casehub.engine.common.internal.model.CompoundDefinitionSaveRequest request, String tenancyId) {
+    compounds.put(request.compoundId(), new io.casehub.engine.common.internal.model.CompoundDefinitionRecord(
+            request.compoundId(), request.caseId(), request.name(), request.status(),
+            request.generation(), request.parentCompoundId(), request.completionSemantics(),
+            request.dispatchMode(), request.planningStrategy(), request.repeatable(),
+            request.scopedBindings(), request.children(), tenancyId));
+  }
+
+  @Override
+  public void updateCompoundState(String compoundId, UUID caseId, io.casehub.api.model.TaskStatus status, int generation, String tenancyId) {
+    compounds.computeIfPresent(compoundId, (k, r) -> new io.casehub.engine.common.internal.model.CompoundDefinitionRecord(
+            r.compoundId(), r.caseId(), r.name(), status, generation,
+            r.parentCompoundId(), r.completionSemantics(), r.dispatchMode(),
+            r.planningStrategy(), r.repeatable(), r.scopedBindings(), r.children(), r.tenancyId()));
+  }
+
+  @Override
+  public List<io.casehub.engine.common.internal.model.CompoundDefinitionRecord> findCompoundsByCaseId(UUID caseId, String tenancyId) {
+    return compounds.values().stream()
+                    .filter(r -> caseId.equals(r.caseId()) && tenancyId.equals(r.tenancyId()))
+                    .toList();
+  }
+
+  @Override
+  public void deleteCompoundsByCaseId(UUID caseId, String tenancyId) {
+    compounds.values().removeIf(r -> caseId.equals(r.caseId()) && tenancyId.equals(r.tenancyId()));
+  }
+
+  @Override
+  public void savePlanModelState(io.casehub.engine.common.internal.model.PlanModelStateSaveRequest request, String tenancyId) {
+    planModelStates.put(request.caseId(), new io.casehub.engine.common.internal.model.PlanModelStateRecord(
+            request.caseId(), request.focus(), request.focusRationale(),
+            request.resourceBudget(), request.requiresThresholdTriggered(),
+            request.configured(), tenancyId));
+  }
+
+  @Override
+  public java.util.Optional<io.casehub.engine.common.internal.model.PlanModelStateRecord> findPlanModelState(UUID caseId, String tenancyId) {
+    var record = planModelStates.get(caseId);
+    if (record == null || !tenancyId.equals(record.tenancyId())) {return java.util.Optional.empty();}
+    return java.util.Optional.of(record);
+  }
+
+  @Override
+  public void deletePlanModelState(UUID caseId, String tenancyId) {
+    planModelStates.remove(caseId);
+  }
+
+
   private static PlanItemRecord copyRecord(PlanItemRecord r) {
     if (r.activationContext() == null) return r;
     return new PlanItemRecord(
@@ -184,5 +242,7 @@ public class InMemoryPlanModelStore
   public void reset() {
     records.clear();
     dispatchAttempts.clear();
+    compounds.clear();
+    planModelStates.clear();
   }
 }
