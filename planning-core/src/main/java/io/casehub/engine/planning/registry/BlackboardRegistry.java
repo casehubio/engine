@@ -195,7 +195,19 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
    */
   public boolean markConfigured(UUID caseId) {
     CaseEntry e = entries.get(caseId);
-    return e != null && e.configured.compareAndSet(false, true);
+    if (e == null) {return false;}
+    boolean first = e.configured.compareAndSet(false, true);
+    if (first) {
+      try {
+        planModelStore.savePlanModelState(
+                new io.casehub.engine.common.internal.model.PlanModelStateSaveRequest(
+                        caseId, null, null, null, null, true, e.tenancyId),
+                e.tenancyId);
+      } catch (Exception ex) {
+        LOG.warnf("Failed to persist configured state for case %s: %s", caseId, ex.getMessage());
+      }
+    }
+    return first;
   }
 
   /**
