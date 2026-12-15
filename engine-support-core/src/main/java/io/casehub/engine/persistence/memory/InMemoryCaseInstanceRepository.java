@@ -263,6 +263,19 @@ public class InMemoryCaseInstanceRepository
   }
 
   @Override
+  public java.util.List<CaseInstance> findNonTerminal(int batchSize) {
+    rwLock.readLock().lock();
+    try {
+      return store.values().stream()
+          .filter(ci -> ci.getState() != null && !ci.getState().isTerminal())
+          .limit(batchSize)
+          .toList();
+    } finally {
+      rwLock.readLock().unlock();
+    }
+  }
+
+  @Override
   public void reset() {
     store.clear();
     idSeq.set(0);
