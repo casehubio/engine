@@ -96,6 +96,9 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
             planModelStore.findPlanModelState(caseId, tenancyId);
 
     CaseEntry entry = new CaseEntry(caseId, tenancyId);
+    if (entry.planModel instanceof DefaultCasePlanModel dcpm) {
+      dcpm.setPlanModelStore(planModelStore, tenancyId);
+    }
 
     if (!itemRecords.isEmpty() || !compoundRecords.isEmpty() || stateRecord.isPresent()) {
       List<PlanItemRecord> sorted = itemRecords.stream()
