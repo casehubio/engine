@@ -229,6 +229,46 @@ class DefaultWorkerExecutionRecoveryServiceTest {
   }
 
   @Test
+  void waiting_case_workers_are_recovered() {
+    CaseInstance ci = buildCase(CaseStatus.WAITING);
+    ci.tenancyId = "test-tenant";
+    EventLog scheduled = buildEvent(ci.getUuid(), "w1", CaseHubEventType.WORKER_SCHEDULED);
+    when(crossTenantRepository.findNonTerminal(anyInt())).thenReturn(List.of(ci));
+    when(eventLogRepository.findByCaseAndTypes(eq(ci.getUuid()), any()))
+        .thenReturn(List.of(scheduled));
+
+    service.recoverPendingScheduledWorkers();
+
+    verify(executionManager).schedulePersistedEvent(scheduled);
+  }
+
+  @Test
+  void waiting_case_non_idempotent_fault_uses_correct_expected_status() {
+    CaseInstance ci = buildCase(CaseStatus.WAITING);
+    ci.tenancyId = "test-tenant";
+    CaseMetaModel meta = new CaseMetaModel();
+    meta.setName("test-case");
+    meta.setNamespace("io.casehub.test");
+    ci.setCaseMetaModel(meta);
+    EventLog scheduled = buildEvent(ci.getUuid(), "w1", CaseHubEventType.WORKER_SCHEDULED);
+    EventLog started = buildEvent(ci.getUuid(), "w1", CaseHubEventType.WORKER_EXECUTION_STARTED);
+    when(crossTenantRepository.findNonTerminal(anyInt())).thenReturn(List.of(ci));
+    when(eventLogRepository.findByCaseAndTypes(eq(ci.getUuid()), any()))
+        .thenReturn(List.of(scheduled, started));
+    mockBindingClassification("w1", SideEffectClassification.NON_IDEMPOTENT);
+
+    service.recoverPendingScheduledWorkers();
+
+    verify(submitter)
+        .submit(
+            argThat(
+                m ->
+                    m instanceof CaseMutation.StatusChange sc
+                        && sc.newStatus() == CaseStatus.FAULTED
+                        && sc.expectedOldStatus() == CaseStatus.WAITING));
+  }
+
+  @Test
   void suspended_case_is_skipped() {
     CaseInstance ci = buildCase(CaseStatus.SUSPENDED);
     when(crossTenantRepository.findNonTerminal(anyInt())).thenReturn(List.of(ci));

@@ -138,7 +138,7 @@ public class DefaultWorkerExecutionRecoveryService implements WorkerExecutionRec
               new CaseMutation.StatusChange(
                   ci.getUuid(),
                   ci.tenancyId,
-                  CaseStatus.RUNNING,
+                  ci.getState(),
                   CaseStatus.FAULTED,
                   "Non-idempotent worker crashed mid-execution (classification="
                       + classification

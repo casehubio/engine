@@ -51,6 +51,22 @@ class SpringJpaCrossTenantCaseInstanceRepository implements CrossTenantCaseInsta
         : java.util.Optional.of(fromEntity(results.get(0)));
   }
 
+  @Override
+  public List<CaseInstance> findNonTerminal(int batchSize) {
+    tcm.setCrossTenantContext();
+    return em
+        .createQuery(
+            "SELECT ci FROM CaseInstanceEntity ci JOIN FETCH ci.caseMetaModel"
+                + " WHERE ci.state NOT IN (:terminal)",
+            CaseInstanceEntity.class)
+        .setParameter("terminal", io.casehub.api.model.CaseStatus.terminalStatuses())
+        .setMaxResults(batchSize)
+        .getResultList()
+        .stream()
+        .map(CaseInstanceMapper::toModel)
+        .toList();
+  }
+
   private CaseInstance fromEntity(CaseInstanceEntity entity) {
     return CaseInstanceMapper.toModel(entity);
   }
