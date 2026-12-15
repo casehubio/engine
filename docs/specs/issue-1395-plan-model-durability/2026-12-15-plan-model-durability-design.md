@@ -104,11 +104,14 @@ hydration time (D7).
 | `tenancy_id` | VARCHAR | no | |
 
 **What is NOT stored here:** `entryCondition` and `exitCondition`
-(`ExpressionEvaluator` objects). Original compounds get these from the
-CaseDefinition. Adapted compounds get conditions set programmatically by
-adaptation code, which re-applies them during compound registration — the
-adaptation code path that creates compounds always sets conditions
-inline.
+(`ExpressionEvaluator` objects). Original (non-adapted) compounds get
+these from `CaseDefinition.getCompounds()` during hydration — they are
+re-derived, not persisted. Adapted compounds produced by the two
+production callers (`DefaultPlanAdaptationEvaluator.applyRevision()` and
+`DeeperDecompositionHandler.tryDecompose()`) never set entry/exit
+conditions on the compound builder, so there is nothing to persist or
+lose. If a future adaptation path sets conditions on adapted compounds,
+condition persistence must be revisited.
 
 ### 4. PlanModelStateEntity
 
@@ -142,7 +145,7 @@ getOrCreate(caseId, tenancyId, caseDefinition):
      a. Register compound definitions (from entities + CaseDefinition)
      b. Restore PlanItems via widened restore() (sort by createdAt first — see §7)
      c. Rebuild agenda from PENDING items
-     d. Derive completionIndex from bindings → workers
+     d. Derive completionIndex (worker-keyed from PlanItems + subcase-keyed from EventLog)
      e. Re-derive requiresMetadata from CaseDefinition
      f. Restore focus, budget, requiresThresholdTriggered from PlanModelStateRecord
         onto CasePlanModel; set CaseEntry.configured = PlanModelStateRecord.configured
@@ -154,8 +157,8 @@ getOrCreate(caseId, tenancyId, caseDefinition):
 `getOrCreate(UUID caseId, String tenancyId, CaseDefinition definition)`.
 The `CaseDefinition` parameter is needed for:
 - Re-deriving requiresMetadata and scopedBindings for non-adapted compounds
-- Mapping bindingName → workerName for completionIndex derivation
-- Registering original compound definitions
+- Re-deriving original compound definitions via `getCompounds()`
+- Registering original compound definitions with entry/exit conditions
 
 There are **three** production callers, all of which must be migrated:
 
@@ -179,9 +182,11 @@ or null.
    definitionStates)
 3. Restore PlanItems second (needs parent compound references for
    parentStageId)
-4. Derive completionIndex third (needs both compound structure and
-   restored items)
-5. Apply case-level state last (requires, focus, budget)
+4. Infer non-adapted compound execution state from restored PlanItems
+   (see §6 state inference rule)
+5. Derive completionIndex — both worker-keyed (from PlanItems) and
+   subcase-keyed (from EventLog SUBCASE_STARTED events)
+6. Apply case-level state last (requires, focus, budget)
 
 ### 6. Compound Hydration Detail
 
@@ -194,11 +199,18 @@ or null.
 - Set the execution state from the entity's `status` and `generation`
 
 **Non-adapted compounds** (no entity rows — from original CaseDefinition):
-- Extract compound definitions from `CaseDefinition.bindings()` that
-  have compound structure
+- Iterate `CaseDefinition.getCompounds()` (returns `List<CompoundDeclaration>`)
+- For each `CompoundDeclaration`, build `PlanItemDefinition.Compound` using
+  the same logic as `CompoundBlackboardPlanConfigurer.configure()`:
+  parse `completionSemantics`, `dispatchMode`, `planningStrategy`,
+  `repeatable`, `scopedBindings`, `entryCondition`, `exitCondition`
 - Register via `registerDefinition()`
-- Set execution state to PENDING (default) — if any PlanItems reference
-  this compound as their parent, infer state from PlanItem statuses
+- **State inference rule:** after all PlanItems are restored, for each
+  non-adapted compound: if any restored PlanItem has `parentCompoundId`
+  matching this compound's id and status ≠ PENDING, set compound state
+  to RUNNING. This is deterministic, avoids multi-cycle re-activation
+  delays for nested compounds, and correctly handles event-triggered
+  entry conditions that cannot re-fire
 
 **Children index:** Rebuilt automatically by `registerDefinition()` which
 walks the compound's children. For adapted compounds, the `children` JSON
@@ -252,20 +264,42 @@ placeholder values for prompt/title.
 
 ### 8. CompletionIndex Derivation
 
-Rebuilt at hydration from persisted PlanItems — no dedicated table.
+Rebuilt at hydration from two sources — no dedicated table.
+
+**Worker-keyed entries** (from persisted PlanItems):
 
 ```
 For each restored PlanItem with status in {COMPLETED, RUNNING, DELEGATED, DISPATCHING}:
-  bindingName = item.bindingName
-  workerName = caseDefinition.resolveWorkerName(bindingName)
-  if workerName != null:
-    completionIndex.put(workerName, item.planItemId)
+  if record.executorName() != null:
+    completionIndex.put(record.executorName(), record.planItemId())
 ```
 
-The `resolveWorkerName` method follows the existing binding → capability →
-worker resolution chain in the CaseDefinition. If the PlanItemRecord has
-a non-null `capabilityName`, that is used directly as the worker name
-lookup key instead of resolving through the binding.
+This replicates `PlanningStrategyLoopControl.filterAndIndexForDispatch()`
+which indexes by `pi.executorName()` — the executor name already on the
+PlanItem, not a resolved name from CaseDefinition.
+
+**SubCase-keyed entries** (from EventLog):
+
+```
+events = eventLogRepository.findByCaseAndTypes(
+    caseId, List.of(CaseHubEventType.SUBCASE_STARTED), tenancyId)
+For each event:
+  childCaseId = event.getWorkerId()     // stored as workerId by SubCaseExecutionHandler
+  bindingName = event.getMetadata().get("bindingName")
+  planItem = latestByBinding.get(bindingName)
+  if planItem != null:
+    completionIndex.put(childCaseId, planItem.id())
+```
+
+This replicates `SubCaseExecutionHandler.delegatePlanItem()` which
+indexes by `childCaseId.toString()`. Without these entries,
+`SubCaseCompletionService.failPlanItem()` and
+`PlanItemCompletionHandler.onSubCaseFinished()` find no PlanItem after
+restart — the parent PlanItem stays DELEGATED indefinitely.
+
+**New dependency:** `BlackboardRegistry` constructor gains an
+`EventLogRepository` parameter (in addition to `PlanModelStore`).
+This is only used during hydration.
 
 ### 9. Write Points
 
@@ -377,7 +411,7 @@ emerges, reconstruction can be added at that point.
 | Module | Changes |
 |--------|---------|
 | `common-core` | Rename `PlanItemStore` → `PlanModelStore`; add compound/state records and methods; add `compensation`, `compensatesItemId`, `priority` to `PlanItemSaveRequest` and `PlanItemRecord` |
-| `planning-core` | `BlackboardRegistry` hydration rewrite; `PlanItemRestorer` both-branch fix (HUMAN_TASK → `HumanTaskTarget`, JUDGMENT → `JudgmentTarget`); `PlanItem.restore()` widened with priority/compensation/compensatesItemId; `DefaultCasePlanModel` write-point hooks; update `DefaultCasePlanModel` class comment (remove "Plan state is transient" language) |
+| `planning-core` | `BlackboardRegistry` hydration rewrite (new `EventLogRepository` dependency for subcase completionIndex rebuild); `PlanItemRestorer` both-branch fix (HUMAN_TASK → `HumanTaskTarget`, JUDGMENT → `JudgmentTarget`); `PlanItem.restore()` widened with priority/compensation/compensatesItemId; `DefaultCasePlanModel` write-point hooks; update `DefaultCasePlanModel` class comment (remove "Plan state is transient" language) |
 | `persistence-jpa-common` | `PlanItemEntity` 10 new columns (7 original + compensation + compensates_item_id + priority); new `CompoundDefinitionEntity`; new `PlanModelStateEntity` |
 | `persistence-hibernate` | `JpaPlanModelStore` (renamed) implements new methods; Flyway migration scripts for all new schema (plan_item columns, compound_definition table, plan_model_state table) |
 | `planning` | CDI wiring for new `PlanModelStore` injection |
