@@ -21,12 +21,13 @@ import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.store.NoOpPlanModelStore;
+import org.jboss.logging.Logger;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jboss.logging.Logger;
 
 /**
  * Shared registry of per-case {@link CasePlanModel} instances and the worker-name-to-PlanItemId
@@ -140,8 +141,56 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
         }
       }
 
+      if (!compoundRecords.isEmpty() && entry.planModel instanceof DefaultCasePlanModel dcpmCompound) {
+        for (var cr : compoundRecords) {
+          try {
+            io.casehub.engine.planning.plan.CompletionSemantics cs = parseCompletionSemantics(cr.completionSemantics());
+            io.casehub.engine.planning.plan.DispatchMode dm = cr.dispatchMode() != null ? io.casehub.engine.planning.plan.DispatchMode.valueOf(cr.dispatchMode()) : io.casehub.engine.planning.plan.DispatchMode.CHOREOGRAPHED;
+            io.casehub.engine.planning.plan.PlanItemDefinition.Compound compound = io.casehub.engine.planning.plan.PlanItemDefinition.Compound.builder(cr.name() != null ? cr.name() : cr.compoundId())
+                .id(cr.compoundId())
+                .planningStrategy(cr.planningStrategy())
+                .completion(cs)
+                .dispatchMode(dm)
+                .repeatable(cr.repeatable())
+                .build();
+            dcpmCompound.registerDefinition(compound);
+            dcpmCompound.restoreCompoundState(cr.compoundId(), cr.status(), cr.generation());
+          } catch (Exception ex) {
+            LOG.warnf("Failed to restore compound %s for case %s: %s", cr.compoundId(), caseId, ex.getMessage());
+          }
+        }
+      }
+
       if (stateRecord.isPresent()) {
         io.casehub.engine.common.internal.model.PlanModelStateRecord state = stateRecord.get();
+        if (entry.planModel instanceof DefaultCasePlanModel dcpmState) {
+          if (state.focus() != null) dcpmState.setFocus(state.focus());
+          if (state.focusRationale() != null) dcpmState.setFocusRationale(state.focusRationale());
+          if (state.resourceBudget() != null) {
+            try {
+              var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+              @SuppressWarnings("unchecked")
+              java.util.Map<String, Object> budget = mapper.readValue(state.resourceBudget(), java.util.Map.class);
+              dcpmState.setResourceBudget(budget);
+            } catch (Exception ex) {
+              LOG.warnf("Failed to parse resourceBudget for case %s: %s", caseId, ex.getMessage());
+            }
+          }
+          if (state.requiresThresholdTriggered() != null) {
+            try {
+              var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+              java.util.List<?> triggered = mapper.readValue(state.requiresThresholdTriggered(), java.util.List.class);
+              for (Object t : triggered) {
+                dcpmState.markRequiresThresholdTriggered(t.toString());
+              }
+            } catch (Exception ex) {
+              LOG.warnf("Failed to parse requiresThresholdTriggered for case %s: %s", caseId, ex.getMessage());
+            }
+          }
+          if (state.configured()) {
+            dcpmState.setConfigured(true);
+          }
+        }
         if (state.configured()) {
           entry.configured.set(true);
         }
@@ -193,25 +242,17 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
     return e == null ? Optional.empty() : Optional.ofNullable(e.completionIndex.get(workerName));
   }
 
-  /** Atomically marks a case as configured. Returns {@code true} only the first time per case. */
-  public boolean markConfigured(UUID caseId) {
-    CaseEntry e = entries.get(caseId);
-    if (e == null) {
-      return false;
+    /**
+     * Atomically marks a case as configured. Returns {@code true} only the first time per case.
+     */
+    public boolean markConfigured(UUID caseId) {
+        CaseEntry e = entries.get(caseId);
+        if (e == null) {return false;}
+        if (e.planModel instanceof DefaultCasePlanModel dcpm) {
+            return dcpm.markConfigured();
+        }
+        return e.configured.compareAndSet(false, true);
     }
-    boolean first = e.configured.compareAndSet(false, true);
-    if (first) {
-      try {
-        planModelStore.savePlanModelState(
-            new io.casehub.engine.common.internal.model.PlanModelStateSaveRequest(
-                caseId, null, null, null, null, true, e.tenancyId),
-            e.tenancyId);
-      } catch (Exception ex) {
-        LOG.warnf("Failed to persist configured state for case %s: %s", caseId, ex.getMessage());
-      }
-    }
-    return first;
-  }
 
   /**
    * Evicts the in-memory plan model and deletes compound/state rows from the store (best-effort).
@@ -245,4 +286,16 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
         || status == io.casehub.api.model.TaskStatus.DELEGATED
         || status == io.casehub.api.model.TaskStatus.DISPATCHING;
   }
+
+  private static io.casehub.engine.planning.plan.CompletionSemantics parseCompletionSemantics(String s) {
+    if (s == null || s.equals("ALL")) {return io.casehub.engine.planning.plan.CompletionSemantics.all();}
+    if (s.equals("FIRST_WINS")) {return io.casehub.engine.planning.plan.CompletionSemantics.firstWins();}
+    if (s.startsWith("M_OF_N:")) {
+      int m = Integer.parseInt(s.substring(7));
+      return io.casehub.engine.planning.plan.CompletionSemantics.mOfN(m);
+    }
+    return io.casehub.engine.planning.plan.CompletionSemantics.all();
+  }
+
+
 }

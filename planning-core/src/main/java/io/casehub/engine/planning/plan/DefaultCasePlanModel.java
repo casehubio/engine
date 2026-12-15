@@ -17,6 +17,8 @@ package io.casehub.engine.planning.plan;
 
 import io.casehub.api.model.SubCase;
 import io.casehub.api.model.TaskStatus;
+import org.jboss.logging.Logger;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -26,12 +28,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.PriorityBlockingQueue;
 import java.util.stream.Collectors;
-import org.jboss.logging.Logger;
 
 /**
- * Thread-safe in-memory {@link CasePlanModel} implementation. Plan state is transient — rebuilt
- * from EventLog on engine recovery. See casehubio/engine#76. Persistence SPI deferred — see
- * casehubio/engine#84.
+ * Thread-safe in-memory {@link CasePlanModel} implementation. Plan state is durable — persisted
+ * via {@link io.casehub.engine.common.spi.PlanModelStore} and hydrated by
+ * {@link io.casehub.engine.planning.registry.BlackboardRegistry} on first access after a restart.
+ * See casehubio/engine#1395.
  */
 public class DefaultCasePlanModel implements CasePlanModel {
   private final java.util.Map<String, io.casehub.api.model.BindingRequires> requiresMetadata =
@@ -65,6 +67,7 @@ public class DefaultCasePlanModel implements CasePlanModel {
       new java.util.concurrent.locks.ReentrantReadWriteLock();
   private io.casehub.engine.common.spi.PlanModelStore planModelStore;
   private String tenancyId;
+  private volatile boolean configured;
 
   public void setPlanModelStore(
       io.casehub.engine.common.spi.PlanModelStore store, String tenancyId) {
@@ -107,19 +110,20 @@ public class DefaultCasePlanModel implements CasePlanModel {
     return added[0];
   }
 
-  /**
-   * Restores a PlanItem from persistent store into the live plan after a JVM restart.
-   *
-   * <p>Adds the item to itemsById and latestByBinding so completion handlers can find it, but does
-   * NOT add it to the agenda — restored items are not pending dispatch.
-   */
-  @Override
-  public void restorePlanItem(PlanItem item) {
-    itemsById.put(item.id(), item);
-    latestByBinding.put(item.getBindingName(), item);
-  }
+    @Override
+    public void restorePlanItem(PlanItem item) {
+        itemsById.put(item.id(), item);
+        TaskStatus s = item.getStatus();
+        if (s != TaskStatus.CANCELLED && s != TaskStatus.OBSOLETE) {
+            latestByBinding.put(item.getBindingName(), item);
+        }
+        if (s == TaskStatus.PENDING) {
+            agenda.add(item);
+        }
+    }
 
-  @Override
+
+    @Override
   public void removePlanItem(String planItemId) {
     PlanItem item = itemsById.remove(planItemId);
     if (item != null) {
@@ -582,6 +586,34 @@ public class DefaultCasePlanModel implements CasePlanModel {
     persistPlanModelState();
   }
 
+  public boolean markConfigured() {
+    if (configured) {return false;}
+    configured = true;
+    persistPlanModelState();
+    return true;
+  }
+
+  public boolean isConfigured() {
+    return configured;
+  }
+
+  public void setConfigured(boolean value) {
+    this.configured = value;
+  }
+
+  public void restoreCompoundState(String compoundId, TaskStatus status, int generation) {
+    PlanItemExecutionState state = definitionStates.get(compoundId);
+    if (state != null) {
+      state.forceTransition(status);
+    }
+    if (generation > 0) {
+      adaptationGenerations
+              .computeIfAbsent(compoundId, k -> new java.util.concurrent.atomic.AtomicInteger())
+              .set(generation);
+    }
+  }
+
+
   private void persistCompound(PlanItemDefinition.Compound compound, int generation) {
     if (planModelStore == null) {
       return;
@@ -633,7 +665,7 @@ public class DefaultCasePlanModel implements CasePlanModel {
               : mapper.writeValueAsString(requiresThresholdTriggered);
       planModelStore.savePlanModelState(
           new io.casehub.engine.common.internal.model.PlanModelStateSaveRequest(
-              caseId, focus, focusRationale, budgetJson, triggeredJson, false, tenancyId),
+              caseId, focus, focusRationale, budgetJson, triggeredJson, configured, tenancyId),
           tenancyId);
     } catch (Exception e) {
       LOG.warnf("Failed to persist plan model state for case %s: %s", caseId, e.getMessage());

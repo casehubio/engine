@@ -40,7 +40,7 @@ public class PlanItem implements Comparable<PlanItem>, TaskDescriptor {
   private final String planItemId;
   private final String bindingName;
   private final ExecutorRef executor;
-  private final int priority;
+  private int priority;
   private final AtomicReference<TaskStatus> status;
   private final Instant createdAt;
   private String parentStageId;
@@ -139,6 +139,7 @@ public class PlanItem implements Comparable<PlanItem>, TaskDescriptor {
       String compensatesItemId) {
     PlanItem item =
         new PlanItem(planItemId, bindingName, executor, target, status, createdAt, description);
+    item.priority = priority;
     item.compensation = compensation;
     item.compensatesItemId = compensatesItemId;
     return item;
