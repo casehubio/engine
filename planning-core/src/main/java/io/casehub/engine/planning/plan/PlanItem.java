@@ -20,6 +20,7 @@ import io.casehub.api.model.ExecutorRef;
 import io.casehub.api.model.TaskDescriptor;
 import io.casehub.api.model.TaskStatus;
 import jakarta.annotation.Nullable;
+
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,36 +106,46 @@ public class PlanItem implements Comparable<PlanItem>, TaskDescriptor {
 
   /**
    * Restores a PlanItem from persistent store after a JVM restart.
-   *
-   * <p>Only RUNNING and DELEGATED items are valid for restoration. PENDING items are re-created by
-   * evaluation; terminal items must not re-enter the live plan.
-   *
-   * @throws IllegalArgumentException if status is not RUNNING or DELEGATED
    */
   public static PlanItem restore(
-      String planItemId,
-      String bindingName,
-      @Nullable ExecutorRef executor,
-      BindingTarget target,
-      TaskStatus status,
-      Instant createdAt) {
+          String planItemId,
+          String bindingName,
+          @Nullable ExecutorRef executor,
+          BindingTarget target,
+          TaskStatus status,
+          Instant createdAt) {
     return restore(planItemId, bindingName, executor, target, status, createdAt, null);
   }
 
+
   public static PlanItem restore(
-      String planItemId,
-      String bindingName,
-      @Nullable ExecutorRef executor,
-      BindingTarget target,
-      TaskStatus status,
-      Instant createdAt,
-      String description) {
-    if (status != TaskStatus.RUNNING && status != TaskStatus.DELEGATED) {
-      throw new IllegalArgumentException(
-          "restore() only valid for RUNNING or DELEGATED status, got: " + status);
+            String planItemId,
+            String bindingName,
+            @Nullable ExecutorRef executor,
+            BindingTarget target,
+            TaskStatus status,
+            Instant createdAt,
+            String description) {
+        return restore(planItemId, bindingName, executor, target, status, createdAt, description, 0, false, null);
     }
-    return new PlanItem(planItemId, bindingName, executor, target, status, createdAt, description);
+
+  public static PlanItem restore(
+          String planItemId,
+          String bindingName,
+          @Nullable ExecutorRef executor,
+          BindingTarget target,
+          TaskStatus status,
+          Instant createdAt,
+          String description,
+          int priority,
+          boolean compensation,
+          String compensatesItemId) {
+    PlanItem item = new PlanItem(planItemId, bindingName, executor, target, status, createdAt, description);
+    item.compensation      = compensation;
+    item.compensatesItemId = compensatesItemId;
+    return item;
   }
+
 
   @Override
   public int compareTo(PlanItem other) {
