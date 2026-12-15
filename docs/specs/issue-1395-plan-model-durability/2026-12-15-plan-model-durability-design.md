@@ -206,11 +206,20 @@ or null.
   `repeatable`, `scopedBindings`, `entryCondition`, `exitCondition`
 - Register via `registerDefinition()`
 - **State inference rule:** after all PlanItems are restored, for each
-  non-adapted compound: if any restored PlanItem has `parentCompoundId`
-  matching this compound's id and status ≠ PENDING, set compound state
-  to RUNNING. This is deterministic, avoids multi-cycle re-activation
-  delays for nested compounds, and correctly handles event-triggered
-  entry conditions that cannot re-fire
+  non-adapted compound: iterate `compound.scopedBindings().keySet()` and
+  look up each binding name in `latestByBinding`. If any matching
+  PlanItem has status ≠ PENDING, set compound state to RUNNING.
+
+  This uses `scopedBindings` (available on `PlanItemDefinition.Compound`
+  after `registerDefinition()`) rather than `PlanItemRecord.parentCompoundId`,
+  because `parentCompoundId` is never populated by any production caller
+  of `PlanItemSaveRequest` — all 8 callers pass `null`. The
+  `parent_compound_id` column is still added to `PlanItemEntity` (§2)
+  for data completeness, but the inference rule must not depend on it.
+
+  The rule is deterministic, avoids multi-cycle re-activation delays
+  for nested compounds, and correctly handles event-triggered entry
+  conditions that cannot re-fire
 
 **Children index:** Rebuilt automatically by `registerDefinition()` which
 walks the compound's children. For adapted compounds, the `children` JSON
@@ -394,6 +403,8 @@ emerges, reconstruction can be added at that point.
    - A worker completion after restart reaches the right compound
    - A judgment completion after restart applies output mapping (SURF-F7)
    - Adaptation generation prevents stale adaptation events
+   - A subcase completion after restart marks parent PlanItem COMPLETED
+   - A subcase failure after restart marks parent PlanItem FAULTED
 
 2. **Property: hydration idempotency.** Hydrating a case that's already
    in memory returns the existing entry (putIfAbsent semantics). No
