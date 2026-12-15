@@ -19,8 +19,8 @@ import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.internal.model.PlanItemType;
-import io.casehub.engine.common.spi.CrossTenantPlanItemStore;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.CrossTenantPlanModelStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
@@ -33,13 +33,13 @@ import java.util.UUID;
 @Alternative
 @Priority(2)
 @ApplicationScoped
-public class JpaPlanItemStore implements PlanItemStore, CrossTenantPlanItemStore {
+public class JpaPlanModelStore implements PlanModelStore, CrossTenantPlanModelStore {
 
   private final EntityManager em;
   private final TenantContextManager tcm;
 
   @Inject
-  JpaPlanItemStore(EntityManager em, TenantContextManager tcm) {
+  JpaPlanModelStore(EntityManager em, TenantContextManager tcm) {
     this.em = em;
     this.tcm = tcm;
   }
@@ -190,7 +190,10 @@ public class JpaPlanItemStore implements PlanItemStore, CrossTenantPlanItemStore
         e.lifecycleScope,
         parseJsonNode(e.activationContext),
         null,
-        e.capabilityName);
+        e.capabilityName,
+        false,
+        null,
+        0);
   }
 
   private static com.fasterxml.jackson.databind.JsonNode parseJsonNode(String json) {

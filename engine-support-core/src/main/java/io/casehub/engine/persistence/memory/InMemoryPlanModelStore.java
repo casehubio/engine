@@ -18,19 +18,19 @@ package io.casehub.engine.persistence.memory;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
-import io.casehub.engine.common.spi.CrossTenantPlanItemStore;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.CrossTenantPlanModelStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
- * In-memory {@link PlanItemStore} for use in engine unit tests. Activated via {@code
+ * In-memory {@link PlanModelStore} for use in engine unit tests. Activated via {@code
  * quarkus.arc.selected-alternatives} — never active in production.
  */
-public class InMemoryPlanItemStore
-    implements PlanItemStore, CrossTenantPlanItemStore, io.casehub.engine.common.spi.Resettable {
+public class InMemoryPlanModelStore
+    implements PlanModelStore, CrossTenantPlanModelStore, io.casehub.engine.common.spi.Resettable {
 
   private final ConcurrentHashMap<String, PlanItemRecord> records = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>
@@ -68,7 +68,10 @@ public class InMemoryPlanItemStore
             request.lifecycleScope(),
             request.activationContext(),
             null,
-            request.capabilityName()));
+            request.capabilityName(),
+            request.compensation(),
+            request.compensatesItemId(),
+            request.priority()));
   }
 
   @Override
@@ -98,14 +101,17 @@ public class InMemoryPlanItemStore
                 r.lifecycleScope(),
                 r.activationContext(),
                 r.variantId(),
-                r.capabilityName()));
+                r.capabilityName(),
+                r.compensation(),
+                r.compensatesItemId(),
+                r.priority()));
   }
 
   @Override
   public List<PlanItemRecord> findByCaseId(UUID caseId, String tenancyId) {
     return records.values().stream()
         .filter(r -> caseId.equals(r.caseId()) && tenancyId.equals(r.tenancyId()))
-        .map(InMemoryPlanItemStore::copyRecord)
+        .map(InMemoryPlanModelStore::copyRecord)
         .collect(Collectors.toList());
   }
 
@@ -117,7 +123,7 @@ public class InMemoryPlanItemStore
                 caseId.equals(r.caseId())
                     && tenancyId.equals(r.tenancyId())
                     && r.status() == TaskStatus.DELEGATED)
-        .map(InMemoryPlanItemStore::copyRecord)
+        .map(InMemoryPlanModelStore::copyRecord)
         .collect(Collectors.toList());
   }
 
@@ -132,7 +138,7 @@ public class InMemoryPlanItemStore
   public List<PlanItemRecord> findDelegatedCrossTenant(UUID caseId) {
     return records.values().stream()
         .filter(r -> caseId.equals(r.caseId()) && r.status() == TaskStatus.DELEGATED)
-        .map(InMemoryPlanItemStore::copyRecord)
+        .map(InMemoryPlanModelStore::copyRecord)
         .collect(Collectors.toList());
   }
 
@@ -140,7 +146,7 @@ public class InMemoryPlanItemStore
   public List<PlanItemRecord> findAllDelegated() {
     return records.values().stream()
         .filter(r -> r.status() == TaskStatus.DELEGATED)
-        .map(InMemoryPlanItemStore::copyRecord)
+        .map(InMemoryPlanModelStore::copyRecord)
         .collect(Collectors.toList());
   }
 
@@ -168,7 +174,10 @@ public class InMemoryPlanItemStore
         r.lifecycleScope(),
         r.activationContext().deepCopy(),
         r.variantId(),
-        r.capabilityName());
+        r.capabilityName(),
+        r.compensation(),
+        r.compensatesItemId(),
+        r.priority());
   }
 
   @Override

@@ -32,7 +32,7 @@ import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.scheduler.WorkerExecutionManager;
 import io.casehub.qhorus.api.watchdog.AgentStaleContext;
@@ -61,7 +61,7 @@ class WatchdogRecoveryBridgeTest {
   @Mock EventBus eventBus;
   @Mock CaseInstanceCache caseInstanceCache;
   @Mock CaseDefinitionRegistry definitionRegistry;
-  @Mock PlanItemStore planItemStore;
+  @Mock PlanModelStore planModelStore;
   @Mock WorkerExecutionManager executionManager;
   @InjectMocks WatchdogRecoveryBridge bridge;
 
@@ -87,7 +87,7 @@ class WatchdogRecoveryBridgeTest {
   @Test
   void agentStale_publishes_synthetic_expired() {
     when(executionManager.getActiveCaseIds("worker-1")).thenReturn(List.of(caseId));
-    when(planItemStore.findByCaseId(caseId, "tenant-1"))
+    when(planModelStore.findByCaseId(caseId, "tenant-1"))
         .thenReturn(List.of(planItem("worker-1", TaskStatus.RUNNING)));
 
     var event =
@@ -109,7 +109,7 @@ class WatchdogRecoveryBridgeTest {
   @Test
   void loopDetected_resolves_via_executionManager_when_caseId_null() {
     when(executionManager.getActiveCaseIds("looping-agent")).thenReturn(List.of(caseId));
-    when(planItemStore.findByCaseId(caseId, "tenant-1"))
+    when(planModelStore.findByCaseId(caseId, "tenant-1"))
         .thenReturn(List.of(planItem("looping-agent", TaskStatus.RUNNING)));
 
     var event =
@@ -157,7 +157,7 @@ class WatchdogRecoveryBridgeTest {
     when(definitionRegistry.getCaseDefinition(metaModel)).thenReturn(definition);
 
     when(executionManager.getActiveCaseIds("worker-1")).thenReturn(List.of(caseId));
-    when(planItemStore.findByCaseId(caseId, "tenant-1"))
+    when(planModelStore.findByCaseId(caseId, "tenant-1"))
         .thenReturn(List.of(planItem("worker-1", TaskStatus.RUNNING)));
 
     var event =
@@ -177,7 +177,7 @@ class WatchdogRecoveryBridgeTest {
   @Test
   void terminal_planItem_skipped() {
     when(executionManager.getActiveCaseIds("worker-1")).thenReturn(List.of(caseId));
-    when(planItemStore.findByCaseId(caseId, "tenant-1"))
+    when(planModelStore.findByCaseId(caseId, "tenant-1"))
         .thenReturn(List.of(planItem("worker-1", TaskStatus.COMPLETED)));
 
     var event =
@@ -197,7 +197,7 @@ class WatchdogRecoveryBridgeTest {
   @Test
   void no_matching_planItem_skips_silently() {
     when(executionManager.getActiveCaseIds("unknown-worker")).thenReturn(List.of(caseId));
-    when(planItemStore.findByCaseId(caseId, "tenant-1"))
+    when(planModelStore.findByCaseId(caseId, "tenant-1"))
         .thenReturn(List.of(planItem("other-worker", TaskStatus.RUNNING)));
 
     var event =

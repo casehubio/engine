@@ -24,8 +24,8 @@ import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
-import io.casehub.engine.persistence.memory.InMemoryPlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
+import io.casehub.engine.persistence.memory.InMemoryPlanModelStore;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.engine.runtime.context.CaseContextImpl;
 import io.casehub.engine.runtime.quarkus.VertxEventDispatcher;
@@ -50,8 +50,9 @@ class HumanTaskRecoveryServiceTest {
 
   @Inject HumanTaskRecoveryService recoveryService;
   @Inject BlackboardRegistry registry;
-  @Inject PlanItemStore planItemStore;
-  @Inject WorkItemStore workItemStore;
+  @Inject
+          PlanModelStore     planModelStore;
+  @Inject WorkItemStore      workItemStore;
   @Inject CaseInstanceRepository caseInstanceRepository;
   @Inject VertxEventDispatcher eventDispatcher;
 
@@ -61,7 +62,7 @@ class HumanTaskRecoveryServiceTest {
 
   @BeforeEach
   void setUp() {
-    if (planItemStore instanceof InMemoryPlanItemStore mem) {
+    if (planModelStore instanceof InMemoryPlanModelStore mem) {
       mem.clear();
     }
     if (workItemStore instanceof InMemoryWorkItemStore mem) {
@@ -71,7 +72,7 @@ class HumanTaskRecoveryServiceTest {
     planItemId = UUID.randomUUID().toString();
     callerRef = PlanItemRef.encode(caseId, planItemId);
 
-    planItemStore.save(
+    planModelStore.save(
         PlanItemSaveRequest.primitive(
             caseId,
             planItemId,
@@ -96,7 +97,7 @@ class HumanTaskRecoveryServiceTest {
 
   @AfterEach
   void tearDown() {
-    if (planItemStore instanceof InMemoryPlanItemStore mem) {
+    if (planModelStore instanceof InMemoryPlanModelStore mem) {
       mem.clear();
     }
     if (workItemStore instanceof InMemoryWorkItemStore mem) {
@@ -155,11 +156,11 @@ class HumanTaskRecoveryServiceTest {
   }
 
   private TaskStatus lookupStatus() {
-    return planItemStore.findByCaseId(caseId, "test-tenant").stream()
-        .filter(r -> r.planItemId().equals(planItemId))
-        .findFirst()
-        .map(io.casehub.engine.common.internal.model.PlanItemRecord::status)
-        .orElseThrow();
+    return planModelStore.findByCaseId(caseId, "test-tenant").stream()
+                         .filter(r -> r.planItemId().equals(planItemId))
+                         .findFirst()
+                         .map(io.casehub.engine.common.internal.model.PlanItemRecord::status)
+                         .orElseThrow();
   }
 
   private WorkItem createWorkItem(String ref, WorkItemStatus status) {

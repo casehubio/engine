@@ -27,7 +27,7 @@ import io.casehub.eidos.api.VocabularyRegistry;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.worker.api.WorkerOutcome;
 import java.util.List;
 import java.util.Optional;
@@ -41,13 +41,13 @@ public class BehavioralComplianceRecorder {
 
   private final Optional<BehavioralSignalStore> signalStore;
   private final CaseDefinitionRegistry registry;
-  private final Optional<PlanItemStore> planItemStore;
+  private final Optional<PlanModelStore> planItemStore;
   private final VocabularyRegistry vocabularyRegistry;
 
   public BehavioralComplianceRecorder(
       Optional<BehavioralSignalStore> signalStore,
       CaseDefinitionRegistry registry,
-      Optional<PlanItemStore> planItemStore,
+      Optional<PlanModelStore> planItemStore,
       VocabularyRegistry vocabularyRegistry) {
     this.signalStore = signalStore;
     this.registry = registry;

@@ -21,7 +21,7 @@ import io.casehub.api.model.HumanTaskTarget;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.spi.HumanTaskScheduleRequest;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.ledger.testing.NoOpLedgerEntryRepository;
@@ -106,8 +106,9 @@ class HumanTaskScheduleHandlerAtomicityTest {
 
   @Inject BlackboardRegistry registry;
   @Inject HumanTaskScheduleHandler handler;
-  @Inject WorkItemStore workItemStore;
-  @Inject PlanItemStore planItemStore;
+  @Inject WorkItemStore  workItemStore;
+  @Inject
+          PlanModelStore planModelStore;
 
   private UUID caseId;
   private PlanItem planItem;
@@ -119,7 +120,7 @@ class HumanTaskScheduleHandlerAtomicityTest {
     FailingWorkItemStore failing = (FailingWorkItemStore) workItemStore;
     failing.clear();
     FailingWorkItemStore.shouldFail.set(false);
-    if (planItemStore instanceof io.casehub.engine.common.spi.Resettable resettable) {
+    if (planModelStore instanceof io.casehub.engine.common.spi.Resettable resettable) {
       resettable.reset();
     }
     caseId = UUID.randomUUID();
@@ -160,7 +161,7 @@ class HumanTaskScheduleHandlerAtomicityTest {
 
       assertThat(planItem.getStatus()).isEqualTo(TaskStatus.PENDING);
       assertThat(workItemStore.scanAll()).isEmpty();
-      List<PlanItemRecord> records = planItemStore.findByCaseId(caseId, "test-tenant");
+      List<PlanItemRecord> records = planModelStore.findByCaseId(caseId, "test-tenant");
       assertThat(records)
           .noneMatch(
               r ->

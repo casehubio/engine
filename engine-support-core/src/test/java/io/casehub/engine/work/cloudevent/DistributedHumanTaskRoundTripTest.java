@@ -24,7 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.api.model.HumanTaskTarget;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.spi.HumanTaskScheduleRequest;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.completion.GateCompletionApplier;
 import io.casehub.engine.planning.completion.PlanItemCompletionApplier;
 import io.casehub.engine.planning.plan.CasePlanModel;
@@ -52,7 +52,7 @@ class DistributedHumanTaskRoundTripTest {
   @Test
   void outbound_create_then_inbound_completed_round_trip() throws Exception {
     BlackboardRegistry registry = mock(BlackboardRegistry.class);
-    PlanItemStore planItemStore = mock(PlanItemStore.class);
+    PlanModelStore planModelStore = mock(PlanModelStore.class);
     PlanItemCompletionApplier planItemApplier = mock(PlanItemCompletionApplier.class);
     GateCompletionApplier gateApplier = mock(GateCompletionApplier.class);
 
@@ -67,7 +67,7 @@ class DistributedHumanTaskRoundTripTest {
 
     // --- Outbound: emit CREATE CloudEvent ---
     CloudEventHumanTaskScheduler scheduler =
-        new CloudEventHumanTaskScheduler(registry, planItemStore, emittedEvents::add);
+        new CloudEventHumanTaskScheduler(registry, planModelStore, emittedEvents::add);
 
     HumanTaskTarget target =
         HumanTaskTarget.inline().title("Review document").outcomes(Set.of("approve")).build();

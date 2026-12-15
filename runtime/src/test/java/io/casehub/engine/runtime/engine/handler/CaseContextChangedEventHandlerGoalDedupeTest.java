@@ -36,6 +36,7 @@ import io.casehub.engine.common.internal.jq.JQEvaluator;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.platform.api.expression.ExpressionEvaluator;
 import java.util.ArrayList;
 import java.util.List;
@@ -94,7 +95,7 @@ class CaseContextChangedEventHandlerGoalDedupeTest {
             mock(io.casehub.engine.common.internal.worker.scope.ScopedWorkerRegistry.class),
             mock(io.casehub.engine.runtime.routing.SelectionContextStore.class),
             mock(io.casehub.api.spi.DispatchBudget.class),
-            mock(io.casehub.engine.common.spi.PlanItemStore.class),
+            mock(PlanModelStore.class),
             e -> {},
             java.util.Optional.empty(),
             mock(io.casehub.engine.common.internal.observation.ObservationRegistry.class),

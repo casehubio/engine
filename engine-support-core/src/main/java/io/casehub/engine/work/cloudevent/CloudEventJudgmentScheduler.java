@@ -29,7 +29,7 @@ import io.casehub.engine.common.spi.JudgmentPayload;
 import io.casehub.engine.common.spi.JudgmentRequest;
 import io.casehub.engine.common.spi.JudgmentScheduleRequest;
 import io.casehub.engine.common.spi.JudgmentScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.work.api.WorkCloudEventTypes;
@@ -59,15 +59,15 @@ public class CloudEventJudgmentScheduler implements JudgmentScheduler {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private final BlackboardRegistry registry;
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final Consumer<CloudEvent> cloudEventConsumer;
 
   public CloudEventJudgmentScheduler(
       BlackboardRegistry registry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       Consumer<CloudEvent> cloudEventConsumer) {
     this.registry = registry;
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.cloudEventConsumer = cloudEventConsumer;
   }
 
@@ -210,7 +210,7 @@ public class CloudEventJudgmentScheduler implements JudgmentScheduler {
             .withExtension(WorkCloudEventTypes.EXT_TENANCY_ID, request.tenancyId())
             .build();
 
-    planItemStore.save(
+    planModelStore.save(
         PlanItemSaveRequest.primitive(
             request.caseId(),
             item.id(),

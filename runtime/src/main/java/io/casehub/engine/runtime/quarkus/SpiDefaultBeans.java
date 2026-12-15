@@ -48,7 +48,7 @@ import io.casehub.engine.common.internal.observation.ObservationRegistry;
 import io.casehub.engine.common.internal.signal.SignalRegistry;
 import io.casehub.engine.common.spi.GoalDecomposer;
 import io.casehub.engine.common.spi.PlanAdaptationEvaluator;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.recovery.CompoundLockRegistry;
 import io.casehub.engine.common.spi.recovery.RecoveryCoordinator;
 import io.casehub.engine.common.spi.scheduler.WorkerExecutionRoutingStrategy;
@@ -75,7 +75,7 @@ import io.casehub.engine.runtime.worker.NoOpCaseChannelProvider;
 import io.casehub.engine.runtime.worker.NoOpDispatchBudget;
 import io.casehub.engine.runtime.worker.NoOpGoalDecomposer;
 import io.casehub.engine.runtime.worker.NoOpPlanAdaptationEvaluator;
-import io.casehub.engine.runtime.worker.NoOpPlanItemStore;
+import io.casehub.engine.runtime.worker.NoOpPlanModelStore;
 import io.casehub.engine.runtime.worker.NoOpRecoveryCoordinator;
 import io.casehub.engine.runtime.worker.NoOpVocabularyRegistry;
 import io.casehub.engine.runtime.worker.NoOpWorkerProvisioner;
@@ -252,8 +252,8 @@ public class SpiDefaultBeans {
   @Produces
   @DefaultBean
   @ApplicationScoped
-  PlanItemStore noOpPlanItemStore() {
-    return new NoOpPlanItemStore();
+  PlanModelStore noOpPlanItemStore() {
+    return new NoOpPlanModelStore();
   }
 
   @Produces

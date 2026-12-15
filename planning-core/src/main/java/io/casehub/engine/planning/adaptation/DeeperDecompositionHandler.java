@@ -35,7 +35,7 @@ import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.plan.DagPlan;
 import io.casehub.engine.plan.DecompositionStrategy;
 import io.casehub.engine.plan.TaskNode;
@@ -64,19 +64,19 @@ public class DeeperDecompositionHandler {
 
   private final StrategyResolver strategyResolver;
   private final CaseDefinitionRegistry caseDefinitionRegistry;
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final EventLogRepository eventLogRepository;
   private final Optional<CbrRetrievalService> cbrRetrievalServiceInstance;
 
   public DeeperDecompositionHandler(
       StrategyResolver strategyResolver,
       CaseDefinitionRegistry caseDefinitionRegistry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       EventLogRepository eventLogRepository,
       Optional<CbrRetrievalService> cbrRetrievalServiceInstance) {
     this.strategyResolver = strategyResolver;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.eventLogRepository = eventLogRepository;
     this.cbrRetrievalServiceInstance = cbrRetrievalServiceInstance;
   }
@@ -221,7 +221,7 @@ public class DeeperDecompositionHandler {
           }
         }
       }
-      planItemStore.save(
+      planModelStore.save(
           new PlanItemSaveRequest(
               instance.getUuid(),
               resolved.stepId(),
@@ -242,7 +242,10 @@ public class DeeperDecompositionHandler {
               null,
               null,
               null,
-              capName),
+              capName,
+              false,
+              null,
+              0),
           instance.tenancyId);
 
       var planItem =

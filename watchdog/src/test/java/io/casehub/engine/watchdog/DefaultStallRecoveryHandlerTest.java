@@ -50,7 +50,7 @@ import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.JudgmentRequest;
 import io.casehub.engine.common.spi.JudgmentScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.qhorus.api.watchdog.WatchdogConditionType;
 import jakarta.enterprise.inject.Instance;
@@ -68,8 +68,8 @@ class DefaultStallRecoveryHandlerTest {
   private CaseInstanceCache caseInstanceCache;
   private CaseDefinitionRegistry definitionRegistry;
   private EventLogRepository eventLogRepository;
-  private EventDispatcher eventDispatcher;
-  private PlanItemStore planItemStore;
+  private EventDispatcher   eventDispatcher;
+  private PlanModelStore    planModelStore;
   private JudgmentScheduler judgmentScheduler;
 
   private CaseInstance instance;
@@ -87,18 +87,18 @@ class DefaultStallRecoveryHandlerTest {
     caseInstanceCache = mock(CaseInstanceCache.class);
     definitionRegistry = mock(CaseDefinitionRegistry.class);
     eventLogRepository = mock(EventLogRepository.class);
-    eventDispatcher = mock(EventDispatcher.class);
-    planItemStore = mock(PlanItemStore.class);
-    judgmentScheduler = mock(JudgmentScheduler.class);
+      eventDispatcher   = mock(EventDispatcher.class);
+      planModelStore    = mock(PlanModelStore.class);
+      judgmentScheduler = mock(JudgmentScheduler.class);
 
     handler.caseInstanceCache = caseInstanceCache;
     handler.definitionRegistry = definitionRegistry;
     handler.eventLogRepository = eventLogRepository;
     handler.eventDispatcher = eventDispatcher;
 
-    Instance<PlanItemStore> piInstance = mock(Instance.class);
+    Instance<PlanModelStore> piInstance = mock(Instance.class);
     when(piInstance.isResolvable()).thenReturn(true);
-    when(piInstance.get()).thenReturn(planItemStore);
+    when(piInstance.get()).thenReturn(planModelStore);
     handler.planItemStore = piInstance;
 
     Instance<JudgmentScheduler> jsInstance = mock(Instance.class);
@@ -245,14 +245,14 @@ class DefaultStallRecoveryHandlerTest {
             "desc",
             "agent-1",
             null);
-    when(planItemStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(running));
+    when(planModelStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(running));
 
     boolean result =
         handler.handleStall(
             ctx(WatchdogConditionType.LOOP_DETECTED, List.of("agent-1"), "review", "pi-1"));
 
     assertTrue(result);
-    verify(planItemStore).updateStatus("pi-1", TaskStatus.CANCELLED, tenancyId);
+    verify(planModelStore).updateStatus("pi-1", TaskStatus.CANCELLED, tenancyId);
     verify(eventDispatcher).dispatch(any(WorkerOutcomeResolvedEvent.class));
   }
 
@@ -272,14 +272,14 @@ class DefaultStallRecoveryHandlerTest {
             "desc",
             "agent-1",
             null);
-    when(planItemStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(completed));
+    when(planModelStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(completed));
 
     boolean result =
         handler.handleStall(
             ctx(WatchdogConditionType.LOOP_DETECTED, List.of("agent-1"), "review", "pi-1"));
 
     assertFalse(result);
-    verify(planItemStore, never()).updateStatus(anyString(), any(TaskStatus.class), anyString());
+    verify(planModelStore, never()).updateStatus(anyString(), any(TaskStatus.class), anyString());
   }
 
   @Test
@@ -290,7 +290,7 @@ class DefaultStallRecoveryHandlerTest {
         handler.handleStall(ctx(WatchdogConditionType.BARRIER_STUCK, List.of(), null, null));
 
     assertTrue(result);
-    verify(planItemStore, never()).updateStatus(anyString(), any(TaskStatus.class), anyString());
+    verify(planModelStore, never()).updateStatus(anyString(), any(TaskStatus.class), anyString());
   }
 
   // --- EXPIRE ---
@@ -311,7 +311,7 @@ class DefaultStallRecoveryHandlerTest {
             "desc",
             "agent-1",
             null);
-    when(planItemStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(running));
+    when(planModelStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(running));
 
     boolean result =
         handler.handleStall(
@@ -337,7 +337,7 @@ class DefaultStallRecoveryHandlerTest {
             "desc",
             "agent-1",
             null);
-    when(planItemStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(faulted));
+    when(planModelStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(faulted));
 
     boolean result =
         handler.handleStall(

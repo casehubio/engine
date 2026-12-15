@@ -40,6 +40,7 @@ import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.GoalDecomposer;
 import io.casehub.engine.common.spi.PlanAdaptationEvaluator;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.recovery.CompoundLockRegistry;
 import io.casehub.engine.common.spi.recovery.RecoveryContext;
@@ -82,8 +83,7 @@ class DefaultRecoveryCoordinatorTriageTest {
     when(triageInstance.get()).thenReturn(triageHandler);
 
     @SuppressWarnings("unchecked")
-    Instance<io.casehub.engine.common.spi.PlanItemStore> planItemStoreInstance =
-        mock(Instance.class);
+    Instance<PlanModelStore> planItemStoreInstance = mock(Instance.class);
     when(planItemStoreInstance.isResolvable()).thenReturn(false);
 
     coordinator =

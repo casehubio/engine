@@ -13,19 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.casehub.engine.common.spi;
+package io.casehub.engine.common.internal.model;
 
-import io.casehub.engine.common.internal.model.PlanItemRecord;
-import java.util.List;
 import java.util.UUID;
 
-/**
- * Cross-tenant PlanItem access for system-level services (recovery, scheduling, bridges) that
- * operate without tenant principal.
- */
-public interface CrossTenantPlanItemStore {
-
-  List<PlanItemRecord> findDelegatedCrossTenant(UUID caseId);
-
-  List<PlanItemRecord> findAllDelegated();
-}
+public record PlanModelStateSaveRequest(
+    UUID caseId,
+    String focus,
+    String focusRationale,
+    String resourceBudget,
+    String requiresThresholdTriggered,
+    boolean configured,
+    String tenancyId) {}

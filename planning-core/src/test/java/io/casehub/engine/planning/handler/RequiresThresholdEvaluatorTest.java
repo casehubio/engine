@@ -29,7 +29,7 @@ import io.casehub.api.model.OnThresholdReached;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
@@ -60,7 +60,7 @@ class RequiresThresholdEvaluatorTest {
     when(registry.get(caseId)).thenReturn(java.util.Optional.of(plan));
     var transitionService =
         new PlanItemTransitionService(
-            mock(PlanItemStore.class),
+            mock(PlanModelStore.class),
             mock(EventDispatcher.class),
             firedEvents::add,
             compoundEvaluator,

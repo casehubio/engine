@@ -40,6 +40,7 @@ import io.casehub.eidos.api.CapabilityHealth;
 import io.casehub.engine.common.internal.event.CaseContextChangedEvent;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.runtime.context.WritableLayerImpl;
 import io.casehub.engine.runtime.routing.AgentCandidateFactory;
 import io.casehub.engine.runtime.routing.CbrRetrievalService;
@@ -123,7 +124,7 @@ class CaseContextChangedEnsembleTest {
             mock(io.casehub.engine.common.internal.worker.scope.ScopedWorkerRegistry.class),
             mock(io.casehub.engine.runtime.routing.SelectionContextStore.class),
             dispatchBudget,
-            mock(io.casehub.engine.common.spi.PlanItemStore.class),
+            mock(PlanModelStore.class),
             mock(java.util.function.Consumer.class),
             Optional.empty(),
             mock(io.casehub.engine.common.internal.observation.ObservationRegistry.class),

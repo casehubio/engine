@@ -35,7 +35,7 @@ import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.plan.DagNode;
 import io.casehub.engine.plan.DagPlan;
 import io.casehub.engine.plan.DecompositionStrategy;
@@ -64,8 +64,8 @@ class DeeperDecompositionHandlerTest {
   private DeeperDecompositionHandler handler;
   private StrategyResolver strategyResolver;
   private CaseDefinitionRegistry caseDefinitionRegistry;
-  private PlanItemStore planItemStore;
-  private EventLogRepository eventLogRepository;
+  private PlanModelStore         planModelStore;
+  private EventLogRepository     eventLogRepository;
   private CaseDefinition definition;
   private DecompositionStrategy<JsonNode> decompositionStrategy;
 
@@ -73,9 +73,9 @@ class DeeperDecompositionHandlerTest {
   @SuppressWarnings("unchecked")
   void setUp() {
     strategyResolver = mock(StrategyResolver.class);
-    caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
-    planItemStore = mock(PlanItemStore.class);
-    eventLogRepository = mock(EventLogRepository.class);
+      caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
+      planModelStore         = mock(PlanModelStore.class);
+      eventLogRepository     = mock(EventLogRepository.class);
     definition = mock(CaseDefinition.class);
     decompositionStrategy = mock(DecompositionStrategy.class);
 
@@ -83,7 +83,7 @@ class DeeperDecompositionHandlerTest {
         new DeeperDecompositionHandler(
             strategyResolver,
             caseDefinitionRegistry,
-            planItemStore,
+            planModelStore,
             eventLogRepository,
             Optional.empty());
   }

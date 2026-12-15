@@ -33,7 +33,7 @@ import io.casehub.engine.common.internal.jq.JQEvaluator;
 import io.casehub.engine.common.internal.jq.ValidationResult;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.event.PlanItemObsoleteEvent;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.PlanItem;
@@ -64,7 +64,7 @@ public class PlanItemCompletionApplier {
   private final io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver;
   private final Event<PlanItemStateChangedEvent> planItemStateChangedEvents;
   private final Event<PlanItemObsoleteEvent> planItemObsoleteEvents;
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore               planModelStore;
 
   @Inject
   public PlanItemCompletionApplier(
@@ -76,16 +76,16 @@ public class PlanItemCompletionApplier {
       io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver,
       Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
       Event<PlanItemObsoleteEvent> planItemObsoleteEvents,
-      PlanItemStore planItemStore) {
-    this.registry = registry;
-    this.caseDefinitionRegistry = caseDefinitionRegistry;
-    this.caseInstanceLoader = caseInstanceLoader;
-    this.eventDispatcher = eventDispatcher;
-    this.jqEvaluator = jqEvaluator;
-    this.bridgeResolver = bridgeResolver;
-    this.planItemStateChangedEvents = planItemStateChangedEvents;
-    this.planItemObsoleteEvents = planItemObsoleteEvents;
-    this.planItemStore = planItemStore;
+      PlanModelStore planModelStore) {
+      this.registry                   = registry;
+      this.caseDefinitionRegistry     = caseDefinitionRegistry;
+      this.caseInstanceLoader         = caseInstanceLoader;
+      this.eventDispatcher            = eventDispatcher;
+      this.jqEvaluator                = jqEvaluator;
+      this.bridgeResolver             = bridgeResolver;
+      this.planItemStateChangedEvents = planItemStateChangedEvents;
+      this.planItemObsoleteEvents     = planItemObsoleteEvents;
+      this.planModelStore             = planModelStore;
   }
 
   @Transactional
@@ -140,7 +140,7 @@ public class PlanItemCompletionApplier {
     if (!applyStatus(item, status)) {
       return CompletionResult.ALREADY_TERMINAL;
     }
-    planItemStore.updateStatus(planItemId, item.getStatus(), instance.tenancyId);
+    planModelStore.updateStatus(planItemId, item.getStatus(), instance.tenancyId);
 
     if (status == WorkItemStatus.ESCALATED) {
       writeEscalationSignal(instance, item, ref);

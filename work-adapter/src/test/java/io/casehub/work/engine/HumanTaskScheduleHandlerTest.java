@@ -21,8 +21,8 @@ import io.casehub.api.model.HumanTaskTarget;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.api.spi.routing.RetrievedExperience;
 import io.casehub.engine.common.spi.HumanTaskScheduleRequest;
-import io.casehub.engine.common.spi.PlanItemStore;
-import io.casehub.engine.persistence.memory.InMemoryPlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
+import io.casehub.engine.persistence.memory.InMemoryPlanModelStore;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.platform.api.identity.TenancyConstants;
@@ -61,8 +61,9 @@ class HumanTaskScheduleHandlerTest {
   @Inject BlackboardRegistry registry;
   @Inject WorkItemStore workItemStore;
   @Inject WorkItemTemplateStore templateStore;
-  @Inject PlanItemStore planItemStore;
-  private UUID caseId;
+  @Inject
+          PlanModelStore        planModelStore;
+  private UUID                  caseId;
   private PlanItem planItem;
 
   @BeforeEach
@@ -70,7 +71,7 @@ class HumanTaskScheduleHandlerTest {
     if (workItemStore instanceof InMemoryWorkItemStore mem) {
       mem.clear();
     }
-    if (planItemStore instanceof InMemoryPlanItemStore mem) {
+    if (planModelStore instanceof InMemoryPlanModelStore mem) {
       mem.clear();
     }
     if (templateStore instanceof InMemoryWorkItemTemplateStore mem) {
@@ -128,7 +129,7 @@ class HumanTaskScheduleHandlerTest {
     assertThat(created.status()).isEqualTo(WorkItemStatus.PENDING);
     assertThat(created.title()).isEqualTo("IRB Ethics Review");
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
+    assertThat(planModelStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())
@@ -170,7 +171,7 @@ class HumanTaskScheduleHandlerTest {
     assertThat(created.title()).isEqualTo("IRB Ethics Review Template");
     assertThat(created.assigneeId()).isNull(); // callerRef must not be passed as assigneeIdOverride
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
+    assertThat(planModelStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())
@@ -204,7 +205,7 @@ class HumanTaskScheduleHandlerTest {
     assertThat(created.payload()).contains("trialId").contains("T-99");
     assertThat(created.payload()).contains("\"type\":\"default\"");
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
+    assertThat(planModelStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())
@@ -237,7 +238,7 @@ class HumanTaskScheduleHandlerTest {
     assertThat(created).isNotNull();
     assertThat(created.payload()).isEqualTo("{\"type\":\"loan\"}");
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
+    assertThat(planModelStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())

@@ -70,6 +70,7 @@ import io.casehub.engine.common.internal.routing.SyntheticAgentTaskWorker;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.common.internal.worker.scope.ScopedWorkerRegistry;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.event.CaseContextUpdatedEvent;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
 import io.casehub.engine.common.spi.event.SelectionContext;
@@ -126,7 +127,7 @@ public class CaseContextChangedEventHandler {
   private final ScopedWorkerRegistry scopedWorkerRegistry;
   private final SelectionContextStore selectionContextStore;
   private final io.casehub.api.spi.DispatchBudget dispatchBudget;
-  private final io.casehub.engine.common.spi.PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final Consumer<CaseContextUpdatedEvent> caseContextUpdatedEventConsumer;
   private final Optional<io.casehub.engine.common.spi.JudgmentScheduler> judgmentScheduler;
   private final io.casehub.engine.common.internal.observation.ObservationRegistry
@@ -175,7 +176,7 @@ public class CaseContextChangedEventHandler {
       ScopedWorkerRegistry scopedWorkerRegistry,
       SelectionContextStore selectionContextStore,
       io.casehub.api.spi.DispatchBudget dispatchBudget,
-      io.casehub.engine.common.spi.PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       Consumer<CaseContextUpdatedEvent> caseContextUpdatedEventConsumer,
       Optional<io.casehub.engine.common.spi.JudgmentScheduler> judgmentScheduler,
       io.casehub.engine.common.internal.observation.ObservationRegistry observationRegistry,
@@ -218,7 +219,7 @@ public class CaseContextChangedEventHandler {
     this.scopedWorkerRegistry = scopedWorkerRegistry;
     this.selectionContextStore = selectionContextStore;
     this.dispatchBudget = dispatchBudget;
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.caseContextUpdatedEventConsumer = caseContextUpdatedEventConsumer;
     this.judgmentScheduler = judgmentScheduler;
     this.observationRegistry = observationRegistry;
@@ -505,7 +506,7 @@ public class CaseContextChangedEventHandler {
     int caseBudget = Integer.MAX_VALUE;
     if (definition.getMaxConcurrentDispatches() != null) {
       long active =
-          planItemStore.findByCaseId(caseInstance.getUuid(), caseInstance.tenancyId).stream()
+          planModelStore.findByCaseId(caseInstance.getUuid(), caseInstance.tenancyId).stream()
               .filter(
                   pi -> {
                     var s = pi.status();

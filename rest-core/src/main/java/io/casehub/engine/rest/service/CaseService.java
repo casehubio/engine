@@ -43,7 +43,7 @@ import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.SubCaseGroup;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import io.casehub.engine.common.spi.query.CaseInstanceQuery;
 import io.casehub.platform.api.acl.AccessControlProvider;
@@ -71,7 +71,7 @@ public class CaseService {
   private final CaseHubRuntime runtime;
   private final CaseInstanceRepository instanceRepository;
   private final ExpressionEngineRegistry expressionEngineRegistry;
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final ObjectMapper objectMapper;
   private final SubCaseGroupRepository subCaseGroupRepository;
 
@@ -82,7 +82,7 @@ public class CaseService {
       CaseHubRuntime runtime,
       CaseInstanceRepository instanceRepository,
       ExpressionEngineRegistry expressionEngineRegistry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       ObjectMapper objectMapper,
       SubCaseGroupRepository subCaseGroupRepository) {
     this.accessControlProvider = accessControlProvider;
@@ -91,7 +91,7 @@ public class CaseService {
     this.runtime = runtime;
     this.instanceRepository = instanceRepository;
     this.expressionEngineRegistry = expressionEngineRegistry;
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.objectMapper = objectMapper;
     this.subCaseGroupRepository = subCaseGroupRepository;
   }
@@ -230,7 +230,7 @@ public class CaseService {
   public List<PlanItemView> getPlanItems(UUID caseId, String tenancyId) {
     requireCaseAccess(caseId, AclAction.READ);
     String resolvedTenancyId = tenancyId != null ? tenancyId : currentPrincipal.tenancyId();
-    List<PlanItemRecord> records = planItemStore.findByCaseId(caseId, resolvedTenancyId);
+    List<PlanItemRecord> records = planModelStore.findByCaseId(caseId, resolvedTenancyId);
 
     Map<String, List<UUID>> childMap =
         subCaseGroupRepository.findAllByParentCaseId(caseId, resolvedTenancyId).stream()

@@ -16,9 +16,11 @@
 package io.casehub.engine.planning.registry;
 
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.CrossTenantPlanModelStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
+import io.casehub.engine.planning.store.NoOpPlanModelStore;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,19 +62,17 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
   private final ConcurrentHashMap<UUID, CaseEntry> entries = new ConcurrentHashMap<>();
   private final PlanItemRestorer restorer = new PlanItemRestorer();
 
-  private final PlanItemStore planItemStore;
-  private final io.casehub.engine.common.spi.CrossTenantPlanItemStore crossTenantPlanItemStore;
+  private final PlanModelStore planModelStore;
+  private final CrossTenantPlanModelStore crossTenantPlanModelStore;
 
-  public BlackboardRegistry(PlanItemStore planItemStore) {
-    this.planItemStore = planItemStore;
-    this.crossTenantPlanItemStore =
-        planItemStore instanceof io.casehub.engine.common.spi.CrossTenantPlanItemStore ct
-            ? ct
-            : null;
+  public BlackboardRegistry(PlanModelStore planModelStore) {
+    this.planModelStore = planModelStore;
+    this.crossTenantPlanModelStore =
+        planModelStore instanceof CrossTenantPlanModelStore ct ? ct : null;
   }
 
   public BlackboardRegistry() {
-    this(new io.casehub.engine.planning.store.NoOpPlanItemStore());
+    this(new NoOpPlanModelStore());
   }
 
   /**
@@ -105,9 +105,9 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
       return Optional.of(e.planModel);
     }
 
-    if (planItemStore == null) return Optional.empty();
+    if (planModelStore == null) return Optional.empty();
 
-    List<PlanItemRecord> records = planItemStore.findDelegated(caseId, tenancyId);
+    List<PlanItemRecord> records = planModelStore.findDelegated(caseId, tenancyId);
     if (records.isEmpty()) return Optional.empty();
 
     CaseEntry hydrated = entries.computeIfAbsent(caseId, id -> new CaseEntry(id, tenancyId));
@@ -126,11 +126,11 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
       return Optional.of(e.planModel);
     }
 
-    if (crossTenantPlanItemStore == null) {
+    if (crossTenantPlanModelStore == null) {
       return Optional.empty();
     }
 
-    List<PlanItemRecord> records = crossTenantPlanItemStore.findDelegatedCrossTenant(caseId);
+    List<PlanItemRecord> records = crossTenantPlanModelStore.findDelegatedCrossTenant(caseId);
     if (records.isEmpty()) {
       return Optional.empty();
     }

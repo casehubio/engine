@@ -13,22 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.casehub.engine.persistence.memory;
+package io.casehub.engine.common.internal.model;
 
-import io.casehub.engine.common.spi.PlanItemStore;
-import io.casehub.engine.common.spi.PlanItemStoreContractTest;
+import io.casehub.api.model.TaskStatus;
+import java.util.UUID;
 
-class InMemoryPlanItemStoreContractTest extends PlanItemStoreContractTest {
-
-  private final InMemoryPlanItemStore store = new InMemoryPlanItemStore();
-
-  @Override
-  protected PlanItemStore store() {
-    return store;
-  }
-
-  @Override
-  protected io.casehub.engine.common.spi.CrossTenantPlanItemStore crossTenantStore() {
-    return store;
-  }
-}
+public record CompoundDefinitionRecord(
+    String compoundId,
+    UUID caseId,
+    String name,
+    TaskStatus status,
+    int generation,
+    String parentCompoundId,
+    String completionSemantics,
+    String dispatchMode,
+    String planningStrategy,
+    boolean repeatable,
+    String scopedBindings,
+    String children,
+    String tenancyId) {}

@@ -39,7 +39,7 @@ import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import io.casehub.engine.planning.store.NoOpPlanItemStore;
+import io.casehub.engine.planning.store.NoOpPlanModelStore;
 import io.casehub.engine.runtime.engine.cache.CaseInstanceCacheImpl;
 import io.casehub.engine.runtime.work.PendingWorkRegistry;
 import java.util.Map;
@@ -60,7 +60,7 @@ class SubCaseRecursionDepthTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanItemStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore());
     caseHubRuntime = mock(CaseHubRuntime.class);
     CaseDefinitionRegistry definitionRegistry = mock(CaseDefinitionRegistry.class);
     CaseInstanceRepository instanceRepository = mock(CaseInstanceRepository.class);
@@ -79,7 +79,7 @@ class SubCaseRecursionDepthTest {
 
     var transitionService =
         new io.casehub.engine.planning.handler.PlanItemTransitionService(
-            new io.casehub.engine.planning.store.NoOpPlanItemStore(),
+            new NoOpPlanModelStore(),
             mock(io.casehub.api.spi.event.EventDispatcher.class),
             e -> {},
             new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(

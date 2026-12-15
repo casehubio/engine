@@ -27,8 +27,8 @@ import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemType;
 import io.casehub.engine.common.internal.model.TargetType;
-import io.casehub.engine.common.spi.CrossTenantPlanItemStore;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.CrossTenantPlanModelStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
 import io.casehub.work.api.WorkItemRef;
 import io.casehub.work.api.WorkItemStatus;
@@ -47,21 +47,21 @@ class TerminalCaseWorkItemCancellerTest {
   private static final String TENANCY_ID = "tenant-1";
   private static final String PLAN_ITEM_ID = "pi-001";
 
-  private CrossTenantPlanItemStore crossTenantStore;
-  private PlanItemStore planItemStore;
-  private WorkItemCreator workItemCreator;
+  private CrossTenantPlanModelStore crossTenantStore;
+  private PlanModelStore            planModelStore;
+  private WorkItemCreator          workItemCreator;
   private WorkItemLifecycle workItemLifecycle;
   private TerminalCaseWorkItemCanceller canceller;
 
   @BeforeEach
   void setUp() {
-    crossTenantStore = mock(CrossTenantPlanItemStore.class);
-    planItemStore = mock(PlanItemStore.class);
-    workItemCreator = mock(WorkItemCreator.class);
-    workItemLifecycle = mock(WorkItemLifecycle.class);
-    canceller =
+      crossTenantStore  = mock(CrossTenantPlanModelStore.class);
+      planModelStore    = mock(PlanModelStore.class);
+      workItemCreator   = mock(WorkItemCreator.class);
+      workItemLifecycle = mock(WorkItemLifecycle.class);
+      canceller         =
         new TerminalCaseWorkItemCanceller(
-            crossTenantStore, planItemStore, workItemCreator, workItemLifecycle);
+                crossTenantStore, planModelStore, workItemCreator, workItemLifecycle);
   }
 
   @Test
@@ -80,7 +80,7 @@ class TerminalCaseWorkItemCancellerTest {
     canceller.onCaseLifecycle(event);
 
     verify(workItemLifecycle).cancel(eq(workItemId), eq("casehub-engine"), contains("COMPLETED"));
-    verify(planItemStore).updateStatus(eq(PLAN_ITEM_ID), eq(TaskStatus.CANCELLED), eq(TENANCY_ID));
+    verify(planModelStore).updateStatus(eq(PLAN_ITEM_ID), eq(TaskStatus.CANCELLED), eq(TENANCY_ID));
   }
 
   @Test
@@ -107,7 +107,7 @@ class TerminalCaseWorkItemCancellerTest {
     canceller.onCaseLifecycle(event);
 
     verify(workItemLifecycle, never()).cancel(any(), any(), any());
-    verify(planItemStore).updateStatus(eq(PLAN_ITEM_ID), eq(TaskStatus.CANCELLED), eq(TENANCY_ID));
+    verify(planModelStore).updateStatus(eq(PLAN_ITEM_ID), eq(TaskStatus.CANCELLED), eq(TENANCY_ID));
   }
 
   @Test
@@ -127,7 +127,7 @@ class TerminalCaseWorkItemCancellerTest {
 
     canceller.onCaseLifecycle(event);
 
-    verify(planItemStore).updateStatus(eq("pi-ok"), eq(TaskStatus.CANCELLED), eq(TENANCY_ID));
+    verify(planModelStore).updateStatus(eq("pi-ok"), eq(TaskStatus.CANCELLED), eq(TENANCY_ID));
   }
 
   private PlanItemRecord planItemRecord() {
@@ -157,7 +157,10 @@ class TerminalCaseWorkItemCancellerTest {
         null,
         null,
         null,
-        null);
+        null,
+        false,
+        null,
+        0);
   }
 
   private WorkItemRef workItemRef(UUID id) {

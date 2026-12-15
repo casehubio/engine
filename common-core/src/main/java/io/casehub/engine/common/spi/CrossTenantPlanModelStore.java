@@ -15,29 +15,17 @@
  */
 package io.casehub.engine.common.spi;
 
-import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Blocking SPI for durable PlanItem status persistence.
- *
- * <p>tenancyId is explicit on all methods. Cross-tenant access is on the separate {@link
- * CrossTenantPlanItemStore} interface.
+ * Cross-tenant PlanItem access for system-level services (recovery, scheduling, bridges) that
+ * operate without tenant principal.
  */
-public interface PlanItemStore {
+public interface CrossTenantPlanModelStore {
 
-  void save(PlanItemSaveRequest request, String tenancyId);
+  List<PlanItemRecord> findDelegatedCrossTenant(UUID caseId);
 
-  void updateStatus(String planItemId, TaskStatus status, String tenancyId);
-
-  List<PlanItemRecord> findByCaseId(UUID caseId, String tenancyId);
-
-  List<PlanItemRecord> findDelegated(UUID caseId, String tenancyId);
-
-  default int incrementDispatchAttempts(String planItemId, String tenancyId) {
-    return 0;
-  }
+  List<PlanItemRecord> findAllDelegated();
 }

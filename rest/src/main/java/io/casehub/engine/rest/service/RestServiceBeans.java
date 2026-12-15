@@ -23,7 +23,7 @@ import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.CaseMetaModelRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import io.casehub.engine.common.spi.recovery.ExecutionSnapshotStore;
 import io.casehub.engine.plan.execution.CasePlanModelSnapshotProvider;
@@ -43,8 +43,9 @@ public class RestServiceBeans {
   @Inject CaseHubRuntime runtime;
   @Inject CaseInstanceRepository instanceRepository;
   @Inject ExpressionEngineRegistry expressionEngineRegistry;
-  @Inject PlanItemStore planItemStore;
-  @Inject ObjectMapper objectMapper;
+  @Inject
+          PlanModelStore           planModelStore;
+  @Inject ObjectMapper             objectMapper;
   @Inject CaseMetaModelRepository metaModelRepository;
   @Inject EventLogRepository eventLogRepository;
   @Inject CasePlanModelSnapshotProvider planModelProvider;
@@ -62,7 +63,7 @@ public class RestServiceBeans {
         runtime,
         instanceRepository,
         expressionEngineRegistry,
-        planItemStore,
+        planModelStore,
         objectMapper,
         subCaseGroupRepository);
   }

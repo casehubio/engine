@@ -24,7 +24,7 @@ import io.casehub.api.model.StallRecoveryContext;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.TargetType;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.qhorus.api.watchdog.WatchdogConditionType;
 import jakarta.enterprise.inject.Instance;
 import java.time.Instant;
@@ -36,16 +36,16 @@ import org.junit.jupiter.api.Test;
 class StallRecoveryDispatchHandlerTest {
 
   private StallRecoveryDispatchHandler handler;
-  private PlanItemStore planItemStore;
+  private PlanModelStore               planModelStore;
 
   @SuppressWarnings("unchecked")
   @BeforeEach
   void setUp() {
-    handler = new StallRecoveryDispatchHandler();
-    planItemStore = mock(PlanItemStore.class);
-    Instance<PlanItemStore> instance = mock(Instance.class);
+      handler        = new StallRecoveryDispatchHandler();
+      planModelStore = mock(PlanModelStore.class);
+    Instance<PlanModelStore> instance = mock(Instance.class);
     when(instance.isResolvable()).thenReturn(true);
-    when(instance.get()).thenReturn(planItemStore);
+    when(instance.get()).thenReturn(planModelStore);
     handler.planItemStore = instance;
   }
 
@@ -69,7 +69,7 @@ class StallRecoveryDispatchHandlerTest {
             "agent-1",
             null);
 
-    when(planItemStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(match));
+    when(planModelStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(match));
 
     StallRecoveryContext ctx =
         new StallRecoveryContext(
@@ -122,7 +122,7 @@ class StallRecoveryDispatchHandlerTest {
             "agent-1",
             null);
 
-    when(planItemStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(old, recent));
+    when(planModelStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(old, recent));
 
     StallRecoveryContext ctx =
         new StallRecoveryContext(
@@ -161,7 +161,7 @@ class StallRecoveryDispatchHandlerTest {
             "agent-1",
             null);
 
-    when(planItemStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(completed));
+    when(planModelStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(completed));
 
     StallRecoveryContext ctx =
         new StallRecoveryContext(
@@ -219,7 +219,7 @@ class StallRecoveryDispatchHandlerTest {
             "agent-2",
             null);
 
-    when(planItemStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(running));
+    when(planModelStore.findByCaseId(caseId, tenancyId)).thenReturn(List.of(running));
 
     StallRecoveryContext ctx =
         new StallRecoveryContext(
@@ -240,7 +240,7 @@ class StallRecoveryDispatchHandlerTest {
   @SuppressWarnings("unchecked")
   @Test
   void returnsUnresolvedWhenPlanItemStoreNotAvailable() {
-    Instance<PlanItemStore> absent = mock(Instance.class);
+    Instance<PlanModelStore> absent = mock(Instance.class);
     when(absent.isResolvable()).thenReturn(false);
     handler.planItemStore = absent;
 

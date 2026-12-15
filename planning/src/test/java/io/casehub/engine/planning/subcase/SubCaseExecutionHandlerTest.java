@@ -40,7 +40,7 @@ import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import io.casehub.engine.planning.store.NoOpPlanItemStore;
+import io.casehub.engine.planning.store.NoOpPlanModelStore;
 import io.casehub.engine.runtime.engine.cache.CaseInstanceCacheImpl;
 import io.casehub.engine.runtime.work.CaseResumptionService;
 import io.casehub.engine.runtime.work.PendingWorkRegistry;
@@ -68,7 +68,7 @@ class SubCaseExecutionHandlerTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanItemStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore());
     caseHubRuntime = mock(CaseHubRuntime.class);
     CaseDefinitionRegistry definitionRegistry = mock(CaseDefinitionRegistry.class);
     CaseInstanceRepository instanceRepository = mock(CaseInstanceRepository.class);
@@ -91,7 +91,7 @@ class SubCaseExecutionHandlerTest {
 
     var transitionService =
         new io.casehub.engine.planning.handler.PlanItemTransitionService(
-            new io.casehub.engine.planning.store.NoOpPlanItemStore(),
+            new NoOpPlanModelStore(),
             mock(io.casehub.api.spi.event.EventDispatcher.class),
             e -> {},
             new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(
@@ -256,7 +256,7 @@ class SubCaseExecutionHandlerTest {
 
   @Test
   void no_case_definition_marks_plan_item_faulted() {
-    BlackboardRegistry freshRegistry = new BlackboardRegistry(new NoOpPlanItemStore());
+    BlackboardRegistry freshRegistry = new BlackboardRegistry(new NoOpPlanModelStore());
     DefaultCasePlanModel freshPlan =
         (DefaultCasePlanModel) freshRegistry.getOrCreate(parentCaseId, "test-tenant");
     PlanItem item = PlanItem.create("spawn-child", ExecutorRef.of("unknown"), 0);
@@ -267,7 +267,7 @@ class SubCaseExecutionHandlerTest {
     when(nullDefRegistry.getCaseDefinition(any())).thenReturn(null);
     var nullDefTransitionService =
         new io.casehub.engine.planning.handler.PlanItemTransitionService(
-            new io.casehub.engine.planning.store.NoOpPlanItemStore(),
+            new NoOpPlanModelStore(),
             mock(io.casehub.api.spi.event.EventDispatcher.class),
             e -> {},
             new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(

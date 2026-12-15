@@ -23,7 +23,7 @@ import io.casehub.engine.common.internal.event.WorkflowExecutionCompleted;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.scheduler.WorkerExecutionManager;
 import io.casehub.qhorus.api.watchdog.AgentStaleContext;
@@ -64,7 +64,7 @@ public class WatchdogRecoveryBridge {
   @Inject EventBus eventBus;
   @Inject CaseInstanceCache caseInstanceCache;
   @Inject CaseDefinitionRegistry definitionRegistry;
-  @Inject PlanItemStore planItemStore;
+  @Inject PlanModelStore planModelStore;
   @Inject WorkerExecutionManager executionManager;
   @Inject jakarta.enterprise.inject.Instance<io.casehub.api.engine.CaseHubRuntime> caseHubRuntime;
 
@@ -118,7 +118,7 @@ public class WatchdogRecoveryBridge {
       return;
     }
 
-    List<PlanItemRecord> planItems = planItemStore.findByCaseId(caseId, instance.tenancyId);
+    List<PlanItemRecord> planItems = planModelStore.findByCaseId(caseId, instance.tenancyId);
 
     for (String agentId : agentIds) {
       for (PlanItemRecord pi : planItems) {

@@ -41,6 +41,7 @@ import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
 import io.casehub.engine.common.spi.recovery.RecoveryCoordinator;
@@ -586,7 +587,7 @@ public class RuntimeBeans {
   io.casehub.engine.runtime.routing.BehavioralComplianceRecorder behavioralComplianceRecorder(
       Instance<io.casehub.eidos.api.BehavioralSignalStore> signalStore,
       CaseDefinitionRegistry caseDefinitionRegistry,
-      Instance<io.casehub.engine.common.spi.PlanItemStore> planItemStore,
+      Instance<PlanModelStore> planItemStore,
       io.casehub.eidos.api.VocabularyRegistry vocabularyRegistry) {
     return new io.casehub.engine.runtime.routing.BehavioralComplianceRecorder(
         signalStore.isResolvable()
@@ -925,7 +926,7 @@ public class RuntimeBeans {
           io.casehub.engine.common.internal.worker.scope.ScopedWorkerRegistry scopedWorkerRegistry,
           io.casehub.engine.runtime.routing.SelectionContextStore selectionContextStore,
           io.casehub.api.spi.DispatchBudget dispatchBudget,
-          io.casehub.engine.common.spi.PlanItemStore planItemStore,
+          PlanModelStore planModelStore,
           jakarta.enterprise.event.Event<io.casehub.engine.common.spi.event.CaseContextUpdatedEvent>
               caseContextUpdatedEvents,
           jakarta.enterprise.inject.Instance<io.casehub.engine.common.spi.JudgmentScheduler>
@@ -974,7 +975,7 @@ public class RuntimeBeans {
         scopedWorkerRegistry,
         selectionContextStore,
         dispatchBudget,
-        planItemStore,
+        planModelStore,
         event -> caseContextUpdatedEvents.fireAsync(event),
         judgmentScheduler.isResolvable()
             ? java.util.Optional.of(judgmentScheduler.get())
@@ -1334,7 +1335,7 @@ public class RuntimeBeans {
       io.casehub.api.spi.DataChannelFactory defaultChannelFactory,
       io.casehub.engine.common.internal.observation.ObservationRegistry observationRegistry,
       io.casehub.engine.common.internal.signal.SignalRegistry signalRegistry,
-      io.casehub.engine.common.spi.PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       io.casehub.engine.common.internal.observation.RuleRegistry ruleRegistry,
       io.casehub.engine.common.internal.convergence.ActivityTracker activityTracker,
       Instance<io.casehub.engine.runtime.stigmergy.RoleTracker> roleTracker,
@@ -1351,7 +1352,7 @@ public class RuntimeBeans {
             defaultChannelFactory,
             observationRegistry,
             signalRegistry,
-            planItemStore,
+            planModelStore,
             ruleRegistry);
     if (stigmergyCoordinator.isResolvable()) {
       factory.setStigmergyCoordinator(stigmergyCoordinator.get());

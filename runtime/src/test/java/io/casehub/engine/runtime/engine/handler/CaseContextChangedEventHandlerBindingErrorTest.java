@@ -41,6 +41,7 @@ import io.casehub.engine.common.internal.jq.JQEvaluator;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.scheduler.WorkerExecutionManager;
 import io.casehub.platform.api.expression.ExpressionEvaluator;
 import io.casehub.platform.api.routing.StrategyResolver;
@@ -92,7 +93,7 @@ class CaseContextChangedEventHandlerBindingErrorTest {
   @Mock io.casehub.engine.common.internal.worker.scope.ScopedWorkerRegistry scopedWorkerRegistry;
   @Mock io.casehub.engine.runtime.routing.SelectionContextStore selectionContextStore;
   @Mock io.casehub.api.spi.DispatchBudget dispatchBudget;
-  @Mock io.casehub.engine.common.spi.PlanItemStore planItemStore;
+  @Mock PlanModelStore planModelStore;
 
   @Mock
   Consumer<io.casehub.engine.common.spi.event.CaseContextUpdatedEvent>
@@ -129,7 +130,7 @@ class CaseContextChangedEventHandlerBindingErrorTest {
             scopedWorkerRegistry,
             selectionContextStore,
             dispatchBudget,
-            planItemStore,
+            planModelStore,
             caseContextUpdatedEventConsumer,
             java.util.Optional.empty(),
             mock(io.casehub.engine.common.internal.observation.ObservationRegistry.class),

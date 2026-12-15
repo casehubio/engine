@@ -23,7 +23,7 @@ import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.JudgmentScheduleRequest;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.work.api.WorkItemCreateRequest;
@@ -41,13 +41,13 @@ import org.junit.jupiter.api.Test;
 class JudgmentWorkItemSchedulerRegistryTest {
 
   private BlackboardRegistry registry;
-  private RecordingWorkItemCreator workItemCreator;
-  private RecordingPlanItemStore planItemStore;
+  private RecordingWorkItemCreator  workItemCreator;
+  private RecordingPlanModelStore   planItemStore;
   private JudgmentWorkItemScheduler scheduler;
 
   @BeforeEach
   void setUp() {
-    planItemStore = new RecordingPlanItemStore();
+    planItemStore = new RecordingPlanModelStore();
     registry = new BlackboardRegistry(planItemStore);
     workItemCreator = new RecordingWorkItemCreator();
     scheduler =
@@ -206,7 +206,7 @@ class JudgmentWorkItemSchedulerRegistryTest {
     public void obsoleteByCallerRef(String callerRef) {}
   }
 
-  static class RecordingPlanItemStore implements PlanItemStore {
+  static class RecordingPlanModelStore implements PlanModelStore {
     final List<PlanItemSaveRequest> saved = new ArrayList<>();
     final List<PlanItemRecord> stubRecords = new ArrayList<>();
 

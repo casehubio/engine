@@ -31,7 +31,7 @@ import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.plan.PlanItemDefinition;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import io.casehub.engine.planning.store.NoOpPlanItemStore;
+import io.casehub.engine.planning.store.NoOpPlanModelStore;
 import io.casehub.platform.api.identity.TenancyConstants;
 import java.util.List;
 import java.util.UUID;
@@ -62,7 +62,7 @@ class BindingGatingTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanItemStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore());
 
     // DefaultPlanningStrategy passes all eligible bindings through unchanged.
     ChoreographyStrategy strategy = new ChoreographyStrategy();

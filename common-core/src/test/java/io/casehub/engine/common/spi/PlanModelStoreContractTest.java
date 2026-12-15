@@ -27,13 +27,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** Abstract contract test — extend with a concrete impl to verify the Store SPI. */
-public abstract class PlanItemStoreContractTest {
+public abstract class PlanModelStoreContractTest {
 
   protected static final String TEST_TENANT = "test-tenant";
 
-  protected abstract PlanItemStore store();
+  protected abstract PlanModelStore store();
 
-  protected abstract CrossTenantPlanItemStore crossTenantStore();
+  protected abstract CrossTenantPlanModelStore crossTenantStore();
 
   private PlanItemSaveRequest request(UUID caseId, String planItemId, TaskStatus status) {
     return PlanItemSaveRequest.primitive(

@@ -18,6 +18,7 @@ package io.casehub.engine.runtime.executor;
 import io.casehub.api.engine.CaseHubRuntime;
 import io.casehub.api.engine.WorkerRuntime;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.runtime.engine.CaseCompletionTracker;
 import java.util.UUID;
@@ -33,7 +34,7 @@ public class WorkerRuntimeFactory {
   private final io.casehub.engine.common.internal.observation.ObservationRegistry
       observationRegistry;
   private final io.casehub.engine.common.internal.signal.SignalRegistry signalRegistry;
-  private final io.casehub.engine.common.spi.PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final io.casehub.engine.common.internal.observation.RuleRegistry ruleRegistry;
   private io.casehub.engine.runtime.stigmergy.StigmergyCoordinator stigmergyCoordinator;
   private io.casehub.engine.common.internal.convergence.ActivityTracker activityTracker;
@@ -66,7 +67,7 @@ public class WorkerRuntimeFactory {
       io.casehub.api.spi.DataChannelFactory defaultChannelFactory,
       io.casehub.engine.common.internal.observation.ObservationRegistry observationRegistry,
       io.casehub.engine.common.internal.signal.SignalRegistry signalRegistry,
-      io.casehub.engine.common.spi.PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       io.casehub.engine.common.internal.observation.RuleRegistry ruleRegistry) {
     this.caseHubRuntime = caseHubRuntime;
     this.definitionRegistry = definitionRegistry;
@@ -76,7 +77,7 @@ public class WorkerRuntimeFactory {
     this.defaultChannelFactory = defaultChannelFactory;
     this.observationRegistry = observationRegistry;
     this.signalRegistry = signalRegistry;
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.ruleRegistry = ruleRegistry;
   }
 
@@ -127,7 +128,7 @@ public class WorkerRuntimeFactory {
             tenancyId(caseId),
             workerName,
             bindingName,
-            planItemStore,
+            planModelStore,
             observationRegistry,
             signalRegistry,
             definitionRegistry,

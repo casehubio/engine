@@ -34,7 +34,8 @@ import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.CrossTenantPlanModelStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.ledger.api.spi.TrustScoreSource;
 import io.casehub.neocortex.memory.EraseRequest;
 import io.casehub.neocortex.memory.MemoryDomain;
@@ -68,7 +69,7 @@ class CbrCaseRetainObserverTest {
 
   private RecordingCbrStore store;
   private StubRegistry registry;
-  private StubPlanItemStore planItemStore;
+  private StubPlanModelStore planItemStore;
   private JQEvaluator jqEvaluator;
   private CbrCaseRetainObserver observer;
 
@@ -76,13 +77,13 @@ class CbrCaseRetainObserverTest {
   void setUp() {
     store = new RecordingCbrStore();
     registry = new StubRegistry();
-    planItemStore = new StubPlanItemStore();
+    planItemStore = new StubPlanModelStore();
     jqEvaluator =
         new JQEvaluator(
             new io.casehub.engine.common.internal.config.NoOpSecretManager(),
             new io.casehub.engine.common.internal.config.NoOpConfigManager());
     @SuppressWarnings("unchecked")
-    Instance<PlanItemStore> planItemStoreInstance = mock(Instance.class);
+    Instance<PlanModelStore> planItemStoreInstance = mock(Instance.class);
     when(planItemStoreInstance.isUnsatisfied()).thenReturn(false);
     when(planItemStoreInstance.get()).thenReturn(planItemStore);
     @SuppressWarnings("unchecked")
@@ -129,7 +130,7 @@ class CbrCaseRetainObserverTest {
     when(trustInstance.isUnsatisfied()).thenReturn(false);
     when(trustInstance.get()).thenReturn(source);
     @SuppressWarnings("unchecked")
-    Instance<PlanItemStore> pisInstance = mock(Instance.class);
+    Instance<PlanModelStore> pisInstance = mock(Instance.class);
     when(pisInstance.isUnsatisfied()).thenReturn(false);
     when(pisInstance.get()).thenReturn(planItemStore);
     var trustObserver =
@@ -648,8 +649,7 @@ class CbrCaseRetainObserverTest {
     }
   }
 
-  static class StubPlanItemStore
-      implements PlanItemStore, io.casehub.engine.common.spi.CrossTenantPlanItemStore {
+  static class StubPlanModelStore implements PlanModelStore, CrossTenantPlanModelStore {
     List<PlanItemRecord> items = List.of();
 
     @Override

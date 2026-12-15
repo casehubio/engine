@@ -23,7 +23,7 @@ import io.casehub.engine.common.internal.event.OutcomeDisposition;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.PlanAdaptationEvaluator;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
@@ -46,7 +46,7 @@ public class PlanItemTransitionService {
 
   private static final Logger LOG = Logger.getLogger(PlanItemTransitionService.class);
 
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final EventDispatcher eventDispatcher;
   private final Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents;
   private final CompoundCompletionEvaluator completionEvaluator;
@@ -56,7 +56,7 @@ public class PlanItemTransitionService {
   private final Optional<QuiescenceTracker> quiescenceTracker;
 
   public PlanItemTransitionService(
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       EventDispatcher eventDispatcher,
       Consumer<PlanItemStateChangedEvent> planItemStateChangedEvents,
       CompoundCompletionEvaluator completionEvaluator,
@@ -64,7 +64,7 @@ public class PlanItemTransitionService {
       BlackboardRegistry registry,
       CrossTenantCaseInstanceRepository caseInstanceRepository,
       Optional<QuiescenceTracker> quiescenceTracker) {
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.eventDispatcher = eventDispatcher;
     this.planItemStateChangedEvents = planItemStateChangedEvents;
     this.completionEvaluator = completionEvaluator;
@@ -103,7 +103,7 @@ public class PlanItemTransitionService {
     boolean shouldPersist =
         targetStatus != TaskStatus.ESCALATED && targetStatus != TaskStatus.SUSPENDED;
     if (shouldPersist) {
-      planItemStore.updateStatus(item.id(), targetStatus, tenancyId);
+      planModelStore.updateStatus(item.id(), targetStatus, tenancyId);
     }
 
     // 3. State event

@@ -41,7 +41,7 @@ import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.JudgmentPayload;
 import io.casehub.engine.common.spi.JudgmentRequest;
 import io.casehub.engine.common.spi.JudgmentScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
@@ -75,7 +75,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
   private final CaseDefinitionRegistry caseDefinitionRegistry;
   private final EventLogRepository eventLogRepository;
   private final Instance<JudgmentScheduler> judgmentScheduler;
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore              planModelStore;
 
   @Inject
   public CaseCompensationServiceImpl(
@@ -85,14 +85,14 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
       CaseDefinitionRegistry caseDefinitionRegistry,
       EventLogRepository eventLogRepository,
       Instance<JudgmentScheduler> judgmentScheduler,
-      PlanItemStore planItemStore) {
-    this.caseInstanceCache = caseInstanceCache;
-    this.eventDispatcher = eventDispatcher;
-    this.blackboardRegistry = blackboardRegistry;
-    this.caseDefinitionRegistry = caseDefinitionRegistry;
-    this.eventLogRepository = eventLogRepository;
-    this.judgmentScheduler = judgmentScheduler;
-    this.planItemStore = planItemStore;
+      PlanModelStore planModelStore) {
+      this.caseInstanceCache      = caseInstanceCache;
+      this.eventDispatcher        = eventDispatcher;
+      this.blackboardRegistry     = blackboardRegistry;
+      this.caseDefinitionRegistry = caseDefinitionRegistry;
+      this.eventLogRepository     = eventLogRepository;
+      this.judgmentScheduler      = judgmentScheduler;
+      this.planModelStore         = planModelStore;
   }
 
   @Override
@@ -136,7 +136,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
       bindingsByName.put(b.getName(), b);
     }
 
-    List<PlanItemRecord> storeRecords = planItemStore.findByCaseId(caseId, instance.tenancyId);
+    List<PlanItemRecord> storeRecords = planModelStore.findByCaseId(caseId, instance.tenancyId);
 
     List<PlanItemRecord> completedRecords =
         storeRecords.stream()
@@ -297,7 +297,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
         };
     String capabilityName =
         compensatingBinding.target() instanceof CapabilityTarget ct ? ct.capability().name() : null;
-    planItemStore.save(
+    planModelStore.save(
         new PlanItemSaveRequest(
             instance.getUuid(),
             compensatingItem.getPlanItemId(),
@@ -318,7 +318,10 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
             null,
             null,
             null,
-            capabilityName),
+            capabilityName,
+            compensatingItem.isCompensation(),
+            compensatingItem.getCompensatesItemId(),
+            compensatingItem.getPriority()),
         instance.tenancyId);
   }
 

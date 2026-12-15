@@ -33,7 +33,7 @@ import io.casehub.engine.common.internal.event.OutcomeDisposition;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.PlanAdaptationEvaluator;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
@@ -52,7 +52,7 @@ class PlanItemTransitionServiceTest {
 
   private UUID caseId;
   private String tenancyId;
-  private PlanItemStore planItemStore;
+  private PlanModelStore planModelStore;
   private EventDispatcher eventDispatcher;
   private CompoundCompletionEvaluator completionEvaluator;
   private PlanAdaptationEvaluator adaptationEvaluator;
@@ -66,7 +66,7 @@ class PlanItemTransitionServiceTest {
   void setUp() {
     caseId = UUID.randomUUID();
     tenancyId = "test-tenant";
-    planItemStore = mock(PlanItemStore.class);
+    planModelStore = mock(PlanModelStore.class);
     eventDispatcher = mock(EventDispatcher.class);
     completionEvaluator = mock(CompoundCompletionEvaluator.class);
     adaptationEvaluator = mock(PlanAdaptationEvaluator.class);
@@ -87,7 +87,7 @@ class PlanItemTransitionServiceTest {
 
     service =
         new PlanItemTransitionService(
-            planItemStore,
+            planModelStore,
             eventDispatcher,
             stateEventConsumer,
             completionEvaluator,
@@ -135,7 +135,7 @@ class PlanItemTransitionServiceTest {
     service.transition(caseId, tenancyId, item, TaskStatus.COMPLETED, TransitionContext.standard());
 
     assertThat(item.getStatus()).isEqualTo(TaskStatus.COMPLETED);
-    verify(planItemStore).updateStatus(item.id(), TaskStatus.COMPLETED, tenancyId);
+    verify(planModelStore).updateStatus(item.id(), TaskStatus.COMPLETED, tenancyId);
     assertThat(stateEvents).hasSize(1);
     assertThat(stateEvents.getFirst().newStatus()).isEqualTo(TaskStatus.COMPLETED);
 
@@ -175,7 +175,7 @@ class PlanItemTransitionServiceTest {
         TransitionContext.withDisposition(OutcomeDisposition.REROUTE));
 
     assertThat(item.getStatus()).isEqualTo(TaskStatus.FAULTED);
-    verify(planItemStore).updateStatus(item.id(), TaskStatus.FAULTED, tenancyId);
+    verify(planModelStore).updateStatus(item.id(), TaskStatus.FAULTED, tenancyId);
     assertThat(stateEvents).hasSize(1);
     verifyNoInteractions(adaptationEvaluator);
     verify(completionEvaluator, never()).evaluate(any(), any(), any(), any());
@@ -213,7 +213,7 @@ class PlanItemTransitionServiceTest {
         TransitionContext.withinCascade("compound-1"));
 
     assertThat(item.getStatus()).isEqualTo(TaskStatus.CANCELLED);
-    verify(planItemStore).updateStatus(any(), eq(TaskStatus.CANCELLED), any());
+    verify(planModelStore).updateStatus(any(), eq(TaskStatus.CANCELLED), any());
     assertThat(stateEvents).hasSize(1);
     verify(completionEvaluator, never()).evaluate(any(), any(), any(), any());
     verify(eventDispatcher, never()).dispatch(any(CaseContextChangedEvent.class));
@@ -271,7 +271,7 @@ class PlanItemTransitionServiceTest {
     service.transition(caseId, tenancyId, item, TaskStatus.ESCALATED, TransitionContext.standard());
 
     assertThat(item.getStatus()).isEqualTo(TaskStatus.ESCALATED);
-    verify(planItemStore, never()).updateStatus(any(), any(), any());
+    verify(planModelStore, never()).updateStatus(any(), any(), any());
     verifyNoInteractions(adaptationEvaluator);
     verify(completionEvaluator, never()).evaluate(any(), any(), any(), any());
     verify(eventDispatcher).dispatch(any(CaseContextChangedEvent.class));
@@ -286,7 +286,7 @@ class PlanItemTransitionServiceTest {
 
     service.transition(caseId, tenancyId, item, TaskStatus.COMPLETED, TransitionContext.standard());
 
-    verify(planItemStore, never()).updateStatus(any(), any(), any());
+    verify(planModelStore, never()).updateStatus(any(), any(), any());
     assertThat(stateEvents).isEmpty();
     verifyNoInteractions(adaptationEvaluator);
     verify(completionEvaluator, never()).evaluate(any(), any(), any(), any());

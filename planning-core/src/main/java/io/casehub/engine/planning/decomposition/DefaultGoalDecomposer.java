@@ -34,7 +34,7 @@ import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.internal.routing.BindingExecutorResolver;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.common.spi.EventLogRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.plan.DagNode;
 import io.casehub.engine.plan.DagPlan;
 import io.casehub.engine.plan.DecompositionStrategy;
@@ -62,7 +62,7 @@ public class DefaultGoalDecomposer implements io.casehub.engine.common.spi.GoalD
   private final StrategyResolver strategyResolver;
   private final GoalAbandonmentEvaluator abandonmentEvaluator;
   private final BlackboardRegistry blackboardRegistry;
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final EventLogRepository eventLogRepository;
   private final Optional<CbrRetrievalService> cbrRetrievalServiceInstance;
   private final long timeoutMs;
@@ -71,14 +71,14 @@ public class DefaultGoalDecomposer implements io.casehub.engine.common.spi.GoalD
       StrategyResolver strategyResolver,
       GoalAbandonmentEvaluator abandonmentEvaluator,
       BlackboardRegistry blackboardRegistry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       EventLogRepository eventLogRepository,
       Optional<CbrRetrievalService> cbrRetrievalServiceInstance,
       long timeoutMs) {
     this.strategyResolver = strategyResolver;
     this.abandonmentEvaluator = abandonmentEvaluator;
     this.blackboardRegistry = blackboardRegistry;
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.eventLogRepository = eventLogRepository;
     this.cbrRetrievalServiceInstance = cbrRetrievalServiceInstance;
     this.timeoutMs = timeoutMs;
@@ -95,7 +95,7 @@ public class DefaultGoalDecomposer implements io.casehub.engine.common.spi.GoalD
       CaseInstance instance, CaseDefinition definition, MutableCaseContext context) {
     if (definition.getDecompositionStrategy() == null) return;
 
-    var existing = planItemStore.findByCaseId(instance.getUuid(), instance.tenancyId);
+    var existing = planModelStore.findByCaseId(instance.getUuid(), instance.tenancyId);
     boolean alreadyDecomposed = existing.stream().anyMatch(r -> r.parentCompoundId() != null);
     if (alreadyDecomposed) {
       LOG.debugf("Decomposition already materialized for caseId=%s — skipping", instance.getUuid());
@@ -272,7 +272,7 @@ public class DefaultGoalDecomposer implements io.casehub.engine.common.spi.GoalD
       TargetType resolvedType =
           target instanceof SubCaseTarget ? TargetType.SUB_CASE : TargetType.CAPABILITY;
       String capName = target instanceof SubCaseTarget st ? st.subCase().name() : null;
-      planItemStore.save(
+      planModelStore.save(
           new PlanItemSaveRequest(
               instance.getUuid(),
               resolved.step().id(),
@@ -293,7 +293,10 @@ public class DefaultGoalDecomposer implements io.casehub.engine.common.spi.GoalD
               null,
               null,
               null,
-              capName),
+              capName,
+              false,
+              null,
+              0),
           instance.tenancyId);
     }
 

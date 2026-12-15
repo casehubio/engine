@@ -39,7 +39,7 @@ import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.platform.api.identity.CurrentPrincipal;
 import java.time.Instant;
 import java.util.List;
@@ -56,8 +56,8 @@ class CompensationTimelineQueryTest {
   private CompensationQueryService service;
   private CaseInstanceRepository instanceRepository;
   private CaseDefinitionRegistry definitionRegistry;
-  private CaseHubRuntime runtime;
-  private PlanItemStore planItemStore;
+  private CaseHubRuntime   runtime;
+  private PlanModelStore   planModelStore;
   private CurrentPrincipal currentPrincipal;
 
   @BeforeEach
@@ -65,15 +65,15 @@ class CompensationTimelineQueryTest {
     service = new CompensationQueryService();
     instanceRepository = mock(CaseInstanceRepository.class);
     definitionRegistry = mock(CaseDefinitionRegistry.class);
-    runtime = mock(CaseHubRuntime.class);
-    planItemStore = mock(PlanItemStore.class);
-    currentPrincipal = mock(CurrentPrincipal.class);
+      runtime          = mock(CaseHubRuntime.class);
+      planModelStore   = mock(PlanModelStore.class);
+      currentPrincipal = mock(CurrentPrincipal.class);
 
     service.instanceRepository = instanceRepository;
     service.definitionRegistry = definitionRegistry;
-    service.runtime = runtime;
-    service.planItemStore = planItemStore;
-    service.currentPrincipal = currentPrincipal;
+      service.runtime          = runtime;
+      service.planModelStore   = planModelStore;
+      service.currentPrincipal = currentPrincipal;
 
     when(currentPrincipal.tenancyId()).thenReturn("test-tenant");
   }
@@ -157,7 +157,7 @@ class CompensationTimelineQueryTest {
             "Undo review",
             null,
             null);
-    when(planItemStore.findByCaseId(caseId, "test-tenant"))
+    when(planModelStore.findByCaseId(caseId, "test-tenant"))
         .thenReturn(List.of(forwardItem, compensationItem));
 
     ObjectNode startedMeta = MAPPER.createObjectNode();
@@ -200,7 +200,7 @@ class CompensationTimelineQueryTest {
     when(definitionRegistry.findByIdentity(meta.getNamespace(), meta.getName(), meta.getVersion()))
         .thenReturn(Optional.of(meta));
     when(definitionRegistry.getCaseDefinition(meta)).thenReturn(def);
-    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of());
+    when(planModelStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of());
 
     Instant now = Instant.now();
     CaseEventLogRecord startedEvent =

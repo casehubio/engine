@@ -24,6 +24,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+
+import io.casehub.engine.common.spi.PlanModelStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -63,7 +65,7 @@ class SpringBootCompositionTest {
     assertThat(context.getBean(EventLogRepository.class)).isNotNull();
     assertThat(context.getBean(io.casehub.engine.common.spi.CaseMetaModelRepository.class))
         .isNotNull();
-    assertThat(context.getBean(io.casehub.engine.common.spi.PlanItemStore.class)).isNotNull();
+    assertThat(context.getBean(PlanModelStore.class)).isNotNull();
   }
 
   @Test

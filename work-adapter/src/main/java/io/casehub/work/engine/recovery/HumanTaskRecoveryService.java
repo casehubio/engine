@@ -16,7 +16,7 @@
 package io.casehub.work.engine.recovery;
 
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.spi.CrossTenantPlanItemStore;
+import io.casehub.engine.common.spi.CrossTenantPlanModelStore;
 import io.casehub.work.api.WorkItemRef;
 import io.casehub.work.api.spi.WorkItemCreator;
 import io.casehub.work.engine.CompletionResult;
@@ -34,13 +34,13 @@ public class HumanTaskRecoveryService
 
   private static final Logger LOG = Logger.getLogger(HumanTaskRecoveryService.class);
 
-  private final CrossTenantPlanItemStore planItemStore;
-  private final WorkItemCreator workItemCreator;
+  private final CrossTenantPlanModelStore planItemStore;
+  private final WorkItemCreator           workItemCreator;
   private final PlanItemCompletionApplier applier;
 
   @Inject
   public HumanTaskRecoveryService(
-      CrossTenantPlanItemStore planItemStore,
+      CrossTenantPlanModelStore planItemStore,
       WorkItemCreator workItemCreator,
       PlanItemCompletionApplier applier) {
     this.planItemStore = planItemStore;

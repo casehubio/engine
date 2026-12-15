@@ -36,6 +36,7 @@ import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.GoalDecomposer;
 import io.casehub.engine.common.spi.PlanAdaptationEvaluator;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.recovery.BindingRecoveryState;
 import io.casehub.engine.common.spi.recovery.CaseRecoveryState;
@@ -72,7 +73,7 @@ public class DefaultRecoveryCoordinator implements RecoveryCoordinator {
   private final io.casehub.api.spi.event.EventDispatcher eventDispatcher;
   private final CompoundLockRegistry lockRegistry;
 
-  private final Instance<io.casehub.engine.common.spi.PlanItemStore> planItemStore;
+  private final Instance<PlanModelStore> planItemStore;
   private final Instance<io.casehub.platform.api.governance.TriageHandler> triageHandler;
 
   @Inject
@@ -87,7 +88,7 @@ public class DefaultRecoveryCoordinator implements RecoveryCoordinator {
       EventLogRepository eventLogRepository,
       io.casehub.api.spi.event.EventDispatcher eventDispatcher,
       CompoundLockRegistry lockRegistry,
-      Instance<io.casehub.engine.common.spi.PlanItemStore> planItemStore,
+      Instance<PlanModelStore> planItemStore,
       Instance<io.casehub.platform.api.governance.TriageHandler> triageHandler) {
     this.classifier = classifier;
     this.stateRegistry = stateRegistry;

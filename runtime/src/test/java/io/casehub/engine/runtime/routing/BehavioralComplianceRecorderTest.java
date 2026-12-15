@@ -40,7 +40,7 @@ import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemType;
 import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.worker.api.PlannedAction;
 import io.casehub.worker.api.WorkerOutcome;
 import java.time.Instant;
@@ -54,7 +54,7 @@ class BehavioralComplianceRecorderTest {
 
   private BehavioralSignalStore signalStore;
   private CaseDefinitionRegistry registry;
-  private PlanItemStore planItemStore;
+  private PlanModelStore planModelStore;
 
   private VocabularyRegistry vocabularyRegistry;
   private BehavioralComplianceRecorder recorder;
@@ -65,12 +65,12 @@ class BehavioralComplianceRecorderTest {
   void setUp() {
     signalStore = mock(BehavioralSignalStore.class);
     registry = mock(CaseDefinitionRegistry.class);
-    planItemStore = mock(PlanItemStore.class);
+    planModelStore = mock(PlanModelStore.class);
     vocabularyRegistry = mock(VocabularyRegistry.class);
 
     recorder =
         new BehavioralComplianceRecorder(
-            Optional.of(signalStore), registry, Optional.of(planItemStore), vocabularyRegistry);
+            Optional.of(signalStore), registry, Optional.of(planModelStore), vocabularyRegistry);
 
     caseInstance = mock(CaseInstance.class);
     caseInstance.tenancyId = "tenant-1";
@@ -189,7 +189,7 @@ class BehavioralComplianceRecorderTest {
   void storeUnavailable_noOp() {
     var silentRecorder =
         new BehavioralComplianceRecorder(
-            Optional.empty(), registry, Optional.of(planItemStore), vocabularyRegistry);
+            Optional.empty(), registry, Optional.of(planModelStore), vocabularyRegistry);
 
     silentRecorder.record(caseInstance, "worker-1", "analysis", WorkerOutcome.success(), 5000L);
     // no exception, no interactions with signalStore
@@ -237,8 +237,11 @@ class BehavioralComplianceRecorderTest {
             null,
             null,
             null,
-            null);
-    when(planItemStore.findByCaseId(caseUuid, "tenant-1"))
+            null,
+            false,
+            null,
+            0);
+    when(planModelStore.findByCaseId(caseUuid, "tenant-1"))
         .thenReturn(java.util.List.of(withParent));
 
     recorder.record(caseInstance, "worker-1", "analysis", WorkerOutcome.success(), null);
@@ -284,7 +287,7 @@ class BehavioralComplianceRecorderTest {
             "leaf task",
             "worker-1",
             "Worker 1");
-    when(planItemStore.findByCaseId(caseUuid, "tenant-1")).thenReturn(java.util.List.of(leafOnly));
+    when(planModelStore.findByCaseId(caseUuid, "tenant-1")).thenReturn(java.util.List.of(leafOnly));
 
     recorder.record(caseInstance, "worker-1", "analysis", WorkerOutcome.success(), null);
 

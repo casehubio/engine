@@ -25,7 +25,7 @@ import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.JudgmentRequest;
 import io.casehub.engine.common.spi.JudgmentScheduleRequest;
 import io.casehub.engine.common.spi.JudgmentScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
@@ -51,20 +51,20 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
   private static final int MAX_DISPATCH_ATTEMPTS = 3;
 
   private final BlackboardRegistry registry;
-  private final WorkItemCreator workItemCreator;
-  private final PlanItemStore planItemStore;
+  private final WorkItemCreator   workItemCreator;
+  private final PlanModelStore    planModelStore;
   private final WorkItemLifecycle workItemLifecycle;
 
   @Inject
   public JudgmentWorkItemScheduler(
       BlackboardRegistry registry,
       WorkItemCreator workItemCreator,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       WorkItemLifecycle workItemLifecycle) {
     this.registry = registry;
-    this.workItemCreator = workItemCreator;
-    this.planItemStore = planItemStore;
-    this.workItemLifecycle = workItemLifecycle;
+      this.workItemCreator   = workItemCreator;
+      this.planModelStore    = planModelStore;
+      this.workItemLifecycle = workItemLifecycle;
   }
 
   @Override
@@ -80,7 +80,7 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
 
     if (item == null) {
       List<PlanItemRecord> records =
-          planItemStore.findByCaseId(request.caseId(), request.tenancyId());
+          planModelStore.findByCaseId(request.caseId(), request.tenancyId());
       fallbackRecord =
           records.stream()
               .filter(r -> request.bindingName().equals(r.bindingName()))
@@ -156,9 +156,9 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
           String.format(
               "Failed to create WorkItem for judgment binding '%s' case %s",
               request.bindingName(), request.caseId());
-      int attempts = planItemStore.incrementDispatchAttempts(planItemId, request.tenancyId());
+      int attempts = planModelStore.incrementDispatchAttempts(planItemId, request.tenancyId());
       if (attempts >= MAX_DISPATCH_ATTEMPTS) {
-        planItemStore.updateStatus(planItemId, TaskStatus.FAULTED, request.tenancyId());
+        planModelStore.updateStatus(planItemId, TaskStatus.FAULTED, request.tenancyId());
         if (item != null) {
           item.markFaulted();
         }
@@ -172,7 +172,7 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
         if (item != null) {
           item.revertDispatching();
         } else {
-          planItemStore.updateStatus(planItemId, TaskStatus.PENDING, request.tenancyId());
+          planModelStore.updateStatus(planItemId, TaskStatus.PENDING, request.tenancyId());
         }
         LOG.warnf(
             "%s — attempt %d/%d, reverting to PENDING: %s",
@@ -182,7 +182,7 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
     }
 
     try {
-      planItemStore.save(
+      planModelStore.save(
           PlanItemSaveRequest.primitive(
               request.caseId(),
               planItemId,

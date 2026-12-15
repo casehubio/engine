@@ -28,7 +28,7 @@ import io.casehub.api.model.HumanTaskTarget;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.spi.HumanTaskScheduleRequest;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
@@ -54,7 +54,7 @@ class CloudEventHumanTaskSchedulerTest {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private BlackboardRegistry registry;
-  private PlanItemStore planItemStore;
+  private PlanModelStore planModelStore;
   private final List<CloudEvent> emittedEvents = new ArrayList<>();
   private CasePlanModel planModel;
   private CloudEventHumanTaskScheduler scheduler;
@@ -62,11 +62,11 @@ class CloudEventHumanTaskSchedulerTest {
   @BeforeEach
   void setUp() {
     registry = mock(BlackboardRegistry.class);
-    planItemStore = mock(PlanItemStore.class);
+    planModelStore = mock(PlanModelStore.class);
     planModel = mock(CasePlanModel.class);
     emittedEvents.clear();
 
-    scheduler = new CloudEventHumanTaskScheduler(registry, planItemStore, emittedEvents::add);
+    scheduler = new CloudEventHumanTaskScheduler(registry, planModelStore, emittedEvents::add);
   }
 
   private PlanItem createDispatchingPlanItem() {
@@ -131,7 +131,7 @@ class CloudEventHumanTaskSchedulerTest {
 
     ArgumentCaptor<PlanItemSaveRequest> saveCaptor =
         ArgumentCaptor.forClass(PlanItemSaveRequest.class);
-    verify(planItemStore).save(saveCaptor.capture(), any());
+    verify(planModelStore).save(saveCaptor.capture(), any());
     PlanItemSaveRequest saved = saveCaptor.getValue();
     assertThat(saved.status()).isEqualTo(TaskStatus.DELEGATED);
     assertThat(saved.caseId()).isEqualTo(CASE_ID);
@@ -185,7 +185,7 @@ class CloudEventHumanTaskSchedulerTest {
     scheduler.schedule(minimalRequest());
 
     assertThat(emittedEvents).isEmpty();
-    verify(planItemStore, never()).save(any(), any());
+    verify(planModelStore, never()).save(any(), any());
   }
 
   @Test
@@ -198,7 +198,7 @@ class CloudEventHumanTaskSchedulerTest {
 
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.PENDING);
     assertThat(emittedEvents).isEmpty();
-    verify(planItemStore, never()).save(any(), any());
+    verify(planModelStore, never()).save(any(), any());
   }
 
   @Test

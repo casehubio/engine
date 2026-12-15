@@ -22,8 +22,8 @@ import io.casehub.api.model.TaskStatus;
 import io.casehub.api.model.evaluator.JQExpressionEvaluator;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.internal.model.TargetType;
-import io.casehub.engine.common.spi.PlanItemStore;
-import io.casehub.engine.persistence.memory.InMemoryPlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
+import io.casehub.engine.persistence.memory.InMemoryPlanModelStore;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.quarkus.test.junit.QuarkusTest;
@@ -38,11 +38,12 @@ import org.junit.jupiter.api.Test;
 class BlackboardRegistryLazyHydrationTest {
 
   @Inject BlackboardRegistry registry;
-  @Inject PlanItemStore planItemStore;
+  @Inject
+          PlanModelStore     planModelStore;
 
   @BeforeEach
   void setUp() {
-    if (planItemStore instanceof InMemoryPlanItemStore mem) {
+    if (planModelStore instanceof InMemoryPlanModelStore mem) {
       mem.clear();
     }
   }
@@ -58,7 +59,7 @@ class BlackboardRegistryLazyHydrationTest {
     UUID caseId = UUID.randomUUID();
     String planItemId = UUID.randomUUID().toString();
 
-    planItemStore.save(
+    planModelStore.save(
         PlanItemSaveRequest.primitive(
             caseId,
             planItemId,
@@ -93,7 +94,7 @@ class BlackboardRegistryLazyHydrationTest {
     UUID caseId = UUID.randomUUID();
     String planItemId = UUID.randomUUID().toString();
 
-    planItemStore.save(
+    planModelStore.save(
         PlanItemSaveRequest.primitive(
             caseId,
             planItemId,
@@ -121,7 +122,7 @@ class BlackboardRegistryLazyHydrationTest {
   void get_onlyHydratesDelegatedNotPendingOrCompleted() {
     UUID caseId = UUID.randomUUID();
 
-    planItemStore.save(
+    planModelStore.save(
         PlanItemSaveRequest.primitive(
             caseId,
             UUID.randomUUID().toString(),
@@ -135,7 +136,7 @@ class BlackboardRegistryLazyHydrationTest {
             null,
             null),
         "test-tenant");
-    planItemStore.save(
+    planModelStore.save(
         PlanItemSaveRequest.primitive(
             caseId,
             UUID.randomUUID().toString(),

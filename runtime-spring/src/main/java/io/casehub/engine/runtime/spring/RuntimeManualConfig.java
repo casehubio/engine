@@ -33,7 +33,7 @@ import io.casehub.engine.common.internal.jq.JQEvaluator;
 import io.casehub.engine.common.internal.worker.scope.ScopedWorkerRegistry;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.scheduler.WorkerExecutionManager;
 import io.casehub.engine.common.spi.scheduler.WorkerExecutionRoutingStrategy;
@@ -230,7 +230,7 @@ public class RuntimeManualConfig {
       ScopedWorkerRegistry scopedWorkerRegistry,
       SelectionContextStore selectionContextStore,
       DispatchBudget dispatchBudget,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       ObjectProvider<io.casehub.engine.common.spi.JudgmentScheduler> judgmentScheduler,
       io.casehub.engine.common.internal.observation.ObservationRegistry observationRegistry,
       io.casehub.engine.common.internal.observation.ContextHistoryBuffer contextHistoryBuffer,
@@ -270,7 +270,7 @@ public class RuntimeManualConfig {
         scopedWorkerRegistry,
         selectionContextStore,
         dispatchBudget,
-        planItemStore,
+        planModelStore,
         event -> publisher.publishEvent(event),
         Optional.ofNullable(judgmentScheduler.getIfAvailable()),
         observationRegistry,
@@ -313,7 +313,7 @@ public class RuntimeManualConfig {
       io.casehub.api.spi.DataChannelFactory defaultChannelFactory,
       io.casehub.engine.common.internal.observation.ObservationRegistry observationRegistry,
       io.casehub.engine.common.internal.signal.SignalRegistry signalRegistry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       io.casehub.engine.common.internal.observation.RuleRegistry ruleRegistry,
       io.casehub.engine.common.internal.convergence.ActivityTracker activityTracker,
       ObjectProvider<io.casehub.engine.runtime.stigmergy.StigmergyCoordinator> stigmergyCoordinator,
@@ -331,7 +331,7 @@ public class RuntimeManualConfig {
             defaultChannelFactory,
             observationRegistry,
             signalRegistry,
-            planItemStore,
+            planModelStore,
             ruleRegistry);
     if (stigmergyCoordinator.getIfAvailable() != null) {
       factory.setStigmergyCoordinator(stigmergyCoordinator.getIfAvailable());

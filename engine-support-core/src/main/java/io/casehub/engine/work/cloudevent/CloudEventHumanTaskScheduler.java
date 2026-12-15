@@ -28,7 +28,7 @@ import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.CallerRefParser;
 import io.casehub.engine.common.spi.HumanTaskScheduleRequest;
 import io.casehub.engine.common.spi.HumanTaskScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.platform.api.expression.ExpressionEvaluator;
@@ -52,15 +52,15 @@ public class CloudEventHumanTaskScheduler implements HumanTaskScheduler {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private final BlackboardRegistry registry;
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final Consumer<CloudEvent> cloudEventConsumer;
 
   public CloudEventHumanTaskScheduler(
       BlackboardRegistry registry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       Consumer<CloudEvent> cloudEventConsumer) {
     this.registry = registry;
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.cloudEventConsumer = cloudEventConsumer;
   }
 
@@ -110,7 +110,7 @@ public class CloudEventHumanTaskScheduler implements HumanTaskScheduler {
       builder.withExtension(WorkCloudEventTypes.EXT_TEMPLATE_ID, target.templateRef());
     }
 
-    planItemStore.save(
+    planModelStore.save(
         PlanItemSaveRequest.primitive(
             request.caseId(),
             item.id(),

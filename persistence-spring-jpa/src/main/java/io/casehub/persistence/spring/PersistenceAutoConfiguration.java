@@ -20,7 +20,7 @@ import io.casehub.engine.common.spi.CaseMetaModelRepository;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantEventLogRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import io.casehub.engine.common.spi.recovery.ExecutionSnapshotStore;
 import io.casehub.engine.common.spi.recovery.PlanVersionStore;
@@ -95,8 +95,8 @@ public class PersistenceAutoConfiguration {
   }
 
   @Bean
-  PlanItemStore planItemStore(EntityManager em, TenantContextManager tcm) {
-    return new SpringJpaPlanItemStore(em, tcm);
+  PlanModelStore planItemStore(EntityManager em, TenantContextManager tcm) {
+    return new SpringJpaPlanModelStore(em, tcm);
   }
 
   @Bean

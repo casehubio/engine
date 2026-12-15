@@ -41,7 +41,10 @@ public record PlanItemRecord(
     String lifecycleScope,
     com.fasterxml.jackson.databind.JsonNode activationContext,
     String variantId,
-    String capabilityName) {
+    String capabilityName,
+    boolean compensation,
+    String compensatesItemId,
+    int priority) {
 
   public static PlanItemRecord primitive(
       UUID caseId,
@@ -77,6 +80,9 @@ public record PlanItemRecord(
         null,
         null,
         null,
-        null);
+        null,
+        false,
+        null,
+        0);
   }
 }

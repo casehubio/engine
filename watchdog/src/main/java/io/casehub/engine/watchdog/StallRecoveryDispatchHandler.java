@@ -19,7 +19,7 @@ import io.casehub.api.model.StallRecoveryContext;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.recovery.StallRecoveryHandler;
 import io.quarkus.vertx.ConsumeEvent;
@@ -35,8 +35,8 @@ public class StallRecoveryDispatchHandler {
   private static final Logger LOG = Logger.getLogger(StallRecoveryDispatchHandler.class);
 
   @Inject StallRecoveryHandler stallRecoveryHandler;
-  @Inject CaseInstanceCache caseInstanceCache;
-  @Inject Instance<PlanItemStore> planItemStore;
+  @Inject CaseInstanceCache        caseInstanceCache;
+  @Inject Instance<PlanModelStore> planItemStore;
 
   @ConsumeEvent(value = WatchdogAlertObserver.STALL_RECOVERY_ADDRESS, blocking = true)
   public void onStallRecovery(StallRecoveryContext context) {
@@ -56,7 +56,7 @@ public class StallRecoveryDispatchHandler {
   StallRecoveryContext resolveBinding(StallRecoveryContext ctx) {
     if (!planItemStore.isResolvable() || ctx.affectedAgentIds().isEmpty()) return ctx;
 
-    PlanItemStore store = planItemStore.get();
+    PlanModelStore store = planItemStore.get();
     var match =
         store.findByCaseId(ctx.caseId(), ctx.tenancyId()).stream()
             .filter(r -> r.status() == TaskStatus.RUNNING)

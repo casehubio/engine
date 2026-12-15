@@ -13,17 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.casehub.engine.runtime.worker;
+package io.casehub.engine.planning.store;
 
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
-import io.casehub.engine.common.spi.CrossTenantPlanItemStore;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.CrossTenantPlanModelStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import java.util.List;
 import java.util.UUID;
 
-public class NoOpPlanItemStore implements PlanItemStore, CrossTenantPlanItemStore {
+/**
+ * No-op {@link PlanModelStore} — active when no real store implementation is on the classpath.
+ * PlanItem status is tracked in-memory only (via {@link io.casehub.engine.planning.plan.PlanItem}).
+ */
+public class NoOpPlanModelStore implements PlanModelStore, CrossTenantPlanModelStore {
 
   @Override
   public void save(PlanItemSaveRequest request, String tenancyId) {}

@@ -34,7 +34,7 @@ import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.plan.adaptation.AdaptationCause;
 import io.casehub.engine.plan.adaptation.AdaptationSignal;
 import io.casehub.engine.plan.adaptation.AdaptationTrigger;
@@ -62,7 +62,7 @@ class DefaultPlanAdaptationEvaluatorTest {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private BlackboardRegistry registry;
-  private PlanItemStore planItemStore;
+  private PlanModelStore     planModelStore;
   private EventLogRepository eventLogRepository;
   private CaseInstanceRepository caseInstanceRepository;
   private CaseDefinitionRegistry caseDefinitionRegistry;
@@ -83,9 +83,9 @@ class DefaultPlanAdaptationEvaluatorTest {
 
   @BeforeEach
   void setUp() {
-    registry = mock(BlackboardRegistry.class);
-    planItemStore = mock(PlanItemStore.class);
-    eventLogRepository = mock(EventLogRepository.class);
+      registry           = mock(BlackboardRegistry.class);
+      planModelStore     = mock(PlanModelStore.class);
+      eventLogRepository = mock(EventLogRepository.class);
     caseInstanceRepository = mock(CaseInstanceRepository.class);
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
     strategyResolver = mock(StrategyResolver.class);
@@ -119,12 +119,12 @@ class DefaultPlanAdaptationEvaluatorTest {
         .thenReturn(java.util.Optional.of(caseInstance));
     when(caseDefinitionRegistry.getCaseDefinition(metaModel)).thenReturn(definition);
     when(registry.get(caseId)).thenReturn(Optional.of(casePlanModel));
-    when(planItemStore.findByCaseId(caseId, TENANT)).thenReturn(List.of());
+    when(planModelStore.findByCaseId(caseId, TENANT)).thenReturn(List.of());
 
     evaluator =
         new DefaultPlanAdaptationEvaluator(
             registry,
-            planItemStore,
+            planModelStore,
             eventLogRepository,
             caseInstanceRepository,
             caseDefinitionRegistry,
@@ -212,7 +212,7 @@ class DefaultPlanAdaptationEvaluatorTest {
 
     evaluator.evaluateAdaptation(caseId, TENANT, "cap-a", TaskStatus.COMPLETED);
 
-    verify(planItemStore, org.mockito.Mockito.atLeastOnce())
+    verify(planModelStore, org.mockito.Mockito.atLeastOnce())
         .updateStatus(any(), eq(TaskStatus.OBSOLETE), eq(TENANT));
   }
 
@@ -411,7 +411,7 @@ class DefaultPlanAdaptationEvaluatorTest {
 
     evaluator.evaluateAdaptation(caseId, TENANT, "cap-a", TaskStatus.COMPLETED);
 
-    verify(planItemStore, org.mockito.Mockito.atLeastOnce()).save(any(), eq(TENANT));
+    verify(planModelStore, org.mockito.Mockito.atLeastOnce()).save(any(), eq(TENANT));
   }
 
   // --- Helpers ---

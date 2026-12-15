@@ -36,7 +36,7 @@ import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.PlanAdaptationEvaluator;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.plan.adaptation.AdaptationCause;
 import io.casehub.engine.plan.adaptation.AdaptationContext;
 import io.casehub.engine.plan.adaptation.AdaptationSignal;
@@ -70,7 +70,7 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
   private static final ObjectMapper OBJECT_MAPPER = EngineMappers.defaultMapper();
 
   private final BlackboardRegistry registry;
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final EventLogRepository eventLogRepository;
   private final CaseInstanceRepository caseInstanceRepository;
   private final CaseDefinitionRegistry caseDefinitionRegistry;
@@ -86,7 +86,7 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
 
   public DefaultPlanAdaptationEvaluator(
       BlackboardRegistry registry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       EventLogRepository eventLogRepository,
       CaseInstanceRepository caseInstanceRepository,
       CaseDefinitionRegistry caseDefinitionRegistry,
@@ -97,7 +97,7 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
       int maxConcurrent,
       long timeoutMs) {
     this.registry = registry;
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.eventLogRepository = eventLogRepository;
     this.caseInstanceRepository = caseInstanceRepository;
     this.caseDefinitionRegistry = caseDefinitionRegistry;
@@ -366,7 +366,7 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
       plan.getPlanItemByBindingName(pending.id())
           .ifPresent(
               item -> {
-                planItemStore.updateStatus(item.id(), TaskStatus.OBSOLETE, tenancyId);
+                planModelStore.updateStatus(item.id(), TaskStatus.OBSOLETE, tenancyId);
                 obsoletedPlanItemIds.add(item.id());
               });
     }
@@ -414,7 +414,7 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
           }
         }
       }
-      planItemStore.save(
+      planModelStore.save(
           new PlanItemSaveRequest(
               caseId,
               step.id(),
@@ -435,7 +435,10 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
               null,
               null,
               null,
-              capName),
+              capName,
+              false,
+              null,
+              0),
           tenancyId);
     }
 

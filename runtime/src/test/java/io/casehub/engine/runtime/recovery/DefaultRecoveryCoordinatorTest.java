@@ -42,6 +42,7 @@ import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.GoalDecomposer;
 import io.casehub.engine.common.spi.PlanAdaptationEvaluator;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.recovery.CompoundLockRegistry;
 import io.casehub.engine.common.spi.recovery.RecoveryContext;
@@ -66,7 +67,7 @@ class DefaultRecoveryCoordinatorTest {
   private EventLogRepository eventLogRepository;
   private EventDispatcher eventDispatcher;
   private CompoundLockRegistry lockRegistry;
-  private io.casehub.engine.common.spi.PlanItemStore planItemStore;
+  private PlanModelStore planModelStore;
 
   @BeforeEach
   void setUp() {
@@ -80,12 +81,11 @@ class DefaultRecoveryCoordinatorTest {
     eventLogRepository = mock(EventLogRepository.class);
     eventDispatcher = mock(EventDispatcher.class);
     lockRegistry = new CompoundLockRegistry();
-    planItemStore = mock(io.casehub.engine.common.spi.PlanItemStore.class);
+    planModelStore = mock(PlanModelStore.class);
     @SuppressWarnings("unchecked")
-    Instance<io.casehub.engine.common.spi.PlanItemStore> planItemStoreInstance =
-        mock(Instance.class);
+    Instance<PlanModelStore> planItemStoreInstance = mock(Instance.class);
     when(planItemStoreInstance.isResolvable()).thenReturn(true);
-    when(planItemStoreInstance.get()).thenReturn(planItemStore);
+    when(planItemStoreInstance.get()).thenReturn(planModelStore);
 
     @SuppressWarnings("unchecked")
     Instance<io.casehub.platform.api.governance.TriageHandler> triageInstance =

@@ -39,7 +39,10 @@ public record PlanItemSaveRequest(
     String parentCompoundId,
     String lifecycleScope,
     com.fasterxml.jackson.databind.JsonNode activationContext,
-    String capabilityName) {
+    String capabilityName,
+    boolean compensation,
+    String compensatesItemId,
+    int priority) {
 
   public static PlanItemSaveRequest primitive(
       UUID caseId,
@@ -73,6 +76,9 @@ public record PlanItemSaveRequest(
         null,
         null,
         null,
-        null);
+        null,
+        false,
+        null,
+        0);
   }
 }

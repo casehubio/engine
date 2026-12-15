@@ -48,6 +48,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
+
+import io.casehub.engine.planning.store.NoOpPlanModelStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -80,7 +82,7 @@ class PlanItemCompletionApplierTest {
 
     var transitionService =
         new io.casehub.engine.planning.handler.PlanItemTransitionService(
-            new io.casehub.engine.planning.store.NoOpPlanItemStore(),
+            new NoOpPlanModelStore(),
             eventDispatcher,
             stateChangedEvents,
             new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(eventDispatcher),

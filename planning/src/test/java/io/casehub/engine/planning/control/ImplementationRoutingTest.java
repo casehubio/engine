@@ -29,7 +29,7 @@ import io.casehub.api.spi.routing.ImplementationRoutingStrategy;
 import io.casehub.api.spi.routing.ImplementationSelection;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import io.casehub.engine.planning.store.NoOpPlanItemStore;
+import io.casehub.engine.planning.store.NoOpPlanModelStore;
 import io.casehub.platform.api.identity.TenancyConstants;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
@@ -54,7 +54,7 @@ class ImplementationRoutingTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanItemStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore());
     ChoreographyStrategy strategy = new ChoreographyStrategy();
     List<PlanningStrategy> strategyList = List.of(strategy);
 

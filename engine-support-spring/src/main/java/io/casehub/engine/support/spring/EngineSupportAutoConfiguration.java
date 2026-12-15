@@ -41,7 +41,7 @@ import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.CaseMetaModelRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.HumanTaskScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import io.casehub.engine.common.spi.WorkOrchestrator;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
@@ -64,7 +64,7 @@ import io.casehub.engine.persistence.memory.DefaultTestPrincipal;
 import io.casehub.engine.persistence.memory.InMemoryCaseInstanceRepository;
 import io.casehub.engine.persistence.memory.InMemoryCaseMetaModelRepository;
 import io.casehub.engine.persistence.memory.InMemoryEventLogRepository;
-import io.casehub.engine.persistence.memory.InMemoryPlanItemStore;
+import io.casehub.engine.persistence.memory.InMemoryPlanModelStore;
 import io.casehub.engine.persistence.memory.InMemorySubCaseGroupRepository;
 import io.casehub.engine.planning.completion.GateCompletionApplier;
 import io.casehub.engine.planning.completion.PlanItemCompletionApplier;
@@ -238,9 +238,9 @@ public class EngineSupportAutoConfiguration {
 
   @Bean
   @Primary
-  @ConditionalOnMissingBean(PlanItemStore.class)
-  public InMemoryPlanItemStore inMemoryPlanItemStore() {
-    return new InMemoryPlanItemStore();
+  @ConditionalOnMissingBean(PlanModelStore.class)
+  public InMemoryPlanModelStore inMemoryPlanItemStore() {
+    return new InMemoryPlanModelStore();
   }
 
   @Bean
@@ -459,17 +459,18 @@ public class EngineSupportAutoConfiguration {
   @SuppressWarnings("removal")
   public CloudEventHumanTaskScheduler cloudEventHumanTaskScheduler(
       BlackboardRegistry registry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       ApplicationEventPublisher publisher) {
     return new CloudEventHumanTaskScheduler(
-        registry, planItemStore, e -> publisher.publishEvent(e));
+        registry, planModelStore, e -> publisher.publishEvent(e));
   }
 
   @Bean
   public CloudEventJudgmentScheduler cloudEventJudgmentScheduler(
       BlackboardRegistry registry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       ApplicationEventPublisher publisher) {
-    return new CloudEventJudgmentScheduler(registry, planItemStore, e -> publisher.publishEvent(e));
+    return new CloudEventJudgmentScheduler(
+        registry, planModelStore, e -> publisher.publishEvent(e));
   }
 }

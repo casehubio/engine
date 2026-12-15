@@ -25,7 +25,7 @@ import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.graphql.dto.CompensationChainType;
 import io.casehub.engine.graphql.dto.CompensationLedgerEntryType;
 import io.casehub.engine.graphql.dto.CompensationStepType;
@@ -52,8 +52,9 @@ public class CompensationQueryService {
 
   @Inject CaseInstanceRepository instanceRepository;
   @Inject CaseDefinitionRegistry definitionRegistry;
-  @Inject CaseHubRuntime runtime;
-  @Inject PlanItemStore planItemStore;
+  @Inject CaseHubRuntime   runtime;
+  @Inject
+          PlanModelStore   planModelStore;
   @Inject CurrentPrincipal currentPrincipal;
   @Inject CaseLedgerEntryRepository ledgerRepository;
 
@@ -121,7 +122,7 @@ public class CompensationQueryService {
       }
     }
 
-    List<PlanItemRecord> planItems = planItemStore.findByCaseId(caseId, tenancyId);
+    List<PlanItemRecord> planItems = planModelStore.findByCaseId(caseId, tenancyId);
     List<TimelineStepType> forwardSteps = new ArrayList<>();
     List<CompensationStepType> compensationSteps = new ArrayList<>();
 

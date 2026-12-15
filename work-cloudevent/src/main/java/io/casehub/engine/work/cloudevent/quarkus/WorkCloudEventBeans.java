@@ -16,7 +16,7 @@
 package io.casehub.engine.work.cloudevent.quarkus;
 
 import io.casehub.engine.common.spi.HumanTaskScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.completion.GateCompletionApplier;
 import io.casehub.engine.planning.completion.PlanItemCompletionApplier;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
@@ -62,14 +62,14 @@ public class WorkCloudEventBeans {
   @ApplicationScoped
   @SuppressWarnings("removal")
   CloudEventHumanTaskScheduler cloudEventHumanTaskScheduler(
-      BlackboardRegistry registry, PlanItemStore planItemStore, Event<CloudEvent> emitter) {
-    return new CloudEventHumanTaskScheduler(registry, planItemStore, e -> emitter.fireAsync(e));
+          BlackboardRegistry registry, PlanModelStore planModelStore, Event<CloudEvent> emitter) {
+    return new CloudEventHumanTaskScheduler(registry, planModelStore, e -> emitter.fireAsync(e));
   }
 
   @Produces
   @ApplicationScoped
   CloudEventJudgmentScheduler cloudEventJudgmentScheduler(
-      BlackboardRegistry registry, PlanItemStore planItemStore, Event<CloudEvent> emitter) {
-    return new CloudEventJudgmentScheduler(registry, planItemStore, e -> emitter.fireAsync(e));
+          BlackboardRegistry registry, PlanModelStore planModelStore, Event<CloudEvent> emitter) {
+    return new CloudEventJudgmentScheduler(registry, planModelStore, e -> emitter.fireAsync(e));
   }
 }

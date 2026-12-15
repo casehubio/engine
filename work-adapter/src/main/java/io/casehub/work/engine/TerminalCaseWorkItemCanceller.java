@@ -18,8 +18,8 @@ package io.casehub.work.engine;
 import io.casehub.api.model.CaseStatus;
 import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.spi.CrossTenantPlanItemStore;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.CrossTenantPlanModelStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.event.CaseLifecycleEvent;
 import io.casehub.work.api.spi.WorkItemCreator;
 import io.casehub.work.api.spi.WorkItemLifecycle;
@@ -33,20 +33,20 @@ public class TerminalCaseWorkItemCanceller {
 
   private static final Logger LOG = Logger.getLogger(TerminalCaseWorkItemCanceller.class);
 
-  private final CrossTenantPlanItemStore crossTenantStore;
-  private final PlanItemStore planItemStore;
-  private final WorkItemCreator workItemCreator;
+  private final CrossTenantPlanModelStore crossTenantStore;
+  private final PlanModelStore            planModelStore;
+  private final WorkItemCreator          workItemCreator;
   private final WorkItemLifecycle workItemLifecycle;
 
   @Inject
   public TerminalCaseWorkItemCanceller(
-      CrossTenantPlanItemStore crossTenantStore,
-      PlanItemStore planItemStore,
+      CrossTenantPlanModelStore crossTenantStore,
+      PlanModelStore planModelStore,
       WorkItemCreator workItemCreator,
       WorkItemLifecycle workItemLifecycle) {
-    this.crossTenantStore = crossTenantStore;
-    this.planItemStore = planItemStore;
-    this.workItemCreator = workItemCreator;
+      this.crossTenantStore = crossTenantStore;
+      this.planModelStore   = planModelStore;
+      this.workItemCreator  = workItemCreator;
     this.workItemLifecycle = workItemLifecycle;
   }
 
@@ -80,7 +80,7 @@ public class TerminalCaseWorkItemCanceller {
                   workItemLifecycle.cancel(ref.id(), "casehub-engine", "case terminal: " + status);
                   LOG.debugf("Cancelled WorkItem %s for PlanItem %s", ref.id(), r.planItemId());
                 });
-        planItemStore.updateStatus(r.planItemId(), TaskStatus.CANCELLED, r.tenancyId());
+        planModelStore.updateStatus(r.planItemId(), TaskStatus.CANCELLED, r.tenancyId());
       } catch (Exception e) {
         LOG.warnf(
             e, "Failed to cancel WorkItem for PlanItem %s case %s", r.planItemId(), r.caseId());

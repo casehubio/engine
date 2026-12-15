@@ -24,7 +24,7 @@ import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.plan.PlanItemDefinition;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import io.casehub.engine.planning.store.NoOpPlanItemStore;
+import io.casehub.engine.planning.store.NoOpPlanModelStore;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +36,7 @@ class PlanningCasePlanModelSnapshotProviderTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanItemStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore());
     provider = new PlanningCasePlanModelSnapshotProvider(registry);
   }
 

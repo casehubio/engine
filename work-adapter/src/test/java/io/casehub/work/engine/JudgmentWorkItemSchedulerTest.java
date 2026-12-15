@@ -22,8 +22,8 @@ import io.casehub.api.model.TaskStatus;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.JudgmentScheduleRequest;
-import io.casehub.engine.common.spi.PlanItemStore;
-import io.casehub.engine.persistence.memory.InMemoryPlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
+import io.casehub.engine.persistence.memory.InMemoryPlanModelStore;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
 import io.casehub.work.api.spi.WorkItemCreator;
@@ -42,14 +42,15 @@ class JudgmentWorkItemSchedulerTest {
   @Inject JudgmentWorkItemScheduler scheduler;
   @Inject BlackboardRegistry registry;
   @Inject WorkItemCreator workItemCreator;
-  @Inject PlanItemStore planItemStore;
+  @Inject
+          PlanModelStore  planModelStore;
 
   private UUID caseId;
   private PlanItem planItem;
 
   @BeforeEach
   void setUp() {
-    if (planItemStore instanceof InMemoryPlanItemStore mem) {
+    if (planModelStore instanceof InMemoryPlanModelStore mem) {
       mem.clear();
     }
     caseId = UUID.randomUUID();
@@ -70,7 +71,7 @@ class JudgmentWorkItemSchedulerTest {
     scheduler.schedule(buildRequest());
 
     assertThat(planItem.getStatus()).isEqualTo(TaskStatus.DELEGATED);
-    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
+    assertThat(planModelStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())
@@ -79,7 +80,7 @@ class JudgmentWorkItemSchedulerTest {
 
   @Test
   void schedule_createsWorkItem_whenCasePlanModelEvicted() {
-    planItemStore.save(
+    planModelStore.save(
         PlanItemSaveRequest.primitive(
             caseId,
             planItem.getPlanItemId(),
@@ -98,7 +99,7 @@ class JudgmentWorkItemSchedulerTest {
 
     scheduler.schedule(buildRequest());
 
-    assertThat(planItemStore.findByCaseId(caseId, TENANCY_ID))
+    assertThat(planModelStore.findByCaseId(caseId, TENANCY_ID))
         .anyMatch(
             r ->
                 r.planItemId().equals(planItem.getPlanItemId())

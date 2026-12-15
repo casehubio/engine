@@ -20,7 +20,7 @@ import io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy;
 import io.casehub.engine.persistence.memory.InMemoryCaseInstanceRepository;
 import io.casehub.engine.persistence.memory.InMemoryCaseMetaModelRepository;
 import io.casehub.engine.persistence.memory.InMemoryEventLogRepository;
-import io.casehub.engine.persistence.memory.InMemoryPlanItemStore;
+import io.casehub.engine.persistence.memory.InMemoryPlanModelStore;
 import io.casehub.engine.persistence.memory.InMemorySubCaseGroupRepository;
 import io.quarkus.arc.DefaultBean;
 import jakarta.annotation.Priority;
@@ -70,7 +70,7 @@ public class PersistenceMemoryBeans {
   @Alternative
   @Priority(100)
   @ApplicationScoped
-  InMemoryPlanItemStore inMemoryPlanItemStore() {
-    return new InMemoryPlanItemStore();
+  InMemoryPlanModelStore inMemoryPlanItemStore() {
+    return new InMemoryPlanModelStore();
   }
 }

@@ -34,7 +34,7 @@ import io.casehub.eidos.api.AgentDescriptor;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.EventLogRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.plan.DagPlan;
 import io.casehub.engine.plan.DecompositionStrategy;
 import io.casehub.engine.plan.PlanningConstraints;
@@ -59,23 +59,23 @@ class DefaultGoalDecomposerTest {
   private StrategyResolver strategyResolver;
   private GoalAbandonmentEvaluator abandonmentEvaluator;
   private BlackboardRegistry blackboardRegistry;
-  private PlanItemStore planItemStore;
+  private PlanModelStore     planModelStore;
   private EventLogRepository eventLogRepository;
 
   @BeforeEach
   void setUp() {
     strategyResolver = mock(StrategyResolver.class);
     abandonmentEvaluator = mock(GoalAbandonmentEvaluator.class);
-    blackboardRegistry = mock(BlackboardRegistry.class);
-    planItemStore = mock(PlanItemStore.class);
-    eventLogRepository = mock(EventLogRepository.class);
+      blackboardRegistry = mock(BlackboardRegistry.class);
+      planModelStore     = mock(PlanModelStore.class);
+      eventLogRepository = mock(EventLogRepository.class);
 
     decomposer =
         new DefaultGoalDecomposer(
             strategyResolver,
             abandonmentEvaluator,
             blackboardRegistry,
-            planItemStore,
+            planModelStore,
             eventLogRepository,
             Optional.empty(),
             30000L);
@@ -128,7 +128,7 @@ class DefaultGoalDecomposerTest {
     when(strategyResolver.resolve(any(), anyString())).thenReturn(strategy);
 
     when(abandonmentEvaluator.activeGoals(any())).thenReturn(List.of(goal));
-    when(planItemStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
+    when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
     when(blackboardRegistry.getOrCreate(any(), anyString()))
         .thenReturn(mock(io.casehub.engine.planning.plan.CasePlanModel.class));
 
@@ -192,7 +192,7 @@ class DefaultGoalDecomposerTest {
     when(strategyResolver.resolve(any(), anyString())).thenReturn(strategy);
 
     when(abandonmentEvaluator.activeGoals(any())).thenReturn(List.of(goal));
-    when(planItemStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
+    when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
     when(blackboardRegistry.getOrCreate(any(), anyString()))
         .thenReturn(mock(io.casehub.engine.planning.plan.CasePlanModel.class));
 
@@ -269,7 +269,7 @@ class DefaultGoalDecomposerTest {
     when(strategy.decompose(any(), any())).thenReturn(DagPlan.singleton(step));
     when(strategyResolver.resolve(any(), anyString())).thenReturn(strategy);
     when(abandonmentEvaluator.activeGoals(any())).thenReturn(List.of(goal));
-    when(planItemStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
+    when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
 
     var casePlanModel = mock(io.casehub.engine.planning.plan.CasePlanModel.class);
     when(blackboardRegistry.getOrCreate(any(), anyString())).thenReturn(casePlanModel);
@@ -290,7 +290,7 @@ class DefaultGoalDecomposerTest {
 
     var saveCaptor =
         ArgumentCaptor.forClass(io.casehub.engine.common.internal.model.PlanItemSaveRequest.class);
-    verify(planItemStore).save(saveCaptor.capture(), any());
+    verify(planModelStore).save(saveCaptor.capture(), any());
     assertThat(saveCaptor.getValue().bindingName()).isEqualTo("gather");
   }
 
@@ -339,7 +339,7 @@ class DefaultGoalDecomposerTest {
     when(strategy.decompose(any(), any())).thenReturn(DagPlan.singleton(step));
     when(strategyResolver.resolve(any(), anyString())).thenReturn(strategy);
     when(abandonmentEvaluator.activeGoals(any())).thenReturn(List.of(goal));
-    when(planItemStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
+    when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
     when(blackboardRegistry.getOrCreate(any(), anyString()))
         .thenReturn(mock(io.casehub.engine.planning.plan.CasePlanModel.class));
 
@@ -350,7 +350,7 @@ class DefaultGoalDecomposerTest {
 
     decomposer.decompose(instance, definition, context);
 
-    verify(planItemStore, never()).save(any(), any());
+    verify(planModelStore, never()).save(any(), any());
   }
 
   @Test
@@ -414,7 +414,7 @@ class DefaultGoalDecomposerTest {
     when(strategy.decompose(any(), any())).thenReturn(DagPlan.singleton(step));
     when(strategyResolver.resolve(any(), anyString())).thenReturn(strategy);
     when(abandonmentEvaluator.activeGoals(any())).thenReturn(List.of(goal));
-    when(planItemStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
+    when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
 
     var casePlanModel = mock(io.casehub.engine.planning.plan.CasePlanModel.class);
     when(blackboardRegistry.getOrCreate(any(), anyString())).thenReturn(casePlanModel);

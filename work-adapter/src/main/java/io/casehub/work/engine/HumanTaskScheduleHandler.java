@@ -25,7 +25,7 @@ import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.internal.model.TargetType;
 import io.casehub.engine.common.spi.HumanTaskScheduleRequest;
 import io.casehub.engine.common.spi.HumanTaskScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
@@ -53,20 +53,20 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
   private static final int MAX_DISPATCH_ATTEMPTS = 3;
 
   private final BlackboardRegistry registry;
-  private final WorkItemCreator workItemCreator;
-  private final PlanItemStore planItemStore;
+  private final WorkItemCreator   workItemCreator;
+  private final PlanModelStore    planModelStore;
   private final WorkItemLifecycle workItemLifecycle;
 
   @Inject
   public HumanTaskScheduleHandler(
       BlackboardRegistry registry,
       WorkItemCreator workItemCreator,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       WorkItemLifecycle workItemLifecycle) {
     this.registry = registry;
-    this.workItemCreator = workItemCreator;
-    this.planItemStore = planItemStore;
-    this.workItemLifecycle = workItemLifecycle;
+      this.workItemCreator   = workItemCreator;
+      this.planModelStore    = planModelStore;
+      this.workItemLifecycle = workItemLifecycle;
   }
 
   @Override
@@ -247,9 +247,9 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
   private void handleCreateFailure(
       PlanItem item, HumanTaskScheduleRequest request, Exception e, String context) {
     int attempts =
-        planItemStore.incrementDispatchAttempts(item.getPlanItemId(), request.tenancyId());
+        planModelStore.incrementDispatchAttempts(item.getPlanItemId(), request.tenancyId());
     if (attempts >= MAX_DISPATCH_ATTEMPTS) {
-      planItemStore.updateStatus(item.getPlanItemId(), TaskStatus.FAULTED, request.tenancyId());
+      planModelStore.updateStatus(item.getPlanItemId(), TaskStatus.FAULTED, request.tenancyId());
       item.markFaulted();
       LOG.errorf(
           e,
@@ -268,7 +268,7 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
   private void saveAndMarkDelegated(
       PlanItem item, HumanTaskScheduleRequest request, WorkItemRef created, String callerRef) {
     try {
-      planItemStore.save(
+      planModelStore.save(
           PlanItemSaveRequest.primitive(
               request.caseId(),
               item.getPlanItemId(),

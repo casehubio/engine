@@ -41,7 +41,7 @@ import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.JudgmentPayload;
 import io.casehub.engine.common.spi.JudgmentRequest;
 import io.casehub.engine.common.spi.JudgmentScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.CasePlanModel;
@@ -65,7 +65,7 @@ class CaseCompensationServiceImplTest {
   private BlackboardRegistry blackboardRegistry;
   private CaseDefinitionRegistry caseDefinitionRegistry;
   private EventLogRepository eventLogRepository;
-  private PlanItemStore planItemStore;
+  private PlanModelStore     planModelStore;
 
   @SuppressWarnings("unchecked")
   private final jakarta.enterprise.inject.Instance<JudgmentScheduler> judgmentSchedulerInstance =
@@ -83,8 +83,8 @@ class CaseCompensationServiceImplTest {
     eventDispatcher = mock(EventDispatcher.class);
     blackboardRegistry = new BlackboardRegistry();
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
-    eventLogRepository = mock(EventLogRepository.class);
-    planItemStore = mock(PlanItemStore.class);
+      eventLogRepository = mock(EventLogRepository.class);
+      planModelStore     = mock(PlanModelStore.class);
 
     service =
         new CaseCompensationServiceImpl(
@@ -94,7 +94,7 @@ class CaseCompensationServiceImplTest {
             caseDefinitionRegistry,
             eventLogRepository,
             judgmentSchedulerInstance,
-            planItemStore);
+            planModelStore);
 
     caseId = UUID.randomUUID();
     instance = new CaseInstance();
@@ -163,7 +163,7 @@ class CaseCompensationServiceImplTest {
             null,
             "worker-a",
             null);
-    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
+    when(planModelStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
   }
 
   // --- Dispatch tests ---
@@ -243,7 +243,7 @@ class CaseCompensationServiceImplTest {
             null,
             "worker-a",
             null);
-    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
+    when(planModelStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
 
     service.compensate(caseId, "operator", "testing");
 
@@ -305,7 +305,7 @@ class CaseCompensationServiceImplTest {
             null,
             "worker-a",
             null);
-    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
+    when(planModelStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
 
     service.compensate(caseId, "operator", "testing judgment dispatch");
 
@@ -511,7 +511,7 @@ class CaseCompensationServiceImplTest {
             null,
             "worker-b",
             null);
-    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(recordA, recordB));
+    when(planModelStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(recordA, recordB));
 
     service.compensate(caseId, "operator", "full saga test");
 
@@ -589,7 +589,7 @@ class CaseCompensationServiceImplTest {
             null,
             "worker-a",
             null);
-    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
+    when(planModelStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
 
     service.compensate(caseId, "operator", "testing store-based sourcing");
 
@@ -623,7 +623,7 @@ class CaseCompensationServiceImplTest {
             null,
             "worker-a",
             null);
-    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
+    when(planModelStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
 
     service.compensate(caseId, "operator", "testing");
 
@@ -656,13 +656,13 @@ class CaseCompensationServiceImplTest {
             null,
             "worker-a",
             null);
-    when(planItemStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
+    when(planModelStore.findByCaseId(caseId, "test-tenant")).thenReturn(List.of(completedRecord));
 
     service.compensate(caseId, "operator", "testing persistence");
 
     ArgumentCaptor<PlanItemSaveRequest> saveCaptor =
         ArgumentCaptor.forClass(PlanItemSaveRequest.class);
-    verify(planItemStore)
+    verify(planModelStore)
         .save(saveCaptor.capture(), org.mockito.ArgumentMatchers.eq("test-tenant"));
 
     PlanItemSaveRequest saved = saveCaptor.getValue();

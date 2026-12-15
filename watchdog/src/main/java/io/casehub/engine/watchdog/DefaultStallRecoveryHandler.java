@@ -40,7 +40,7 @@ import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.JudgmentPayload;
 import io.casehub.engine.common.spi.JudgmentRequest;
 import io.casehub.engine.common.spi.JudgmentScheduler;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.common.spi.recovery.StallRecoveryHandler;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -62,8 +62,8 @@ public class DefaultStallRecoveryHandler implements StallRecoveryHandler {
   @Inject CaseDefinitionRegistry definitionRegistry;
   @Inject EventLogRepository eventLogRepository;
   @Inject io.casehub.api.spi.event.EventDispatcher eventDispatcher;
-  @Inject Instance<PlanItemStore> planItemStore;
-  @Inject Instance<JudgmentScheduler> judgmentScheduler;
+  @Inject Instance<PlanModelStore>                 planItemStore;
+  @Inject Instance<JudgmentScheduler>              judgmentScheduler;
   @Inject Instance<StallClassifier> stallClassifiers;
 
   @Override
@@ -162,7 +162,7 @@ public class DefaultStallRecoveryHandler implements StallRecoveryHandler {
     }
     if (!planItemStore.isResolvable()) return false;
 
-    PlanItemStore store = planItemStore.get();
+    PlanModelStore store = planItemStore.get();
     var record =
         store.findByCaseId(context.caseId(), context.tenancyId()).stream()
             .filter(r -> r.planItemId().equals(context.resolvedPlanItemId()))
@@ -197,7 +197,7 @@ public class DefaultStallRecoveryHandler implements StallRecoveryHandler {
     }
     if (!planItemStore.isResolvable()) return false;
 
-    PlanItemStore store = planItemStore.get();
+    PlanModelStore store = planItemStore.get();
     var record =
         store.findByCaseId(context.caseId(), context.tenancyId()).stream()
             .filter(r -> r.planItemId().equals(context.resolvedPlanItemId()))

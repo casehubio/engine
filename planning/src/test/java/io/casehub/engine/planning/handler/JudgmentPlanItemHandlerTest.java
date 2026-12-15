@@ -32,7 +32,7 @@ import io.casehub.engine.common.spi.event.PlanItemStateChangedEvent;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.plan.PlanItem;
 import io.casehub.engine.planning.registry.BlackboardRegistry;
-import io.casehub.engine.planning.store.NoOpPlanItemStore;
+import io.casehub.engine.planning.store.NoOpPlanModelStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -53,12 +53,12 @@ class JudgmentPlanItemHandlerTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanItemStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore());
     scheduler = new RecordingScheduler();
     capturedStateEvents.clear();
     var transitionService =
         new PlanItemTransitionService(
-            new NoOpPlanItemStore(),
+            new NoOpPlanModelStore(),
             mock(io.casehub.api.spi.event.EventDispatcher.class),
             stateEvents,
             new CompoundCompletionEvaluator(mock(io.casehub.api.spi.event.EventDispatcher.class)),

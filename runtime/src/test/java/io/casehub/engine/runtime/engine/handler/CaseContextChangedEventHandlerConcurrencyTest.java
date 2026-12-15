@@ -28,7 +28,7 @@ import io.casehub.api.spi.DispatchBudget;
 import io.casehub.api.spi.DispatchBudgetQuery;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +40,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
   @Test
   void applyDispatchBudget_caseCap_limits_dispatch_count() {
     var handler = mock(CaseContextChangedEventHandler.class, CALLS_REAL_METHODS);
-    var store = mock(PlanItemStore.class);
+    var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
     injectField(handler, "planItemStore", store);
@@ -71,7 +71,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
   @Test
   void applyDispatchBudget_allSlotsOccupied_returnsEmpty() {
     var handler = mock(CaseContextChangedEventHandler.class, CALLS_REAL_METHODS);
-    var store = mock(PlanItemStore.class);
+    var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
     injectField(handler, "planItemStore", store);
@@ -101,7 +101,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
   @Test
   void applyDispatchBudget_externalBudget_wins_when_lower() {
     var handler = mock(CaseContextChangedEventHandler.class, CALLS_REAL_METHODS);
-    var store = mock(PlanItemStore.class);
+    var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
     injectField(handler, "planItemStore", store);
@@ -128,7 +128,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
   @Test
   void applyDispatchBudget_nullMaxConcurrent_unlimited() {
     var handler = mock(CaseContextChangedEventHandler.class, CALLS_REAL_METHODS);
-    var store = mock(PlanItemStore.class);
+    var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
     injectField(handler, "planItemStore", store);
@@ -149,7 +149,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
   @Test
   void applyDispatchBudget_pendingPlanItems_notCounted() {
     var handler = mock(CaseContextChangedEventHandler.class, CALLS_REAL_METHODS);
-    var store = mock(PlanItemStore.class);
+    var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
     injectField(handler, "planItemStore", store);
@@ -181,7 +181,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
   @Test
   void applyDispatchBudget_emptySelected_returnsEmpty() {
     var handler = mock(CaseContextChangedEventHandler.class, CALLS_REAL_METHODS);
-    var store = mock(PlanItemStore.class);
+    var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
     injectField(handler, "planItemStore", store);

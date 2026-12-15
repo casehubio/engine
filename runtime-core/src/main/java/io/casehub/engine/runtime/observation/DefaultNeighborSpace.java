@@ -26,7 +26,7 @@ import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.observation.ObservationRegistry;
 import io.casehub.engine.common.internal.signal.SignalRegistry;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,7 +44,7 @@ public class DefaultNeighborSpace implements NeighborSpace {
   private final String tenancyId;
   private final String selfAgentId;
   private final String selfBindingName;
-  private final PlanItemStore planItemStore;
+  private final PlanModelStore planModelStore;
   private final ObservationRegistry observationRegistry;
   private final SignalRegistry signalRegistry;
   private final CaseDefinitionRegistry definitionRegistry;
@@ -56,7 +56,7 @@ public class DefaultNeighborSpace implements NeighborSpace {
       String tenancyId,
       String selfAgentId,
       String selfBindingName,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       ObservationRegistry observationRegistry,
       SignalRegistry signalRegistry,
       CaseDefinitionRegistry definitionRegistry,
@@ -66,7 +66,7 @@ public class DefaultNeighborSpace implements NeighborSpace {
     this.tenancyId = tenancyId;
     this.selfAgentId = selfAgentId;
     this.selfBindingName = selfBindingName;
-    this.planItemStore = planItemStore;
+    this.planModelStore = planModelStore;
     this.observationRegistry = observationRegistry;
     this.signalRegistry = signalRegistry;
     this.definitionRegistry = definitionRegistry;
@@ -76,8 +76,8 @@ public class DefaultNeighborSpace implements NeighborSpace {
 
   @Override
   public List<Neighbor> active() {
-    if (planItemStore == null) return List.of();
-    List<PlanItemRecord> items = planItemStore.findByCaseId(caseId, tenancyId);
+    if (planModelStore == null) return List.of();
+    List<PlanItemRecord> items = planModelStore.findByCaseId(caseId, tenancyId);
     Map<String, PlanItemRecord> byExecutor = new LinkedHashMap<>();
     for (PlanItemRecord item : items) {
       if (item.executorName() == null) continue;
@@ -148,7 +148,7 @@ public class DefaultNeighborSpace implements NeighborSpace {
 
   @Override
   public List<Neighbor> complementary() {
-    if (definitionRegistry == null || caseInstanceCache == null || planItemStore == null) {
+    if (definitionRegistry == null || caseInstanceCache == null || planModelStore == null) {
       return List.of();
     }
     var instance = caseInstanceCache.get(caseId);
@@ -172,7 +172,7 @@ public class DefaultNeighborSpace implements NeighborSpace {
             .flatMap(o -> o.watchedKeys().stream())
             .collect(Collectors.toSet());
 
-    List<PlanItemRecord> activeItems = planItemStore.findByCaseId(caseId, tenancyId);
+    List<PlanItemRecord> activeItems = planModelStore.findByCaseId(caseId, tenancyId);
     Set<String> result = new LinkedHashSet<>();
 
     for (PlanItemRecord item : activeItems) {

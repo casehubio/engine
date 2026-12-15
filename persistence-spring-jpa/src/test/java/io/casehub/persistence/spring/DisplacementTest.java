@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.CaseMetaModelRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Bean;
@@ -35,7 +35,7 @@ class DisplacementTest {
     assertThat(SpringJpaCaseInstanceRepository.class).isNotNull();
     assertThat(SpringJpaCaseMetaModelRepository.class).isNotNull();
     assertThat(SpringJpaEventLogRepository.class).isNotNull();
-    assertThat(SpringJpaPlanItemStore.class).isNotNull();
+    assertThat(SpringJpaPlanModelStore.class).isNotNull();
     assertThat(SpringJpaSubCaseGroupRepository.class).isNotNull();
 
     // Verify the auto-configuration class produces all 9 SPI beans
@@ -52,6 +52,6 @@ class DisplacementTest {
             CaseMetaModelRepository.class,
             EventLogRepository.class,
             SubCaseGroupRepository.class,
-            PlanItemStore.class);
+            PlanModelStore.class);
   }
 }

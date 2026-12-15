@@ -34,7 +34,7 @@ import io.casehub.engine.common.internal.jq.JQEvaluator;
 import io.casehub.engine.common.internal.jq.ValidationResult;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.ledger.api.spi.TrustScoreSource;
 import io.casehub.neocortex.memory.MemoryDomain;
 import io.casehub.neocortex.memory.cbr.CbrPlanRecord;
@@ -68,7 +68,7 @@ public class CbrCaseRetainObserver implements CaseOutcomeObserver {
 
   private final CbrRecordStore cbrStore;
   private final CaseDefinitionRegistry registry;
-  private final Instance<PlanItemStore> planItemStoreInstance;
+  private final Instance<PlanModelStore> planItemStoreInstance;
   private final JQEvaluator jqEvaluator;
   private final ExpressionEngineRegistry expressionEngineRegistry;
   private final Instance<TrustScoreSource> trustScoreSource;
@@ -77,7 +77,7 @@ public class CbrCaseRetainObserver implements CaseOutcomeObserver {
   public CbrCaseRetainObserver(
       CbrRecordStore cbrStore,
       CaseDefinitionRegistry registry,
-      Instance<PlanItemStore> planItemStoreInstance,
+      Instance<PlanModelStore> planItemStoreInstance,
       JQEvaluator jqEvaluator,
       ExpressionEngineRegistry expressionEngineRegistry,
       Instance<TrustScoreSource> trustScoreSource) {
@@ -146,8 +146,8 @@ public class CbrCaseRetainObserver implements CaseOutcomeObserver {
 
     Map<String, String> capabilityNameMap = buildRoutingKeyMap(definition);
 
-    PlanItemStore planItemStore = planItemStoreInstance.get();
-    List<PlanItemRecord> records = planItemStore.findByCaseId(event.caseId(), event.tenancyId());
+    PlanModelStore planModelStore = planItemStoreInstance.get();
+    List<PlanItemRecord> records = planModelStore.findByCaseId(event.caseId(), event.tenancyId());
 
     List<PlanItemRecord> sorted =
         records.stream()

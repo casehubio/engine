@@ -27,7 +27,7 @@ import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.JudgmentScheduler;
 import io.casehub.engine.common.spi.PlanAdaptationEvaluator;
-import io.casehub.engine.common.spi.PlanItemStore;
+import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.planning.adaptation.DeeperDecompositionHandler;
@@ -87,13 +87,13 @@ public class PlanningManualConfig {
   public DeeperDecompositionHandler deeperDecompositionHandler(
       StrategyResolver strategyResolver,
       CaseDefinitionRegistry caseDefinitionRegistry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       EventLogRepository eventLogRepository,
       Optional<CbrRetrievalService> cbrRetrievalService) {
     return new DeeperDecompositionHandler(
         strategyResolver,
         caseDefinitionRegistry,
-        planItemStore,
+        planModelStore,
         eventLogRepository,
         cbrRetrievalService);
   }
@@ -101,7 +101,7 @@ public class PlanningManualConfig {
   @Bean
   public DefaultPlanAdaptationEvaluator defaultPlanAdaptationEvaluator(
       BlackboardRegistry registry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       EventLogRepository eventLogRepository,
       CaseInstanceRepository caseInstanceRepository,
       CaseDefinitionRegistry caseDefinitionRegistry,
@@ -112,7 +112,7 @@ public class PlanningManualConfig {
       @Value("${casehub.engine.decomposition.timeout-ms:30000}") long timeoutMs) {
     return new DefaultPlanAdaptationEvaluator(
         registry,
-        planItemStore,
+        planModelStore,
         eventLogRepository,
         caseInstanceRepository,
         caseDefinitionRegistry,
@@ -194,7 +194,7 @@ public class PlanningManualConfig {
       StrategyResolver strategyResolver,
       GoalAbandonmentEvaluator abandonmentEvaluator,
       BlackboardRegistry blackboardRegistry,
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       EventLogRepository eventLogRepository,
       Optional<CbrRetrievalService> cbrRetrievalService,
       @Value("${casehub.engine.decomposition.timeout-ms:30000}") long timeoutMs) {
@@ -202,7 +202,7 @@ public class PlanningManualConfig {
         strategyResolver,
         abandonmentEvaluator,
         blackboardRegistry,
-        planItemStore,
+        planModelStore,
         eventLogRepository,
         cbrRetrievalService,
         timeoutMs);
@@ -251,7 +251,7 @@ public class PlanningManualConfig {
 
   @Bean
   public PlanItemTransitionService planItemTransitionService(
-      PlanItemStore planItemStore,
+      PlanModelStore planModelStore,
       EventDispatcher eventDispatcher,
       ApplicationEventPublisher publisher,
       CompoundCompletionEvaluator compoundCompletionEvaluator,
@@ -261,7 +261,7 @@ public class PlanningManualConfig {
       QuiescenceTracker quiescenceTracker) {
     var service =
         new PlanItemTransitionService(
-            planItemStore,
+                planModelStore,
             eventDispatcher,
             publisher::publishEvent,
             compoundCompletionEvaluator,
