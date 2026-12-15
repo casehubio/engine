@@ -65,7 +65,7 @@ class CaseCompensationServiceImplTest {
   private BlackboardRegistry blackboardRegistry;
   private CaseDefinitionRegistry caseDefinitionRegistry;
   private EventLogRepository eventLogRepository;
-  private PlanModelStore     planModelStore;
+  private PlanModelStore planModelStore;
 
   @SuppressWarnings("unchecked")
   private final jakarta.enterprise.inject.Instance<JudgmentScheduler> judgmentSchedulerInstance =
@@ -83,8 +83,8 @@ class CaseCompensationServiceImplTest {
     eventDispatcher = mock(EventDispatcher.class);
     blackboardRegistry = new BlackboardRegistry();
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
-      eventLogRepository = mock(EventLogRepository.class);
-      planModelStore     = mock(PlanModelStore.class);
+    eventLogRepository = mock(EventLogRepository.class);
+    planModelStore = mock(PlanModelStore.class);
 
     service =
         new CaseCompensationServiceImpl(

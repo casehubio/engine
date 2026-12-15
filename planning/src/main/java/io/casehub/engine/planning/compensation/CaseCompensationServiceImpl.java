@@ -75,7 +75,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
   private final CaseDefinitionRegistry caseDefinitionRegistry;
   private final EventLogRepository eventLogRepository;
   private final Instance<JudgmentScheduler> judgmentScheduler;
-  private final PlanModelStore              planModelStore;
+  private final PlanModelStore planModelStore;
 
   @Inject
   public CaseCompensationServiceImpl(
@@ -86,13 +86,13 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
       EventLogRepository eventLogRepository,
       Instance<JudgmentScheduler> judgmentScheduler,
       PlanModelStore planModelStore) {
-      this.caseInstanceCache      = caseInstanceCache;
-      this.eventDispatcher        = eventDispatcher;
-      this.blackboardRegistry     = blackboardRegistry;
-      this.caseDefinitionRegistry = caseDefinitionRegistry;
-      this.eventLogRepository     = eventLogRepository;
-      this.judgmentScheduler      = judgmentScheduler;
-      this.planModelStore         = planModelStore;
+    this.caseInstanceCache = caseInstanceCache;
+    this.eventDispatcher = eventDispatcher;
+    this.blackboardRegistry = blackboardRegistry;
+    this.caseDefinitionRegistry = caseDefinitionRegistry;
+    this.eventLogRepository = eventLogRepository;
+    this.judgmentScheduler = judgmentScheduler;
+    this.planModelStore = planModelStore;
   }
 
   @Override

@@ -38,8 +38,7 @@ import org.junit.jupiter.api.Test;
 class BlackboardRegistryLazyHydrationTest {
 
   @Inject BlackboardRegistry registry;
-  @Inject
-          PlanModelStore     planModelStore;
+  @Inject PlanModelStore planModelStore;
 
   @BeforeEach
   void setUp() {

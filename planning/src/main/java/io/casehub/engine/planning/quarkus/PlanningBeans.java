@@ -84,12 +84,11 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.Produces;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.jboss.logging.Logger;
-
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 @ApplicationScoped
 public class PlanningBeans {
@@ -362,7 +361,7 @@ public class PlanningBeans {
       QuiescenceTracker quiescenceTracker) {
     var service =
         new PlanItemTransitionService(
-                planModelStore,
+            planModelStore,
             eventDispatcher,
             event -> planItemStateChangedEvents.fireAsync(event),
             compoundCompletionEvaluator,
@@ -457,14 +456,15 @@ public class PlanningBeans {
 
   // ── registry ──
 
-    @Produces
-    @ApplicationScoped
-    BlackboardRegistry blackboardRegistry(PlanModelStore planModelStore, io.casehub.engine.common.spi.EventLogRepository eventLogRepository) {
-        return new BlackboardRegistry(planModelStore, eventLogRepository);
-    }
+  @Produces
+  @ApplicationScoped
+  BlackboardRegistry blackboardRegistry(
+      PlanModelStore planModelStore,
+      io.casehub.engine.common.spi.EventLogRepository eventLogRepository) {
+    return new BlackboardRegistry(planModelStore, eventLogRepository);
+  }
 
-
-    // ── snapshot ──
+  // ── snapshot ──
 
   @Produces
   @ApplicationScoped

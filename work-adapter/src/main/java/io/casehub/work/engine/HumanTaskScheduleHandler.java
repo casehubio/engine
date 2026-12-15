@@ -53,8 +53,8 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
   private static final int MAX_DISPATCH_ATTEMPTS = 3;
 
   private final BlackboardRegistry registry;
-  private final WorkItemCreator   workItemCreator;
-  private final PlanModelStore    planModelStore;
+  private final WorkItemCreator workItemCreator;
+  private final PlanModelStore planModelStore;
   private final WorkItemLifecycle workItemLifecycle;
 
   @Inject
@@ -64,9 +64,9 @@ public class HumanTaskScheduleHandler implements HumanTaskScheduler {
       PlanModelStore planModelStore,
       WorkItemLifecycle workItemLifecycle) {
     this.registry = registry;
-      this.workItemCreator   = workItemCreator;
-      this.planModelStore    = planModelStore;
-      this.workItemLifecycle = workItemLifecycle;
+    this.workItemCreator = workItemCreator;
+    this.planModelStore = planModelStore;
+    this.workItemLifecycle = workItemLifecycle;
   }
 
   @Override

@@ -56,8 +56,8 @@ class CompensationTimelineQueryTest {
   private CompensationQueryService service;
   private CaseInstanceRepository instanceRepository;
   private CaseDefinitionRegistry definitionRegistry;
-  private CaseHubRuntime   runtime;
-  private PlanModelStore   planModelStore;
+  private CaseHubRuntime runtime;
+  private PlanModelStore planModelStore;
   private CurrentPrincipal currentPrincipal;
 
   @BeforeEach
@@ -65,15 +65,15 @@ class CompensationTimelineQueryTest {
     service = new CompensationQueryService();
     instanceRepository = mock(CaseInstanceRepository.class);
     definitionRegistry = mock(CaseDefinitionRegistry.class);
-      runtime          = mock(CaseHubRuntime.class);
-      planModelStore   = mock(PlanModelStore.class);
-      currentPrincipal = mock(CurrentPrincipal.class);
+    runtime = mock(CaseHubRuntime.class);
+    planModelStore = mock(PlanModelStore.class);
+    currentPrincipal = mock(CurrentPrincipal.class);
 
     service.instanceRepository = instanceRepository;
     service.definitionRegistry = definitionRegistry;
-      service.runtime          = runtime;
-      service.planModelStore   = planModelStore;
-      service.currentPrincipal = currentPrincipal;
+    service.runtime = runtime;
+    service.planModelStore = planModelStore;
+    service.currentPrincipal = currentPrincipal;
 
     when(currentPrincipal.tenancyId()).thenReturn("test-tenant");
   }

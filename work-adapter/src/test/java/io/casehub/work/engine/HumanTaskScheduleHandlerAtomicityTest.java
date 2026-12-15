@@ -106,9 +106,8 @@ class HumanTaskScheduleHandlerAtomicityTest {
 
   @Inject BlackboardRegistry registry;
   @Inject HumanTaskScheduleHandler handler;
-  @Inject WorkItemStore  workItemStore;
-  @Inject
-          PlanModelStore planModelStore;
+  @Inject WorkItemStore workItemStore;
+  @Inject PlanModelStore planModelStore;
 
   private UUID caseId;
   private PlanItem planItem;

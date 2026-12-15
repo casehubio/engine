@@ -43,9 +43,8 @@ public class RestServiceBeans {
   @Inject CaseHubRuntime runtime;
   @Inject CaseInstanceRepository instanceRepository;
   @Inject ExpressionEngineRegistry expressionEngineRegistry;
-  @Inject
-          PlanModelStore           planModelStore;
-  @Inject ObjectMapper             objectMapper;
+  @Inject PlanModelStore planModelStore;
+  @Inject ObjectMapper objectMapper;
   @Inject CaseMetaModelRepository metaModelRepository;
   @Inject EventLogRepository eventLogRepository;
   @Inject CasePlanModelSnapshotProvider planModelProvider;

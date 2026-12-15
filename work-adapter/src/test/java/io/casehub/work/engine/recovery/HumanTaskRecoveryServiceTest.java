@@ -50,9 +50,8 @@ class HumanTaskRecoveryServiceTest {
 
   @Inject HumanTaskRecoveryService recoveryService;
   @Inject BlackboardRegistry registry;
-  @Inject
-          PlanModelStore     planModelStore;
-  @Inject WorkItemStore      workItemStore;
+  @Inject PlanModelStore planModelStore;
+  @Inject WorkItemStore workItemStore;
   @Inject CaseInstanceRepository caseInstanceRepository;
   @Inject VertxEventDispatcher eventDispatcher;
 
@@ -157,10 +156,10 @@ class HumanTaskRecoveryServiceTest {
 
   private TaskStatus lookupStatus() {
     return planModelStore.findByCaseId(caseId, "test-tenant").stream()
-                         .filter(r -> r.planItemId().equals(planItemId))
-                         .findFirst()
-                         .map(io.casehub.engine.common.internal.model.PlanItemRecord::status)
-                         .orElseThrow();
+        .filter(r -> r.planItemId().equals(planItemId))
+        .findFirst()
+        .map(io.casehub.engine.common.internal.model.PlanItemRecord::status)
+        .orElseThrow();
   }
 
   private WorkItem createWorkItem(String ref, WorkItemStatus status) {

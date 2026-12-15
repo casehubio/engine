@@ -21,13 +21,12 @@ import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.engine.planning.plan.CasePlanModel;
 import io.casehub.engine.planning.plan.DefaultCasePlanModel;
 import io.casehub.engine.planning.store.NoOpPlanModelStore;
-import org.jboss.logging.Logger;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.jboss.logging.Logger;
 
 /**
  * Shared registry of per-case {@link CasePlanModel} instances and the worker-name-to-PlanItemId
@@ -37,18 +36,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * map removal instead of three. See casehubio/engine#292.
  *
  * <p>Plan model state is durable — hydrated from {@link PlanModelStore} on first {@link
- * #getOrCreate} access after a restart, following the CaseInstanceLoader pattern
- * (hydrate externally, putIfAbsent atomically). See casehubio/engine#1395.
+ * #getOrCreate} access after a restart, following the CaseInstanceLoader pattern (hydrate
+ * externally, putIfAbsent atomically). See casehubio/engine#1395.
  */
 public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettable {
 
   private static final Logger LOG = Logger.getLogger(BlackboardRegistry.class);
 
   static final class CaseEntry {
-    final String                            tenancyId;
-    final CasePlanModel                     planModel;
+    final String tenancyId;
+    final CasePlanModel planModel;
     final ConcurrentHashMap<String, String> completionIndex = new ConcurrentHashMap<>();
-    final AtomicBoolean                     configured      = new AtomicBoolean(false);
+    final AtomicBoolean configured = new AtomicBoolean(false);
 
     CaseEntry(UUID caseId, String tenancyId) {
       this.tenancyId = tenancyId;
@@ -56,18 +55,20 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
     }
   }
 
-  private final ConcurrentHashMap<UUID, CaseEntry> entries  = new ConcurrentHashMap<>();
-  private final PlanItemRestorer                   restorer = new PlanItemRestorer();
+  private final ConcurrentHashMap<UUID, CaseEntry> entries = new ConcurrentHashMap<>();
+  private final PlanItemRestorer restorer = new PlanItemRestorer();
 
-  private final PlanModelStore                                  planModelStore;
-  private final CrossTenantPlanModelStore                       crossTenantPlanModelStore;
+  private final PlanModelStore planModelStore;
+  private final CrossTenantPlanModelStore crossTenantPlanModelStore;
   private final io.casehub.engine.common.spi.EventLogRepository eventLogRepository;
 
-  public BlackboardRegistry(PlanModelStore planModelStore, io.casehub.engine.common.spi.EventLogRepository eventLogRepository) {
-    this.planModelStore            = planModelStore;
+  public BlackboardRegistry(
+      PlanModelStore planModelStore,
+      io.casehub.engine.common.spi.EventLogRepository eventLogRepository) {
+    this.planModelStore = planModelStore;
     this.crossTenantPlanModelStore =
-            planModelStore instanceof CrossTenantPlanModelStore ct ? ct : null;
-    this.eventLogRepository        = eventLogRepository;
+        planModelStore instanceof CrossTenantPlanModelStore ct ? ct : null;
+    this.eventLogRepository = eventLogRepository;
   }
 
   public BlackboardRegistry(PlanModelStore planModelStore) {
@@ -80,10 +81,11 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
 
   /**
    * Returns the {@link CasePlanModel} for the given case, hydrating from the store on first access.
-   * Follows the CaseInstanceLoader pattern: build fully-hydrated entry externally, then
-   * atomically insert via putIfAbsent.
+   * Follows the CaseInstanceLoader pattern: build fully-hydrated entry externally, then atomically
+   * insert via putIfAbsent.
    */
-  public CasePlanModel getOrCreate(UUID caseId, String tenancyId, io.casehub.api.model.CaseDefinition definition) {
+  public CasePlanModel getOrCreate(
+      UUID caseId, String tenancyId, io.casehub.api.model.CaseDefinition definition) {
     CaseEntry existing = entries.get(caseId);
     if (existing != null) {
       return existing.planModel;
@@ -91,9 +93,9 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
 
     List<PlanItemRecord> itemRecords = planModelStore.findByCaseId(caseId, tenancyId);
     List<io.casehub.engine.common.internal.model.CompoundDefinitionRecord> compoundRecords =
-            planModelStore.findCompoundsByCaseId(caseId, tenancyId);
+        planModelStore.findCompoundsByCaseId(caseId, tenancyId);
     java.util.Optional<io.casehub.engine.common.internal.model.PlanModelStateRecord> stateRecord =
-            planModelStore.findPlanModelState(caseId, tenancyId);
+        planModelStore.findPlanModelState(caseId, tenancyId);
 
     CaseEntry entry = new CaseEntry(caseId, tenancyId);
     if (entry.planModel instanceof DefaultCasePlanModel dcpm) {
@@ -101,9 +103,10 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
     }
 
     if (!itemRecords.isEmpty() || !compoundRecords.isEmpty() || stateRecord.isPresent()) {
-      List<PlanItemRecord> sorted = itemRecords.stream()
-                                               .sorted(java.util.Comparator.comparing(PlanItemRecord::createdAt))
-                                               .toList();
+      List<PlanItemRecord> sorted =
+          itemRecords.stream()
+              .sorted(java.util.Comparator.comparing(PlanItemRecord::createdAt))
+              .toList();
 
       for (PlanItemRecord r : sorted) {
         io.casehub.engine.planning.plan.PlanItem item = restorer.restore(r);
@@ -116,22 +119,24 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
       if (eventLogRepository != null) {
         try {
           List<io.casehub.engine.common.internal.history.EventLog> subcaseEvents =
-                  eventLogRepository.findByCaseAndTypes(
-                          caseId,
-                          List.of(io.casehub.api.model.event.CaseHubEventType.SUBCASE_STARTED),
-                          tenancyId);
+              eventLogRepository.findByCaseAndTypes(
+                  caseId,
+                  List.of(io.casehub.api.model.event.CaseHubEventType.SUBCASE_STARTED),
+                  tenancyId);
           for (var evt : subcaseEvents) {
-            String                                  childCaseId = evt.getWorkerId();
-            com.fasterxml.jackson.databind.JsonNode meta        = evt.getMetadata();
+            String childCaseId = evt.getWorkerId();
+            com.fasterxml.jackson.databind.JsonNode meta = evt.getMetadata();
             if (childCaseId != null && meta != null && meta.has("bindingName")) {
               String bindingName = meta.get("bindingName").asText();
-              entry.planModel.getPlanItemByBindingName(bindingName)
-                      .ifPresent(pi -> entry.completionIndex.put(childCaseId, pi.id()));
+              entry
+                  .planModel
+                  .getPlanItemByBindingName(bindingName)
+                  .ifPresent(pi -> entry.completionIndex.put(childCaseId, pi.id()));
             }
           }
         } catch (Exception ex) {
-          LOG.warnf("Failed to rebuild subcase completionIndex for case %s: %s",
-                    caseId, ex.getMessage());
+          LOG.warnf(
+              "Failed to rebuild subcase completionIndex for case %s: %s", caseId, ex.getMessage());
         }
       }
 
@@ -147,32 +152,30 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
     return (winner != null ? winner : entry).planModel;
   }
 
-  /**
-   * Backward-compatible overload for callers without a CaseDefinition.
-   */
+  /** Backward-compatible overload for callers without a CaseDefinition. */
   public CasePlanModel getOrCreate(UUID caseId, String tenancyId) {
     return getOrCreate(caseId, tenancyId, null);
   }
 
   /**
-   * Returns the {@link CasePlanModel} for the given case with tenancy defense-in-depth.
-   * No hydration — returns only what is already in memory.
+   * Returns the {@link CasePlanModel} for the given case with tenancy defense-in-depth. No
+   * hydration — returns only what is already in memory.
    */
   public Optional<CasePlanModel> get(UUID caseId, String tenancyId) {
     CaseEntry e = entries.get(caseId);
-    if (e == null) {return Optional.empty();}
+    if (e == null) {
+      return Optional.empty();
+    }
     if (!e.tenancyId.equals(tenancyId)) {
       LOG.warnf(
-              "Tenant mismatch for caseId=%s (stored=%s, requested=%s)",
-              caseId, e.tenancyId, tenancyId);
+          "Tenant mismatch for caseId=%s (stored=%s, requested=%s)",
+          caseId, e.tenancyId, tenancyId);
       return Optional.empty();
     }
     return Optional.of(e.planModel);
   }
 
-  /**
-   * UUID-only get for callers without tenancyId. No hydration — returns only what is in memory.
-   */
+  /** UUID-only get for callers without tenancyId. No hydration — returns only what is in memory. */
   public Optional<CasePlanModel> get(UUID caseId) {
     CaseEntry e = entries.get(caseId);
     return e == null ? Optional.empty() : Optional.of(e.planModel);
@@ -190,19 +193,19 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
     return e == null ? Optional.empty() : Optional.ofNullable(e.completionIndex.get(workerName));
   }
 
-  /**
-   * Atomically marks a case as configured. Returns {@code true} only the first time per case.
-   */
+  /** Atomically marks a case as configured. Returns {@code true} only the first time per case. */
   public boolean markConfigured(UUID caseId) {
     CaseEntry e = entries.get(caseId);
-    if (e == null) {return false;}
+    if (e == null) {
+      return false;
+    }
     boolean first = e.configured.compareAndSet(false, true);
     if (first) {
       try {
         planModelStore.savePlanModelState(
-                new io.casehub.engine.common.internal.model.PlanModelStateSaveRequest(
-                        caseId, null, null, null, null, true, e.tenancyId),
-                e.tenancyId);
+            new io.casehub.engine.common.internal.model.PlanModelStateSaveRequest(
+                caseId, null, null, null, null, true, e.tenancyId),
+            e.tenancyId);
       } catch (Exception ex) {
         LOG.warnf("Failed to persist configured state for case %s: %s", caseId, ex.getMessage());
       }
@@ -238,9 +241,8 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
 
   private static boolean isIndexable(io.casehub.api.model.TaskStatus status) {
     return status == io.casehub.api.model.TaskStatus.COMPLETED
-           || status == io.casehub.api.model.TaskStatus.RUNNING
-           || status == io.casehub.api.model.TaskStatus.DELEGATED
-           || status == io.casehub.api.model.TaskStatus.DISPATCHING;
+        || status == io.casehub.api.model.TaskStatus.RUNNING
+        || status == io.casehub.api.model.TaskStatus.DELEGATED
+        || status == io.casehub.api.model.TaskStatus.DISPATCHING;
   }
 }
-

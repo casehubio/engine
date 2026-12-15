@@ -36,13 +36,13 @@ import org.junit.jupiter.api.Test;
 class StallRecoveryDispatchHandlerTest {
 
   private StallRecoveryDispatchHandler handler;
-  private PlanModelStore               planModelStore;
+  private PlanModelStore planModelStore;
 
   @SuppressWarnings("unchecked")
   @BeforeEach
   void setUp() {
-      handler        = new StallRecoveryDispatchHandler();
-      planModelStore = mock(PlanModelStore.class);
+    handler = new StallRecoveryDispatchHandler();
+    planModelStore = mock(PlanModelStore.class);
     Instance<PlanModelStore> instance = mock(Instance.class);
     when(instance.isResolvable()).thenReturn(true);
     when(instance.get()).thenReturn(planModelStore);

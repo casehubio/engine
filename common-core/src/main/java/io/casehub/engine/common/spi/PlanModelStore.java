@@ -22,7 +22,6 @@ import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
 import io.casehub.engine.common.internal.model.PlanModelStateRecord;
 import io.casehub.engine.common.internal.model.PlanModelStateSaveRequest;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -46,23 +45,23 @@ public interface PlanModelStore {
     return 0;
   }
 
-    default void saveCompoundDefinition(CompoundDefinitionSaveRequest request, String tenancyId)                          {}
+  default void saveCompoundDefinition(CompoundDefinitionSaveRequest request, String tenancyId) {}
 
-    default void updateCompoundState(String compoundId, UUID caseId, TaskStatus status, int generation, String tenancyId) {}
+  default void updateCompoundState(
+      String compoundId, UUID caseId, TaskStatus status, int generation, String tenancyId) {}
 
-    default List<CompoundDefinitionRecord> findCompoundsByCaseId(UUID caseId, String tenancyId) {
-        return List.of();
-    }
+  default List<CompoundDefinitionRecord> findCompoundsByCaseId(UUID caseId, String tenancyId) {
+    return List.of();
+  }
 
-    default void deleteCompoundsByCaseId(UUID caseId, String tenancyId)                  {}
+  default void deleteCompoundsByCaseId(UUID caseId, String tenancyId) {}
 
-    default void savePlanModelState(PlanModelStateSaveRequest request, String tenancyId) {}
+  default void savePlanModelState(PlanModelStateSaveRequest request, String tenancyId) {}
 
-    default java.util.Optional<PlanModelStateRecord> findPlanModelState(UUID caseId, String tenancyId) {
-        return java.util.Optional.empty();
-    }
+  default java.util.Optional<PlanModelStateRecord> findPlanModelState(
+      UUID caseId, String tenancyId) {
+    return java.util.Optional.empty();
+  }
 
-    default void deletePlanModelState(UUID caseId, String tenancyId) {}
-
-
+  default void deletePlanModelState(UUID caseId, String tenancyId) {}
 }

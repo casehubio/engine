@@ -52,9 +52,8 @@ public class CompensationQueryService {
 
   @Inject CaseInstanceRepository instanceRepository;
   @Inject CaseDefinitionRegistry definitionRegistry;
-  @Inject CaseHubRuntime   runtime;
-  @Inject
-          PlanModelStore   planModelStore;
+  @Inject CaseHubRuntime runtime;
+  @Inject PlanModelStore planModelStore;
   @Inject CurrentPrincipal currentPrincipal;
   @Inject CaseLedgerEntryRepository ledgerRepository;
 

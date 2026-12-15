@@ -26,10 +26,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.DynamicUpdate;
-
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @DynamicUpdate
@@ -95,36 +94,36 @@ public class PlanItemEntity {
 
   @Column(name = "dispatch_attempts", nullable = false)
   public int dispatchAttempts;
+
   @Enumerated(EnumType.STRING)
   @Column(name = "plan_item_type", nullable = false, length = 20)
-  public io.casehub.engine.common.internal.model.PlanItemType planItemType = io.casehub.engine.common.internal.model.PlanItemType.PRIMITIVE;
+  public io.casehub.engine.common.internal.model.PlanItemType planItemType =
+      io.casehub.engine.common.internal.model.PlanItemType.PRIMITIVE;
 
-    @Column(name = "parent_compound_id", length = 255)
-    public String parentCompoundId;
+  @Column(name = "parent_compound_id", length = 255)
+  public String parentCompoundId;
 
-    @Column(name = "completion_semantics", length = 50)
-    public String completionSemantics;
+  @Column(name = "completion_semantics", length = 50)
+  public String completionSemantics;
 
-    @Column(name = "dispatch_mode", length = 20)
-    public String dispatchMode;
+  @Column(name = "dispatch_mode", length = 20)
+  public String dispatchMode;
 
-    @Column(name = "planning_strategy", length = 255)
-    public String planningStrategy;
+  @Column(name = "planning_strategy", length = 255)
+  public String planningStrategy;
 
-    @Column(name = "repeatable", nullable = false)
-    public boolean repeatable;
+  @Column(name = "repeatable", nullable = false)
+  public boolean repeatable;
 
-    @Column(name = "variant_id", length = 255)
-    public String variantId;
+  @Column(name = "variant_id", length = 255)
+  public String variantId;
 
-    @Column(name = "compensation", nullable = false)
-    public boolean compensation;
+  @Column(name = "compensation", nullable = false)
+  public boolean compensation;
 
-    @Column(name = "compensates_item_id", length = 36)
-    public String compensatesItemId;
+  @Column(name = "compensates_item_id", length = 36)
+  public String compensatesItemId;
 
-    @Column(name = "priority", nullable = false)
-    public int priority;
-
-
+  @Column(name = "priority", nullable = false)
+  public int priority;
 }

@@ -61,9 +61,8 @@ class HumanTaskScheduleHandlerTest {
   @Inject BlackboardRegistry registry;
   @Inject WorkItemStore workItemStore;
   @Inject WorkItemTemplateStore templateStore;
-  @Inject
-          PlanModelStore        planModelStore;
-  private UUID                  caseId;
+  @Inject PlanModelStore planModelStore;
+  private UUID caseId;
   private PlanItem planItem;
 
   @BeforeEach

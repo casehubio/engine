@@ -51,8 +51,13 @@ public class PlanModelStateEntity {
 
   public PlanModelStateRecord toRecord() {
     return new PlanModelStateRecord(
-        caseId, focus, focusRationale, resourceBudget,
-        requiresThresholdTriggered, configured, tenancyId);
+        caseId,
+        focus,
+        focusRationale,
+        resourceBudget,
+        requiresThresholdTriggered,
+        configured,
+        tenancyId);
   }
 
   public static PlanModelStateEntity fromRequest(PlanModelStateSaveRequest r) {

@@ -48,20 +48,20 @@ class TerminalCaseWorkItemCancellerTest {
   private static final String PLAN_ITEM_ID = "pi-001";
 
   private CrossTenantPlanModelStore crossTenantStore;
-  private PlanModelStore            planModelStore;
-  private WorkItemCreator          workItemCreator;
+  private PlanModelStore planModelStore;
+  private WorkItemCreator workItemCreator;
   private WorkItemLifecycle workItemLifecycle;
   private TerminalCaseWorkItemCanceller canceller;
 
   @BeforeEach
   void setUp() {
-      crossTenantStore  = mock(CrossTenantPlanModelStore.class);
-      planModelStore    = mock(PlanModelStore.class);
-      workItemCreator   = mock(WorkItemCreator.class);
-      workItemLifecycle = mock(WorkItemLifecycle.class);
-      canceller         =
+    crossTenantStore = mock(CrossTenantPlanModelStore.class);
+    planModelStore = mock(PlanModelStore.class);
+    workItemCreator = mock(WorkItemCreator.class);
+    workItemLifecycle = mock(WorkItemLifecycle.class);
+    canceller =
         new TerminalCaseWorkItemCanceller(
-                crossTenantStore, planModelStore, workItemCreator, workItemLifecycle);
+            crossTenantStore, planModelStore, workItemCreator, workItemLifecycle);
   }
 
   @Test

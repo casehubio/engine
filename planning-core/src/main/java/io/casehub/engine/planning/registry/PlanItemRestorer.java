@@ -23,45 +23,44 @@ import io.casehub.engine.planning.plan.PlanItem;
 @SuppressWarnings("removal")
 class PlanItemRestorer {
 
-    PlanItem restore(PlanItemRecord r) {
-        BindingTarget target =
-                switch (r.targetType()) {
-                    case HUMAN_TASK -> buildHumanTaskTarget(r.outputMappingExpression());
-                    case JUDGMENT -> buildJudgmentTarget(r.outputMappingExpression());
-                    default -> null;
-                };
-        io.casehub.api.model.ExecutorRef executor =
-                r.executorName() != null
-                ? io.casehub.api.model.ExecutorRef.of(r.executorName(), r.executorDescription())
-                : null;
-        return PlanItem.restore(
-                r.planItemId(),
-                r.bindingName(),
-                executor,
-                target,
-                r.status(),
-                r.createdAt(),
-                r.description(),
-                r.priority(),
-                r.compensation(),
-                r.compensatesItemId());
-    }
+  PlanItem restore(PlanItemRecord r) {
+    BindingTarget target =
+        switch (r.targetType()) {
+          case HUMAN_TASK -> buildHumanTaskTarget(r.outputMappingExpression());
+          case JUDGMENT -> buildJudgmentTarget(r.outputMappingExpression());
+          default -> null;
+        };
+    io.casehub.api.model.ExecutorRef executor =
+        r.executorName() != null
+            ? io.casehub.api.model.ExecutorRef.of(r.executorName(), r.executorDescription())
+            : null;
+    return PlanItem.restore(
+        r.planItemId(),
+        r.bindingName(),
+        executor,
+        target,
+        r.status(),
+        r.createdAt(),
+        r.description(),
+        r.priority(),
+        r.compensation(),
+        r.compensatesItemId());
+  }
 
-    private io.casehub.api.model.JudgmentTarget buildJudgmentTarget(String expr) {
-        io.casehub.api.model.JudgmentTarget.Builder b =
-                io.casehub.api.model.JudgmentTarget.builder().prompt("[restored]").title("[restored]");
-        if (expr != null) {
-            b = b.outputMapping(expr);
-        }
-        return b.build();
+  private io.casehub.api.model.JudgmentTarget buildJudgmentTarget(String expr) {
+    io.casehub.api.model.JudgmentTarget.Builder b =
+        io.casehub.api.model.JudgmentTarget.builder().prompt("[restored]").title("[restored]");
+    if (expr != null) {
+      b = b.outputMapping(expr);
     }
+    return b.build();
+  }
 
-    private HumanTaskTarget buildHumanTaskTarget(String expr) {
-        HumanTaskTarget.Builder b = HumanTaskTarget.inline().title("[restored]");
-        if (expr != null) {
-            b = b.outputMapping(expr);
-        }
-        return b.build();
+  private HumanTaskTarget buildHumanTaskTarget(String expr) {
+    HumanTaskTarget.Builder b = HumanTaskTarget.inline().title("[restored]");
+    if (expr != null) {
+      b = b.outputMapping(expr);
     }
+    return b.build();
+  }
 }
-

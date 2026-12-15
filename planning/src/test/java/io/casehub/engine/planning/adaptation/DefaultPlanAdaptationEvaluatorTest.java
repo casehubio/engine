@@ -62,7 +62,7 @@ class DefaultPlanAdaptationEvaluatorTest {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private BlackboardRegistry registry;
-  private PlanModelStore     planModelStore;
+  private PlanModelStore planModelStore;
   private EventLogRepository eventLogRepository;
   private CaseInstanceRepository caseInstanceRepository;
   private CaseDefinitionRegistry caseDefinitionRegistry;
@@ -83,9 +83,9 @@ class DefaultPlanAdaptationEvaluatorTest {
 
   @BeforeEach
   void setUp() {
-      registry           = mock(BlackboardRegistry.class);
-      planModelStore     = mock(PlanModelStore.class);
-      eventLogRepository = mock(EventLogRepository.class);
+    registry = mock(BlackboardRegistry.class);
+    planModelStore = mock(PlanModelStore.class);
+    eventLogRepository = mock(EventLogRepository.class);
     caseInstanceRepository = mock(CaseInstanceRepository.class);
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
     strategyResolver = mock(StrategyResolver.class);

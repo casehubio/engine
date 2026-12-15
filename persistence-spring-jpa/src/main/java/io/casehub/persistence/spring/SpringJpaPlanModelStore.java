@@ -23,10 +23,9 @@ import io.casehub.engine.common.spi.PlanModelStore;
 import io.casehub.persistence.jpa.PlanItemEntity;
 import io.casehub.persistence.jpa.TenantContextManager;
 import jakarta.persistence.EntityManager;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.UUID;
+import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
 class SpringJpaPlanModelStore implements PlanModelStore, CrossTenantPlanModelStore {
@@ -43,31 +42,31 @@ class SpringJpaPlanModelStore implements PlanModelStore, CrossTenantPlanModelSto
   public void save(PlanItemSaveRequest request, String tenancyId) {
     tcm.setTenantContext(tenancyId);
     PlanItemEntity e = new PlanItemEntity();
-    e.tenancyId               = tenancyId;
-    e.caseId                  = request.caseId();
-    e.planItemId              = request.planItemId();
-    e.bindingName             = request.bindingName();
-    e.status                  = request.status();
-    e.createdAt               = request.createdAt();
-    e.completedAt             = null;
-    e.targetType              = request.targetType();
+    e.tenancyId = tenancyId;
+    e.caseId = request.caseId();
+    e.planItemId = request.planItemId();
+    e.bindingName = request.bindingName();
+    e.status = request.status();
+    e.createdAt = request.createdAt();
+    e.completedAt = null;
+    e.targetType = request.targetType();
     e.outputMappingExpression = request.outputMappingExpression();
-    e.description             = request.description();
-    e.executorName            = request.executorName();
-    e.executorDescription     = request.executorDescription();
-    e.lifecycleScope          = request.lifecycleScope();
-    e.activationContext       =
-            request.activationContext() != null ? request.activationContext().toString() : null;
-    e.capabilityName          = request.capabilityName();
-    e.planItemType            = request.planItemType();
-    e.parentCompoundId        = request.parentCompoundId();
-    e.completionSemantics     = request.completionSemantics();
-    e.dispatchMode            = request.dispatchMode();
-    e.planningStrategy        = request.planningStrategy();
-    e.repeatable              = request.repeatable();
-    e.compensation            = request.compensation();
-    e.compensatesItemId       = request.compensatesItemId();
-    e.priority                = request.priority();
+    e.description = request.description();
+    e.executorName = request.executorName();
+    e.executorDescription = request.executorDescription();
+    e.lifecycleScope = request.lifecycleScope();
+    e.activationContext =
+        request.activationContext() != null ? request.activationContext().toString() : null;
+    e.capabilityName = request.capabilityName();
+    e.planItemType = request.planItemType();
+    e.parentCompoundId = request.parentCompoundId();
+    e.completionSemantics = request.completionSemantics();
+    e.dispatchMode = request.dispatchMode();
+    e.planningStrategy = request.planningStrategy();
+    e.repeatable = request.repeatable();
+    e.compensation = request.compensation();
+    e.compensatesItemId = request.compensatesItemId();
+    e.priority = request.priority();
     em.merge(e);
   }
 
@@ -164,34 +163,34 @@ class SpringJpaPlanModelStore implements PlanModelStore, CrossTenantPlanModelSto
         .toList();
   }
 
-    private PlanItemRecord toRecord(PlanItemEntity e) {
-        return new PlanItemRecord(
-                e.caseId,
-                e.planItemId,
-                e.bindingName,
-                e.status,
-                e.createdAt,
-                e.completedAt,
-                e.targetType,
-                e.outputMappingExpression,
-                e.tenancyId,
-                e.description,
-                e.executorName,
-                e.executorDescription,
-                e.planItemType,
-                e.planningStrategy,
-                e.completionSemantics,
-                e.dispatchMode,
-                e.repeatable,
-                e.parentCompoundId,
-                e.lifecycleScope,
-                parseJsonNode(e.activationContext),
-                e.variantId,
-                e.capabilityName,
-                e.compensation,
-                e.compensatesItemId,
-                e.priority);
-    }
+  private PlanItemRecord toRecord(PlanItemEntity e) {
+    return new PlanItemRecord(
+        e.caseId,
+        e.planItemId,
+        e.bindingName,
+        e.status,
+        e.createdAt,
+        e.completedAt,
+        e.targetType,
+        e.outputMappingExpression,
+        e.tenancyId,
+        e.description,
+        e.executorName,
+        e.executorDescription,
+        e.planItemType,
+        e.planningStrategy,
+        e.completionSemantics,
+        e.dispatchMode,
+        e.repeatable,
+        e.parentCompoundId,
+        e.lifecycleScope,
+        parseJsonNode(e.activationContext),
+        e.variantId,
+        e.capabilityName,
+        e.compensation,
+        e.compensatesItemId,
+        e.priority);
+  }
 
   private static com.fasterxml.jackson.databind.JsonNode parseJsonNode(String json) {
     if (json == null || json.isBlank()) {

@@ -35,7 +35,7 @@ public class HumanTaskRecoveryService
   private static final Logger LOG = Logger.getLogger(HumanTaskRecoveryService.class);
 
   private final CrossTenantPlanModelStore planItemStore;
-  private final WorkItemCreator           workItemCreator;
+  private final WorkItemCreator workItemCreator;
   private final PlanItemCompletionApplier applier;
 
   @Inject

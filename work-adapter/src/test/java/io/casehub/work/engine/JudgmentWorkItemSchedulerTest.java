@@ -42,8 +42,7 @@ class JudgmentWorkItemSchedulerTest {
   @Inject JudgmentWorkItemScheduler scheduler;
   @Inject BlackboardRegistry registry;
   @Inject WorkItemCreator workItemCreator;
-  @Inject
-          PlanModelStore  planModelStore;
+  @Inject PlanModelStore planModelStore;
 
   private UUID caseId;
   private PlanItem planItem;

@@ -64,7 +64,7 @@ public class PlanItemCompletionApplier {
   private final io.casehub.engine.common.internal.context.BridgeResolver bridgeResolver;
   private final Event<PlanItemStateChangedEvent> planItemStateChangedEvents;
   private final Event<PlanItemObsoleteEvent> planItemObsoleteEvents;
-  private final PlanModelStore               planModelStore;
+  private final PlanModelStore planModelStore;
 
   @Inject
   public PlanItemCompletionApplier(
@@ -77,15 +77,15 @@ public class PlanItemCompletionApplier {
       Event<PlanItemStateChangedEvent> planItemStateChangedEvents,
       Event<PlanItemObsoleteEvent> planItemObsoleteEvents,
       PlanModelStore planModelStore) {
-      this.registry                   = registry;
-      this.caseDefinitionRegistry     = caseDefinitionRegistry;
-      this.caseInstanceLoader         = caseInstanceLoader;
-      this.eventDispatcher            = eventDispatcher;
-      this.jqEvaluator                = jqEvaluator;
-      this.bridgeResolver             = bridgeResolver;
-      this.planItemStateChangedEvents = planItemStateChangedEvents;
-      this.planItemObsoleteEvents     = planItemObsoleteEvents;
-      this.planModelStore             = planModelStore;
+    this.registry = registry;
+    this.caseDefinitionRegistry = caseDefinitionRegistry;
+    this.caseInstanceLoader = caseInstanceLoader;
+    this.eventDispatcher = eventDispatcher;
+    this.jqEvaluator = jqEvaluator;
+    this.bridgeResolver = bridgeResolver;
+    this.planItemStateChangedEvents = planItemStateChangedEvents;
+    this.planItemObsoleteEvents = planItemObsoleteEvents;
+    this.planModelStore = planModelStore;
   }
 
   @Transactional

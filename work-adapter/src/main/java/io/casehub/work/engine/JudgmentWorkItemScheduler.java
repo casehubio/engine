@@ -51,8 +51,8 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
   private static final int MAX_DISPATCH_ATTEMPTS = 3;
 
   private final BlackboardRegistry registry;
-  private final WorkItemCreator   workItemCreator;
-  private final PlanModelStore    planModelStore;
+  private final WorkItemCreator workItemCreator;
+  private final PlanModelStore planModelStore;
   private final WorkItemLifecycle workItemLifecycle;
 
   @Inject
@@ -62,9 +62,9 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
       PlanModelStore planModelStore,
       WorkItemLifecycle workItemLifecycle) {
     this.registry = registry;
-      this.workItemCreator   = workItemCreator;
-      this.planModelStore    = planModelStore;
-      this.workItemLifecycle = workItemLifecycle;
+    this.workItemCreator = workItemCreator;
+    this.planModelStore = planModelStore;
+    this.workItemLifecycle = workItemLifecycle;
   }
 
   @Override

@@ -17,8 +17,6 @@ package io.casehub.engine.planning.plan;
 
 import io.casehub.api.model.SubCase;
 import io.casehub.api.model.TaskStatus;
-import org.jboss.logging.Logger;
-
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.PriorityBlockingQueue;
 import java.util.stream.Collectors;
+import org.jboss.logging.Logger;
 
 /**
  * Thread-safe in-memory {@link CasePlanModel} implementation. Plan state is transient — rebuilt
@@ -64,16 +63,16 @@ public class DefaultCasePlanModel implements CasePlanModel {
 
   private final java.util.concurrent.locks.ReentrantReadWriteLock planLock =
       new java.util.concurrent.locks.ReentrantReadWriteLock();
-  private       io.casehub.engine.common.spi.PlanModelStore       planModelStore;
-  private       String                                            tenancyId;
+  private io.casehub.engine.common.spi.PlanModelStore planModelStore;
+  private String tenancyId;
 
-    public void setPlanModelStore(io.casehub.engine.common.spi.PlanModelStore store, String tenancyId) {
-        this.planModelStore = store;
-        this.tenancyId      = tenancyId;
-    }
+  public void setPlanModelStore(
+      io.casehub.engine.common.spi.PlanModelStore store, String tenancyId) {
+    this.planModelStore = store;
+    this.tenancyId = tenancyId;
+  }
 
-
-    public DefaultCasePlanModel(UUID caseId) {
+  public DefaultCasePlanModel(UUID caseId) {
     this.caseId = caseId;
   }
 
@@ -584,46 +583,60 @@ public class DefaultCasePlanModel implements CasePlanModel {
   }
 
   private void persistCompound(PlanItemDefinition.Compound compound, int generation) {
-    if (planModelStore == null) {return;}
+    if (planModelStore == null) {
+      return;
+    }
     try {
       var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-      var scopedBindingsJson = compound.scopedBindings().isEmpty() ? null
-                                                                   : mapper.writeValueAsString(compound.scopedBindings().keySet());
-      var childrenJson = compound.children().isEmpty() ? null
-                                                       : mapper.writeValueAsString(compound.children().stream().map(PlanItemDefinition::id).toList());
+      var scopedBindingsJson =
+          compound.scopedBindings().isEmpty()
+              ? null
+              : mapper.writeValueAsString(compound.scopedBindings().keySet());
+      var childrenJson =
+          compound.children().isEmpty()
+              ? null
+              : mapper.writeValueAsString(
+                  compound.children().stream().map(PlanItemDefinition::id).toList());
       PlanItemExecutionState state = definitionStates.get(compound.id());
       planModelStore.saveCompoundDefinition(
-              new io.casehub.engine.common.internal.model.CompoundDefinitionSaveRequest(
-                      compound.id(), caseId, compound.name(),
-                      state != null ? state.getStatus() : io.casehub.api.model.TaskStatus.PENDING,
-                      generation,
-                      parentIndex.get(compound.id()),
-                      compound.completion() != null ? compound.completion().toString() : null,
-                      compound.dispatchMode() != null ? compound.dispatchMode().name() : null,
-                      compound.planningStrategy(),
-                      compound.repeatable(),
-                      scopedBindingsJson, childrenJson, tenancyId),
-              tenancyId);
+          new io.casehub.engine.common.internal.model.CompoundDefinitionSaveRequest(
+              compound.id(),
+              caseId,
+              compound.name(),
+              state != null ? state.getStatus() : io.casehub.api.model.TaskStatus.PENDING,
+              generation,
+              parentIndex.get(compound.id()),
+              compound.completion() != null ? compound.completion().toString() : null,
+              compound.dispatchMode() != null ? compound.dispatchMode().name() : null,
+              compound.planningStrategy(),
+              compound.repeatable(),
+              scopedBindingsJson,
+              childrenJson,
+              tenancyId),
+          tenancyId);
     } catch (Exception e) {
       LOG.warnf("Failed to persist compound %s: %s", compound.id(), e.getMessage());
     }
   }
 
   private void persistPlanModelState() {
-    if (planModelStore == null) {return;}
+    if (planModelStore == null) {
+      return;
+    }
     try {
-      var    mapper     = new com.fasterxml.jackson.databind.ObjectMapper();
-      String budgetJson = resourceBudget.isEmpty() ? null : mapper.writeValueAsString(resourceBudget);
-      String triggeredJson = requiresThresholdTriggered.isEmpty() ? null
-                                                                  : mapper.writeValueAsString(requiresThresholdTriggered);
+      var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+      String budgetJson =
+          resourceBudget.isEmpty() ? null : mapper.writeValueAsString(resourceBudget);
+      String triggeredJson =
+          requiresThresholdTriggered.isEmpty()
+              ? null
+              : mapper.writeValueAsString(requiresThresholdTriggered);
       planModelStore.savePlanModelState(
-              new io.casehub.engine.common.internal.model.PlanModelStateSaveRequest(
-                      caseId, focus, focusRationale, budgetJson, triggeredJson, false, tenancyId),
-              tenancyId);
+          new io.casehub.engine.common.internal.model.PlanModelStateSaveRequest(
+              caseId, focus, focusRationale, budgetJson, triggeredJson, false, tenancyId),
+          tenancyId);
     } catch (Exception e) {
       LOG.warnf("Failed to persist plan model state for case %s: %s", caseId, e.getMessage());
     }
   }
-
-
 }

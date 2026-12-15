@@ -62,8 +62,8 @@ public class DefaultStallRecoveryHandler implements StallRecoveryHandler {
   @Inject CaseDefinitionRegistry definitionRegistry;
   @Inject EventLogRepository eventLogRepository;
   @Inject io.casehub.api.spi.event.EventDispatcher eventDispatcher;
-  @Inject Instance<PlanModelStore>                 planItemStore;
-  @Inject Instance<JudgmentScheduler>              judgmentScheduler;
+  @Inject Instance<PlanModelStore> planItemStore;
+  @Inject Instance<JudgmentScheduler> judgmentScheduler;
   @Inject Instance<StallClassifier> stallClassifiers;
 
   @Override

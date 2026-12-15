@@ -76,9 +76,19 @@ public class CompoundDefinitionEntity {
 
   public CompoundDefinitionRecord toRecord() {
     return new CompoundDefinitionRecord(
-        compoundId, caseId, name, status, generation, parentCompoundId,
-        completionSemantics, dispatchMode, planningStrategy, repeatable,
-        scopedBindings, children, tenancyId);
+        compoundId,
+        caseId,
+        name,
+        status,
+        generation,
+        parentCompoundId,
+        completionSemantics,
+        dispatchMode,
+        planningStrategy,
+        repeatable,
+        scopedBindings,
+        children,
+        tenancyId);
   }
 
   public static CompoundDefinitionEntity fromRequest(CompoundDefinitionSaveRequest r) {

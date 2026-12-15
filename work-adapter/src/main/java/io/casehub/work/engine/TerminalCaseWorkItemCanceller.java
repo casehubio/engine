@@ -34,8 +34,8 @@ public class TerminalCaseWorkItemCanceller {
   private static final Logger LOG = Logger.getLogger(TerminalCaseWorkItemCanceller.class);
 
   private final CrossTenantPlanModelStore crossTenantStore;
-  private final PlanModelStore            planModelStore;
-  private final WorkItemCreator          workItemCreator;
+  private final PlanModelStore planModelStore;
+  private final WorkItemCreator workItemCreator;
   private final WorkItemLifecycle workItemLifecycle;
 
   @Inject
@@ -44,9 +44,9 @@ public class TerminalCaseWorkItemCanceller {
       PlanModelStore planModelStore,
       WorkItemCreator workItemCreator,
       WorkItemLifecycle workItemLifecycle) {
-      this.crossTenantStore = crossTenantStore;
-      this.planModelStore   = planModelStore;
-      this.workItemCreator  = workItemCreator;
+    this.crossTenantStore = crossTenantStore;
+    this.planModelStore = planModelStore;
+    this.workItemCreator = workItemCreator;
     this.workItemLifecycle = workItemLifecycle;
   }
 

@@ -64,8 +64,8 @@ class DeeperDecompositionHandlerTest {
   private DeeperDecompositionHandler handler;
   private StrategyResolver strategyResolver;
   private CaseDefinitionRegistry caseDefinitionRegistry;
-  private PlanModelStore         planModelStore;
-  private EventLogRepository     eventLogRepository;
+  private PlanModelStore planModelStore;
+  private EventLogRepository eventLogRepository;
   private CaseDefinition definition;
   private DecompositionStrategy<JsonNode> decompositionStrategy;
 
@@ -73,9 +73,9 @@ class DeeperDecompositionHandlerTest {
   @SuppressWarnings("unchecked")
   void setUp() {
     strategyResolver = mock(StrategyResolver.class);
-      caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
-      planModelStore         = mock(PlanModelStore.class);
-      eventLogRepository     = mock(EventLogRepository.class);
+    caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
+    planModelStore = mock(PlanModelStore.class);
+    eventLogRepository = mock(EventLogRepository.class);
     definition = mock(CaseDefinition.class);
     decompositionStrategy = mock(DecompositionStrategy.class);
 

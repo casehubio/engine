@@ -35,7 +35,7 @@ public class StallRecoveryDispatchHandler {
   private static final Logger LOG = Logger.getLogger(StallRecoveryDispatchHandler.class);
 
   @Inject StallRecoveryHandler stallRecoveryHandler;
-  @Inject CaseInstanceCache        caseInstanceCache;
+  @Inject CaseInstanceCache caseInstanceCache;
   @Inject Instance<PlanModelStore> planItemStore;
 
   @ConsumeEvent(value = WatchdogAlertObserver.STALL_RECOVERY_ADDRESS, blocking = true)

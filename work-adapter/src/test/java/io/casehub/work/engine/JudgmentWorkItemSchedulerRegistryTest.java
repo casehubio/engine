@@ -41,8 +41,8 @@ import org.junit.jupiter.api.Test;
 class JudgmentWorkItemSchedulerRegistryTest {
 
   private BlackboardRegistry registry;
-  private RecordingWorkItemCreator  workItemCreator;
-  private RecordingPlanModelStore   planItemStore;
+  private RecordingWorkItemCreator workItemCreator;
+  private RecordingPlanModelStore planItemStore;
   private JudgmentWorkItemScheduler scheduler;
 
   @BeforeEach

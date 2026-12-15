@@ -68,8 +68,8 @@ class DefaultStallRecoveryHandlerTest {
   private CaseInstanceCache caseInstanceCache;
   private CaseDefinitionRegistry definitionRegistry;
   private EventLogRepository eventLogRepository;
-  private EventDispatcher   eventDispatcher;
-  private PlanModelStore    planModelStore;
+  private EventDispatcher eventDispatcher;
+  private PlanModelStore planModelStore;
   private JudgmentScheduler judgmentScheduler;
 
   private CaseInstance instance;
@@ -87,9 +87,9 @@ class DefaultStallRecoveryHandlerTest {
     caseInstanceCache = mock(CaseInstanceCache.class);
     definitionRegistry = mock(CaseDefinitionRegistry.class);
     eventLogRepository = mock(EventLogRepository.class);
-      eventDispatcher   = mock(EventDispatcher.class);
-      planModelStore    = mock(PlanModelStore.class);
-      judgmentScheduler = mock(JudgmentScheduler.class);
+    eventDispatcher = mock(EventDispatcher.class);
+    planModelStore = mock(PlanModelStore.class);
+    judgmentScheduler = mock(JudgmentScheduler.class);
 
     handler.caseInstanceCache = caseInstanceCache;
     handler.definitionRegistry = definitionRegistry;

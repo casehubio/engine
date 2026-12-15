@@ -59,16 +59,16 @@ class DefaultGoalDecomposerTest {
   private StrategyResolver strategyResolver;
   private GoalAbandonmentEvaluator abandonmentEvaluator;
   private BlackboardRegistry blackboardRegistry;
-  private PlanModelStore     planModelStore;
+  private PlanModelStore planModelStore;
   private EventLogRepository eventLogRepository;
 
   @BeforeEach
   void setUp() {
     strategyResolver = mock(StrategyResolver.class);
     abandonmentEvaluator = mock(GoalAbandonmentEvaluator.class);
-      blackboardRegistry = mock(BlackboardRegistry.class);
-      planModelStore     = mock(PlanModelStore.class);
-      eventLogRepository = mock(EventLogRepository.class);
+    blackboardRegistry = mock(BlackboardRegistry.class);
+    planModelStore = mock(PlanModelStore.class);
+    eventLogRepository = mock(EventLogRepository.class);
 
     decomposer =
         new DefaultGoalDecomposer(
