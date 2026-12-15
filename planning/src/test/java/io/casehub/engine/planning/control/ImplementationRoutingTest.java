@@ -54,7 +54,7 @@ class ImplementationRoutingTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     ChoreographyStrategy strategy = new ChoreographyStrategy();
     List<PlanningStrategy> strategyList = List.of(strategy);
 

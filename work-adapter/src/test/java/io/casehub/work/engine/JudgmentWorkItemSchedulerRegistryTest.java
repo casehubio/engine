@@ -48,7 +48,7 @@ class JudgmentWorkItemSchedulerRegistryTest {
   @BeforeEach
   void setUp() {
     planItemStore = new RecordingPlanModelStore();
-    registry = new BlackboardRegistry(planItemStore);
+    registry = new BlackboardRegistry(planItemStore, null);
     workItemCreator = new RecordingWorkItemCreator();
     scheduler =
         new JudgmentWorkItemScheduler(

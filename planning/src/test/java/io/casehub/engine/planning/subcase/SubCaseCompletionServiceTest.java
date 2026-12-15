@@ -80,7 +80,7 @@ class SubCaseCompletionServiceTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     mockDispatcher = mock(EventDispatcher.class);
     caseResumptionService = mock(CaseResumptionService.class);
     caseInstanceCache = mock(CaseInstanceCache.class);

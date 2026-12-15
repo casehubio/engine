@@ -53,7 +53,7 @@ class PlanItemCompletionHandlerTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     eventDispatcher = mock(EventDispatcher.class);
     var transitionService =
         new PlanItemTransitionService(

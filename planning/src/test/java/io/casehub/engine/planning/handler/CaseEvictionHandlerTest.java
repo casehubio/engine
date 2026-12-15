@@ -32,7 +32,7 @@ class CaseEvictionHandlerTest {
 
   @Test
   void evicts_plan_model_on_completed_status() {
-    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     UUID caseId = UUID.randomUUID();
     registry.getOrCreate(caseId, "test-tenant");
 
@@ -48,7 +48,7 @@ class CaseEvictionHandlerTest {
 
   @Test
   void evicts_on_faulted_status() {
-    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     UUID caseId = UUID.randomUUID();
     registry.getOrCreate(caseId, "test-tenant");
     CaseEvictionHandler handler = new CaseEvictionHandler(registry);
@@ -63,7 +63,7 @@ class CaseEvictionHandlerTest {
 
   @Test
   void evicts_on_cancelled_status() {
-    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     UUID caseId = UUID.randomUUID();
     registry.getOrCreate(caseId, "test-tenant");
     CaseEvictionHandler handler = new CaseEvictionHandler(registry);
@@ -78,7 +78,7 @@ class CaseEvictionHandlerTest {
 
   @Test
   void does_not_evict_on_running_status() {
-    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     UUID caseId = UUID.randomUUID();
     registry.getOrCreate(caseId, "test-tenant");
     CaseEvictionHandler handler = new CaseEvictionHandler(registry);
@@ -93,7 +93,7 @@ class CaseEvictionHandlerTest {
 
   @Test
   void no_plan_model_does_not_throw() {
-    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    BlackboardRegistry registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     CaseEvictionHandler handler = new CaseEvictionHandler(registry);
     CaseInstance instance = mock(CaseInstance.class);
     when(instance.getUuid()).thenReturn(UUID.randomUUID());

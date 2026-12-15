@@ -71,7 +71,7 @@ public class PlanningStrategyLoopControl implements LoopControl {
       return List.of();
     }
     UUID caseId = ctx.caseId();
-    CasePlanModel plan = registry.getOrCreate(caseId, ctx.tenancyId());
+    CasePlanModel plan = registry.getOrCreate(caseId, ctx.tenancyId(), ctx.definition());
 
     boolean isFirstCall = registry.markConfigured(caseId);
     if (isFirstCall) {

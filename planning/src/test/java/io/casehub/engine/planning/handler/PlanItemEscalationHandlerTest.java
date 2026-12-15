@@ -49,7 +49,7 @@ class PlanItemEscalationHandlerTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     var transitionService =
         new PlanItemTransitionService(
             new NoOpPlanModelStore(),

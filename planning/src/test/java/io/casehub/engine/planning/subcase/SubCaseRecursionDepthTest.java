@@ -60,7 +60,7 @@ class SubCaseRecursionDepthTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     caseHubRuntime = mock(CaseHubRuntime.class);
     CaseDefinitionRegistry definitionRegistry = mock(CaseDefinitionRegistry.class);
     CaseInstanceRepository instanceRepository = mock(CaseInstanceRepository.class);

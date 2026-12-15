@@ -107,7 +107,7 @@ public class DefaultGoalDecomposer implements io.casehub.engine.common.spi.GoalD
             strategyResolver.resolve(
                 DecompositionStrategy.class, definition.getDecompositionStrategy());
 
-    var casePlanModel = blackboardRegistry.getOrCreate(instance.getUuid(), instance.tenancyId);
+    var casePlanModel = blackboardRegistry.getOrCreate(instance.getUuid(), instance.tenancyId, definition);
 
     var scopedBindings = new ConcurrentHashMap<String, String>();
 

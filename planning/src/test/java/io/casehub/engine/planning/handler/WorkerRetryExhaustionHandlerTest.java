@@ -57,7 +57,7 @@ class WorkerRetryExhaustionHandlerTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     compoundCompletionEvaluator = mock(CompoundCompletionEvaluator.class);
     var transitionService =
         new PlanItemTransitionService(

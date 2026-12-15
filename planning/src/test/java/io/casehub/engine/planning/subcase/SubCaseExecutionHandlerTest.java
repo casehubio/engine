@@ -68,7 +68,7 @@ class SubCaseExecutionHandlerTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     caseHubRuntime = mock(CaseHubRuntime.class);
     CaseDefinitionRegistry definitionRegistry = mock(CaseDefinitionRegistry.class);
     CaseInstanceRepository instanceRepository = mock(CaseInstanceRepository.class);
@@ -256,7 +256,7 @@ class SubCaseExecutionHandlerTest {
 
   @Test
   void no_case_definition_marks_plan_item_faulted() {
-    BlackboardRegistry freshRegistry = new BlackboardRegistry(new NoOpPlanModelStore());
+    BlackboardRegistry freshRegistry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     DefaultCasePlanModel freshPlan =
         (DefaultCasePlanModel) freshRegistry.getOrCreate(parentCaseId, "test-tenant");
     PlanItem item = PlanItem.create("spawn-child", ExecutorRef.of("unknown"), 0);

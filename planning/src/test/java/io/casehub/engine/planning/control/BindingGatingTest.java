@@ -62,7 +62,7 @@ class BindingGatingTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
 
     // DefaultPlanningStrategy passes all eligible bindings through unchanged.
     ChoreographyStrategy strategy = new ChoreographyStrategy();

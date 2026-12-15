@@ -169,7 +169,7 @@ public class CaseCompensationServiceImpl implements CaseCompensationService {
             .map(PlanItemRecord::bindingName)
             .collect(java.util.stream.Collectors.toSet());
 
-    CasePlanModel plan = blackboardRegistry.getOrCreate(caseId, instance.tenancyId);
+    CasePlanModel plan = blackboardRegistry.getOrCreate(caseId, instance.tenancyId, definition);
     for (PlanItem pi : plan.getAllPlanItems()) {
       if (pi.isCompensation()
           && pi.getStatus() == TaskStatus.COMPLETED

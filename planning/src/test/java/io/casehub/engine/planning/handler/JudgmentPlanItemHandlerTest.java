@@ -53,7 +53,7 @@ class JudgmentPlanItemHandlerTest {
 
   @BeforeEach
   void setUp() {
-    registry = new BlackboardRegistry(new NoOpPlanModelStore());
+    registry = new BlackboardRegistry(new NoOpPlanModelStore(), null);
     scheduler = new RecordingScheduler();
     capturedStateEvents.clear();
     var transitionService =
