@@ -23,10 +23,12 @@ are lost. The consequences:
   store hardcodes `PlanItemType.PRIMITIVE` on read. Compound structure is
   unrecoverable.
 
-- **Restorer scope (SURF-F7).** `PlanItemRestorer` only rebuilds
-  `HumanTaskTarget`, not `JudgmentTarget`. After restart, judgment
-  completions mark the item COMPLETED but the resolution never reaches
-  the case context.
+- **Restorer scope (SURF-F7).** `PlanItemRestorer.restore()` has inverted
+  target construction: `HUMAN_TASK` calls `buildJudgmentTarget()` (incorrect
+  — returns `JudgmentTarget`) and `JUDGMENT` falls through to `null`
+  (incorrect — should build `JudgmentTarget`). After restart, human-task
+  targets are restored with the wrong type and judgment completions are
+  dropped entirely.
 
 ## Design
 
@@ -53,13 +55,13 @@ void savePlanModelState(PlanModelStateSaveRequest request, String tenancyId);
 Optional<PlanModelStateRecord> findPlanModelState(UUID caseId, String tenancyId);
 void deletePlanModelState(UUID caseId, String tenancyId);
 
-// Full-case item query (not just DELEGATED)
-List<PlanItemRecord> findAllByCaseId(UUID caseId, String tenancyId);
+// No new full-case query needed: existing findByCaseId(UUID, String)
+// already returns all items with no status filter — use it directly.
 ```
 
 ### 2. PlanItemEntity: Add Missing Columns (PERS-F9)
 
-Add 7 columns to `PlanItemEntity`:
+Add 10 columns to `PlanItemEntity` (7 from PERS-F9 + 3 for saga and scheduling correctness):
 
 | Column | Type | Nullable | Default |
 |--------|------|----------|---------|
@@ -70,6 +72,9 @@ Add 7 columns to `PlanItemEntity`:
 | `planning_strategy` | VARCHAR | yes | null |
 | `repeatable` | BOOLEAN | no | false |
 | `variant_id` | VARCHAR | yes | null |
+| `compensation` | BOOLEAN | no | false |
+| `compensates_item_id` | VARCHAR | yes | null |
+| `priority` | INT | no | 0 |
 
 Update `toEntity()` and `toRecord()` in `JpaPlanModelStore` to map all
 fields bidirectionally. Change `save()` from insert-only to upsert (merge)
@@ -129,18 +134,19 @@ pattern:
 getOrCreate(caseId, tenancyId, caseDefinition):
   1. Check entries map — return on hit
   2. Load from PlanModelStore:
-     a. findAllByCaseId → all PlanItemRecords
+     a. findByCaseId → all PlanItemRecords (existing method, no status filter)
      b. findCompoundsByCaseId → all CompoundDefinitionRecords
      c. findPlanModelState → PlanModelStateRecord
   3. If store returns nothing → build fresh empty CaseEntry (new case)
   4. If store returns data → build fully-hydrated CaseEntry:
      a. Register compound definitions (from entities + CaseDefinition)
-     b. Restore PlanItems via widened restore()
+     b. Restore PlanItems via widened restore() (sort by createdAt first — see §7)
      c. Rebuild agenda from PENDING items
      d. Derive completionIndex from bindings → workers
      e. Re-derive requiresMetadata from CaseDefinition
-     f. Restore focus, budget, requiresThresholdTriggered, configured
-     g. Rebuild subCases list from EventLog (SUBCASE_STARTED events)
+     f. Restore focus, budget, requiresThresholdTriggered from PlanModelStateRecord
+        onto CasePlanModel; set CaseEntry.configured = PlanModelStateRecord.configured
+        (the hydration code has direct access to the CaseEntry before it is returned)
   5. Atomically insert via putIfAbsent — discard if another thread won
 ```
 
@@ -151,8 +157,15 @@ The `CaseDefinition` parameter is needed for:
 - Mapping bindingName → workerName for completionIndex derivation
 - Registering original compound definitions
 
-Callers (`PlanningStrategyLoopControl`) already have the CaseDefinition
-available.
+There are **three** production callers, all of which must be migrated:
+
+| Caller | Migration |
+|--------|-----------|
+| `PlanningStrategyLoopControl.select()` | Passes `definition` from `ctx.definition()` — no change to call site logic |
+| `DefaultGoalDecomposer.decompose()` | `definition` is already in scope (used one line above); pass it as the third argument |
+| `CaseCompensationServiceImpl.fireNextCompensationStep()` | Already injects `CaseDefinitionRegistry`; look up definition by case definitionId before calling `getOrCreate` |
+
+The Javadoc on `getOrCreate` already says "Only PlanningStrategyLoopControl should call this method." `DefaultGoalDecomposer` and `CaseCompensationServiceImpl` violate this contract today (pre-existing). The migration for all three callers is mechanical; no new dependencies are introduced.
 
 **Remove `get()` lazy-hydration path.** The existing `get(caseId, tenancyId)`
 that does lazy hydration from `findDelegated()` is removed. All callers use
@@ -194,7 +207,11 @@ column preserves the adapted child list.
 ### 7. PlanItem Restoration
 
 **Widen `PlanItem.restore()`** to accept all `TaskStatus` values (currently
-rejects PENDING, COMPLETED, FAULTED, CANCELLED, OBSOLETE, ESCALATED).
+rejects PENDING, COMPLETED, FAULTED, CANCELLED, OBSOLETE, ESCALATED), and
+add three new parameters: `priority` (int), `compensation` (boolean),
+`compensatesItemId` (String, nullable). The restore constructor must set all
+three. Add matching fields to `PlanItemSaveRequest`, `PlanItemRecord`, and
+`PlanItemEntity` (see §2 columns).
 
 **Post-restoration processing by status:**
 
@@ -214,18 +231,31 @@ rejects PENDING, COMPLETED, FAULTED, CANCELLED, OBSOLETE, ESCALATED).
 (e.g. a FAULTED item replaced by a PENDING retry), only the latest
 (by `createdAt`) goes in `latestByBinding`.
 
-**Fix PlanItemRestorer (SURF-F7):** Restore targets for both
-`TargetType.HUMAN_TASK` and `TargetType.JUDGMENT`. The `JudgmentTarget`
-reconstruction uses the same placeholder approach as `HumanTaskTarget` —
-the actual prompt/title are not needed for completion routing, only the
-target type and output mapping expression.
+**Sort before populate:** Sort the full record list by `createdAt`
+ascending before the restoration loop. This guarantees that for any
+binding the last write to `latestByBinding` is always the newest item,
+regardless of the query's natural order.
+
+**Fix PlanItemRestorer (SURF-F7):** Both target branches are wrong in the
+existing code. `HUMAN_TASK` calls `buildJudgmentTarget()` (which returns
+`JudgmentTarget` — incorrect); `JUDGMENT` falls through to `null`
+(incorrect). The fix addresses both branches:
+- `TargetType.HUMAN_TASK` → build `HumanTaskTarget` (rename
+  `buildJudgmentTarget()` to `buildHumanTaskTarget()`, returning
+  `HumanTaskTarget` with placeholder prompt/title)
+- `TargetType.JUDGMENT` → build `JudgmentTarget` (new
+  `buildJudgmentTarget()` returning `JudgmentTarget`)
+
+Only `outputMappingExpression` is needed for completion routing — both
+target types restore the mapping expression from the record and use
+placeholder values for prompt/title.
 
 ### 8. CompletionIndex Derivation
 
 Rebuilt at hydration from persisted PlanItems — no dedicated table.
 
 ```
-For each restored PlanItem with status in {COMPLETED, RUNNING, DELEGATED}:
+For each restored PlanItem with status in {COMPLETED, RUNNING, DELEGATED, DISPATCHING}:
   bindingName = item.bindingName
   workerName = caseDefinition.resolveWorkerName(bindingName)
   if workerName != null:
@@ -284,9 +314,15 @@ status):
 4. PlanItemEntity rows are NOT deleted — they serve as the audit trail
    and are needed if the case is ever re-opened or inspected
 
-The delete calls are fire-and-forget — if they fail, the rows are
-orphaned but harmless. A background cleanup job (out of scope for this
-issue) can sweep orphaned rows later.
+The delete calls are **best-effort** — failures are logged at WARN level
+and do not throw or block eviction. If compound or state rows are orphaned
+(delete failed), a cold-start hydration on the same caseId would re-hydrate
+a terminal case. This risk is mitigated by BlackboardRegistry being per-JVM
+with sticky case routing (Assumption A1) — the evicting instance is the only
+instance serving the case, so cold-start hydration of an orphaned case
+requires an independent instance failure during the same eviction window.
+
+Orphan cleanup is tracked in casehubio/engine#1453.
 
 ### 11. InMemoryPlanModelStore
 
@@ -306,9 +342,11 @@ completion strategy). They are already persisted elsewhere — the
 log, and `SubCaseCompletionService` queries these events. No additional
 persistence is needed for this issue.
 
-The in-memory `subCases` list is rebuilt at hydration by querying the
-event log for `SUBCASE_STARTED` events for the case. This uses the
-existing `EventLogRepository.findByCaseIdAndType()` API.
+The in-memory `subCases` list is **not rebuilt at hydration**.
+`DefaultCasePlanModel.getSubCases()` has zero production callers;
+rebuilding it would require re-querying child case definitions,
+re-introducing complexity this design avoids. If a production caller
+emerges, reconstruction can be added at that point.
 
 ## Testing Strategy
 
@@ -338,10 +376,10 @@ existing `EventLogRepository.findByCaseIdAndType()` API.
 
 | Module | Changes |
 |--------|---------|
-| `common-core` | Rename `PlanItemStore` → `PlanModelStore`; add compound/state records and methods |
-| `planning-core` | `BlackboardRegistry` hydration rewrite; `PlanItemRestorer` JUDGMENT support; `PlanItem.restore()` widened; `DefaultCasePlanModel` write-point hooks |
-| `persistence-jpa-common` | `PlanItemEntity` new columns; new `CompoundDefinitionEntity`; new `PlanModelStateEntity` |
-| `persistence-hibernate` | `JpaPlanModelStore` (renamed) implements new methods |
+| `common-core` | Rename `PlanItemStore` → `PlanModelStore`; add compound/state records and methods; add `compensation`, `compensatesItemId`, `priority` to `PlanItemSaveRequest` and `PlanItemRecord` |
+| `planning-core` | `BlackboardRegistry` hydration rewrite; `PlanItemRestorer` both-branch fix (HUMAN_TASK → `HumanTaskTarget`, JUDGMENT → `JudgmentTarget`); `PlanItem.restore()` widened with priority/compensation/compensatesItemId; `DefaultCasePlanModel` write-point hooks; update `DefaultCasePlanModel` class comment (remove "Plan state is transient" language) |
+| `persistence-jpa-common` | `PlanItemEntity` 10 new columns (7 original + compensation + compensates_item_id + priority); new `CompoundDefinitionEntity`; new `PlanModelStateEntity` |
+| `persistence-hibernate` | `JpaPlanModelStore` (renamed) implements new methods; Flyway migration scripts for all new schema (plan_item columns, compound_definition table, plan_model_state table) |
 | `planning` | CDI wiring for new `PlanModelStore` injection |
 | `planning-spring` | Spring wiring for new `PlanModelStore` injection |
 
