@@ -54,7 +54,7 @@ class BlackboardRegistryLazyHydrationTest {
   }
 
   @Test
-  void getOrCreate_hydratesDelegatedPlanItemFromStore() {
+  void get_hydratesDelegatedPlanItemFromStore() {
     UUID caseId = UUID.randomUUID();
     String planItemId = UUID.randomUUID().toString();
 
@@ -73,8 +73,7 @@ class BlackboardRegistryLazyHydrationTest {
             null),
         "test-tenant");
 
-    // #1395: get() no longer hydrates; getOrCreate() is the single hydration path.
-    Optional<CasePlanModel> result = Optional.of(registry.getOrCreate(caseId, "test-tenant", null));
+    Optional<CasePlanModel> result = registry.get(caseId);
 
     assertThat(result).isPresent();
     assertThat(result.get().getPlanItem(planItemId)).isPresent();
@@ -90,7 +89,7 @@ class BlackboardRegistryLazyHydrationTest {
   }
 
   @Test
-  void getOrCreate_hydratesDelegatedPlanItemWithNullExpression() {
+  void get_hydratesDelegatedPlanItemWithNullExpression() {
     UUID caseId = UUID.randomUUID();
     String planItemId = UUID.randomUUID().toString();
 
@@ -109,8 +108,7 @@ class BlackboardRegistryLazyHydrationTest {
             null),
         "test-tenant");
 
-    // #1395: get() no longer hydrates; getOrCreate() is the single hydration path.
-    Optional<CasePlanModel> result = Optional.of(registry.getOrCreate(caseId, "test-tenant", null));
+    Optional<CasePlanModel> result = registry.get(caseId);
 
     assertThat(result).isPresent();
     PlanItem item = result.get().getPlanItem(planItemId).get();
