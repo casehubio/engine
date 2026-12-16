@@ -57,7 +57,7 @@ class ScopeActivatedDispatchTest {
     caseId = UUID.randomUUID();
     plan = new DefaultCasePlanModel(caseId);
     registry = mock(BlackboardRegistry.class);
-    when(registry.getOrCreate(any(), any())).thenReturn(plan);
+    when(registry.getOrCreate(any(), any(), any())).thenReturn(plan);
     when(registry.markConfigured(any())).thenReturn(true);
 
     expressionEngineRegistry = mock(ExpressionEngineRegistry.class);

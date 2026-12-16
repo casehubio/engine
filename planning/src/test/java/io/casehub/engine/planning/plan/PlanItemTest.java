@@ -479,18 +479,12 @@ class PlanItemTest {
   }
 
   @Test
-  void restore_rejectsInvalidStatus() {
-    assertThatThrownBy(
-            () ->
-                PlanItem.restore(
-                    UUID.randomUUID().toString(),
-                    "b",
-                    null,
-                    null,
-                    TaskStatus.PENDING,
-                    Instant.now()))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("PENDING");
+  void restore_acceptsPending() {
+    // #1395: restore() accepts every TaskStatus so the full plan model survives a restart.
+    PlanItem item =
+        PlanItem.restore(
+            UUID.randomUUID().toString(), "b", null, null, TaskStatus.PENDING, Instant.now());
+    assertThat(item.status()).isEqualTo(TaskStatus.PENDING);
   }
 
   // --- Concurrent CAS transition tests (engine#649) ---
@@ -800,18 +794,12 @@ class PlanItemTest {
   }
 
   @Test
-  void restore_rejects_dispatching() {
-    assertThatThrownBy(
-            () ->
-                PlanItem.restore(
-                    "id-1",
-                    "binding-a",
-                    ExecutorRef.of("w"),
-                    null,
-                    TaskStatus.DISPATCHING,
-                    Instant.now()))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("DISPATCHING");
+  void restore_accepts_dispatching() {
+    // #1395: restore() accepts every TaskStatus so the full plan model survives a restart.
+    PlanItem item =
+        PlanItem.restore(
+            "id-1", "binding-a", ExecutorRef.of("w"), null, TaskStatus.DISPATCHING, Instant.now());
+    assertThat(item.status()).isEqualTo(TaskStatus.DISPATCHING);
   }
 
   @Test
@@ -942,18 +930,12 @@ class PlanItemTest {
   }
 
   @Test
-  void restore_rejects_escalated() {
-    assertThatThrownBy(
-            () ->
-                PlanItem.restore(
-                    "id-1",
-                    "binding-a",
-                    ExecutorRef.of("w"),
-                    null,
-                    TaskStatus.ESCALATED,
-                    Instant.now()))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("ESCALATED");
+  void restore_accepts_escalated() {
+    // #1395: restore() accepts every TaskStatus so the full plan model survives a restart.
+    PlanItem item =
+        PlanItem.restore(
+            "id-1", "binding-a", ExecutorRef.of("w"), null, TaskStatus.ESCALATED, Instant.now());
+    assertThat(item.status()).isEqualTo(TaskStatus.ESCALATED);
   }
 
   @Test
