@@ -107,7 +107,7 @@ class PlanModelDurabilityTest {
     planModelStore.save(
         new PlanItemSaveRequest(
             caseId,
-            "pi-1",
+            "pi-ci1",
             "binding-a",
             TaskStatus.COMPLETED,
             now,
@@ -135,7 +135,7 @@ class PlanModelDurabilityTest {
 
     blackboardRegistry.getOrCreate(caseId, TENANT, null);
     var planItemId = blackboardRegistry.getPlanItemId(caseId, "worker-exec");
-    assertThat(planItemId).isPresent().contains("pi-1");
+    assertThat(planItemId).isPresent().contains("pi-ci1");
   }
 
   @Test
@@ -197,7 +197,7 @@ class PlanModelDurabilityTest {
     planModelStore.save(
         PlanItemSaveRequest.primitive(
             caseId,
-            "pi-1",
+            "pi-cf1",
             "binding-a",
             TaskStatus.PENDING,
             Instant.now(),

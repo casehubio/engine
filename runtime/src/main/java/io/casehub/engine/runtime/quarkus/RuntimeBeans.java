@@ -368,6 +368,38 @@ public class RuntimeBeans {
     return new CaseCompletionTracker();
   }
 
+  // runtime-core stays CDI-free: modules that index runtime-core without the runtime wiring
+  // (persistence-hibernate, inbound tests) must not discover these as beans (#1455).
+  @Produces
+  @ApplicationScoped
+  io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader(
+      io.casehub.engine.common.spi.CaseInstanceRepository repository,
+      io.casehub.engine.common.spi.cache.CaseInstanceCache cache,
+      io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy recoveryStrategy,
+      io.casehub.engine.common.spi.EventLogRepository eventLogRepository,
+      io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository crossTenantRepository) {
+    return new io.casehub.engine.runtime.engine.loader.CaseInstanceLoader(
+        repository, cache, recoveryStrategy, eventLogRepository, crossTenantRepository);
+  }
+
+  @Produces
+  @ApplicationScoped
+  io.casehub.engine.runtime.recovery.CaseRecoveryService caseRecoveryService(
+      io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader,
+      CaseCompletionTracker caseCompletionTracker,
+      io.casehub.api.spi.event.EventDispatcher eventDispatcher,
+      io.casehub.engine.common.spi.CaseInstanceRepository caseInstanceRepository,
+      io.casehub.api.spi.CaseChannelProvider caseChannelProvider,
+      io.casehub.engine.runtime.scheduler.SchedulerService schedulerService) {
+    return new io.casehub.engine.runtime.recovery.CaseRecoveryService(
+        caseInstanceLoader,
+        caseCompletionTracker,
+        eventDispatcher,
+        caseInstanceRepository,
+        caseChannelProvider,
+        schedulerService);
+  }
+
   @Produces
   @ApplicationScoped
   SelectionContextStore selectionContextStore() {

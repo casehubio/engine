@@ -252,7 +252,7 @@ public class SpiDefaultBeans {
   @Produces
   @DefaultBean
   @ApplicationScoped
-  PlanModelStore noOpPlanItemStore() {
+  PlanModelStore noOpPlanModelStore() {
     return new NoOpPlanModelStore();
   }
 

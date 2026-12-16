@@ -21,7 +21,6 @@ import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import java.util.UUID;
 
-@jakarta.enterprise.context.ApplicationScoped
 public class CaseInstanceLoader implements io.casehub.engine.common.spi.loader.CaseInstanceLoader {
 
   private static final org.jboss.logging.Logger LOG =
@@ -36,7 +35,6 @@ public class CaseInstanceLoader implements io.casehub.engine.common.spi.loader.C
   private final io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository
       crossTenantRepository;
 
-  @jakarta.inject.Inject
   public CaseInstanceLoader(
       CaseInstanceRepository repository,
       CaseInstanceCache cache,

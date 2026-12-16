@@ -51,6 +51,9 @@ public class JpaRestartTestProfile implements QuarkusTestProfile {
             + "io.casehub.testing.TestCaseMetaModelRepository,"
             + "io.casehub.testing.TestEventLogRepository,"
             + "io.casehub.testing.TestSubCaseGroupRepository,"
+            // In-memory stores (e.g. plan model, @Priority 100) outrank JPA and are cleared on
+            // restart
+            + "io.casehub.engine.persistence.memory.quarkus.PersistenceMemoryBeans,"
             // Exclude PostgreSQL-specific producers; H2PersistenceProducers replaces them
             + "io.casehub.persistence.jpa.PersistenceProducers");
     return config;
