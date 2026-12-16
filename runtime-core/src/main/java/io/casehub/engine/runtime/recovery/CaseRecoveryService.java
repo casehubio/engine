@@ -36,7 +36,6 @@ import org.jboss.logging.Logger;
  * is an administrative decision and recovery would undermine its semantics. To retry a cancelled
  * case, start a new instance with the same context.
  */
-@jakarta.enterprise.context.ApplicationScoped
 public class CaseRecoveryService {
 
   private static final Logger LOG = Logger.getLogger(CaseRecoveryService.class);
@@ -48,7 +47,6 @@ public class CaseRecoveryService {
   private final CaseChannelProvider caseChannelProvider;
   private final SchedulerService schedulerService;
 
-  @jakarta.inject.Inject
   public CaseRecoveryService(
       io.casehub.engine.runtime.engine.loader.CaseInstanceLoader caseInstanceLoader,
       CaseCompletionTracker caseCompletionTracker,

@@ -43,7 +43,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
     var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
-    injectField(handler, "planItemStore", store);
+    injectField(handler, "planModelStore", store);
     injectField(handler, "dispatchBudget", budget);
 
     UUID caseId = UUID.randomUUID();
@@ -74,7 +74,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
     var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
-    injectField(handler, "planItemStore", store);
+    injectField(handler, "planModelStore", store);
     injectField(handler, "dispatchBudget", budget);
 
     UUID caseId = UUID.randomUUID();
@@ -104,7 +104,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
     var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
-    injectField(handler, "planItemStore", store);
+    injectField(handler, "planModelStore", store);
     injectField(handler, "dispatchBudget", budget);
 
     UUID caseId = UUID.randomUUID();
@@ -131,7 +131,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
     var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
-    injectField(handler, "planItemStore", store);
+    injectField(handler, "planModelStore", store);
     injectField(handler, "dispatchBudget", budget);
 
     UUID caseId = UUID.randomUUID();
@@ -152,7 +152,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
     var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
-    injectField(handler, "planItemStore", store);
+    injectField(handler, "planModelStore", store);
     injectField(handler, "dispatchBudget", budget);
 
     UUID caseId = UUID.randomUUID();
@@ -184,7 +184,7 @@ class CaseContextChangedEventHandlerConcurrencyTest {
     var store = mock(PlanModelStore.class);
     var budget = mock(DispatchBudget.class);
 
-    injectField(handler, "planItemStore", store);
+    injectField(handler, "planModelStore", store);
     injectField(handler, "dispatchBudget", budget);
 
     UUID caseId = UUID.randomUUID();
