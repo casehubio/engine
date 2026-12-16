@@ -54,7 +54,7 @@ class BlackboardRegistryLazyHydrationTest {
   }
 
   @Test
-  void get_hydratesDelegatedPlanItemFromStore() {
+  void getOrCreate_hydratesDelegatedPlanItemFromStore() {
     UUID caseId = UUID.randomUUID();
     String planItemId = UUID.randomUUID().toString();
 
@@ -65,7 +65,7 @@ class BlackboardRegistryLazyHydrationTest {
             "review-binding",
             TaskStatus.DELEGATED,
             Instant.now(),
-            TargetType.HUMAN_TASK,
+            TargetType.JUDGMENT,
             ".result.decision",
             "test-tenant",
             null,
@@ -73,7 +73,8 @@ class BlackboardRegistryLazyHydrationTest {
             null),
         "test-tenant");
 
-    Optional<CasePlanModel> result = registry.get(caseId);
+    // #1395: get() no longer hydrates; getOrCreate() is the single hydration path.
+    Optional<CasePlanModel> result = Optional.of(registry.getOrCreate(caseId, "test-tenant", null));
 
     assertThat(result).isPresent();
     assertThat(result.get().getPlanItem(planItemId)).isPresent();
@@ -89,7 +90,7 @@ class BlackboardRegistryLazyHydrationTest {
   }
 
   @Test
-  void get_hydratesDelegatedPlanItemWithNullExpression() {
+  void getOrCreate_hydratesDelegatedPlanItemWithNullExpression() {
     UUID caseId = UUID.randomUUID();
     String planItemId = UUID.randomUUID().toString();
 
@@ -100,7 +101,7 @@ class BlackboardRegistryLazyHydrationTest {
             "approve-binding",
             TaskStatus.DELEGATED,
             Instant.now(),
-            TargetType.HUMAN_TASK,
+            TargetType.JUDGMENT,
             null,
             "test-tenant",
             null,
@@ -108,7 +109,8 @@ class BlackboardRegistryLazyHydrationTest {
             null),
         "test-tenant");
 
-    Optional<CasePlanModel> result = registry.get(caseId);
+    // #1395: get() no longer hydrates; getOrCreate() is the single hydration path.
+    Optional<CasePlanModel> result = Optional.of(registry.getOrCreate(caseId, "test-tenant", null));
 
     assertThat(result).isPresent();
     PlanItem item = result.get().getPlanItem(planItemId).get();

@@ -129,7 +129,7 @@ class DefaultGoalDecomposerTest {
 
     when(abandonmentEvaluator.activeGoals(any())).thenReturn(List.of(goal));
     when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
-    when(blackboardRegistry.getOrCreate(any(), anyString()))
+    when(blackboardRegistry.getOrCreate(any(), anyString(), any()))
         .thenReturn(mock(io.casehub.engine.planning.plan.CasePlanModel.class));
 
     var context = mock(MutableCaseContext.class);
@@ -193,7 +193,7 @@ class DefaultGoalDecomposerTest {
 
     when(abandonmentEvaluator.activeGoals(any())).thenReturn(List.of(goal));
     when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
-    when(blackboardRegistry.getOrCreate(any(), anyString()))
+    when(blackboardRegistry.getOrCreate(any(), anyString(), any()))
         .thenReturn(mock(io.casehub.engine.planning.plan.CasePlanModel.class));
 
     var context = mock(MutableCaseContext.class);
@@ -272,7 +272,7 @@ class DefaultGoalDecomposerTest {
     when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
 
     var casePlanModel = mock(io.casehub.engine.planning.plan.CasePlanModel.class);
-    when(blackboardRegistry.getOrCreate(any(), anyString())).thenReturn(casePlanModel);
+    when(blackboardRegistry.getOrCreate(any(), anyString(), any())).thenReturn(casePlanModel);
 
     var context = mock(MutableCaseContext.class);
     var layer = mock(WritableLayer.class);
@@ -340,7 +340,7 @@ class DefaultGoalDecomposerTest {
     when(strategyResolver.resolve(any(), anyString())).thenReturn(strategy);
     when(abandonmentEvaluator.activeGoals(any())).thenReturn(List.of(goal));
     when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
-    when(blackboardRegistry.getOrCreate(any(), anyString()))
+    when(blackboardRegistry.getOrCreate(any(), anyString(), any()))
         .thenReturn(mock(io.casehub.engine.planning.plan.CasePlanModel.class));
 
     var context = mock(MutableCaseContext.class);
@@ -417,7 +417,7 @@ class DefaultGoalDecomposerTest {
     when(planModelStore.findByCaseId(caseId, "tenant-1")).thenReturn(List.of());
 
     var casePlanModel = mock(io.casehub.engine.planning.plan.CasePlanModel.class);
-    when(blackboardRegistry.getOrCreate(any(), anyString())).thenReturn(casePlanModel);
+    when(blackboardRegistry.getOrCreate(any(), anyString(), any())).thenReturn(casePlanModel);
 
     var context = mock(MutableCaseContext.class);
     var layer = mock(WritableLayer.class);

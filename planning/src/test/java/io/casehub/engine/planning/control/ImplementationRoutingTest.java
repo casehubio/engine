@@ -99,6 +99,8 @@ class ImplementationRoutingTest {
             .build();
 
     CaseDefinition def = mock(CaseDefinition.class);
+    // Mockito answers 0 for Integer; null means no dispatch budget (#1449 PLAN-10)
+    when(def.getMaxConcurrentDispatches()).thenReturn(null);
     when(def.getWorkers()).thenReturn(List.of(w1, w2));
 
     ctx =

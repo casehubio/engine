@@ -56,6 +56,7 @@ class PlanItemCompletionApplierTest {
 
   private PlanItemCompletionApplier applier;
   private BlackboardRegistry registry;
+  private io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository crossTenantRepository;
   private io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader;
   private EventDispatcher eventDispatcher;
 
@@ -79,6 +80,8 @@ class PlanItemCompletionApplierTest {
     jqEvaluator = mock(JQEvaluator.class);
     caseDefinitionRegistry = mock(CaseDefinitionRegistry.class);
 
+    crossTenantRepository =
+        mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class);
     var transitionService =
         new io.casehub.engine.planning.handler.PlanItemTransitionService(
             new NoOpPlanModelStore(),
@@ -87,7 +90,7 @@ class PlanItemCompletionApplierTest {
             new io.casehub.engine.planning.handler.CompoundCompletionEvaluator(eventDispatcher),
             java.util.Optional.empty(),
             registry,
-            mock(io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository.class),
+            crossTenantRepository,
             java.util.Optional.empty());
     applier =
         new PlanItemCompletionApplier(
@@ -306,6 +309,8 @@ class PlanItemCompletionApplierTest {
     CaseContext context = mock(CaseContext.class);
     WritableLayer workingLayer = mock(WritableLayer.class);
     when(caseInstanceLoader.load(CASE_ID, null)).thenReturn(instance);
+    // PlanItemTransitionService reads the instance from the cross-tenant repo for CONTEXT_CHANGED
+    when(crossTenantRepository.findByUuid(CASE_ID)).thenReturn(Optional.of(instance));
     when(instance.getUuid()).thenReturn(CASE_ID);
     when(instance.getCaseContext()).thenReturn(context);
     when(context.snapshot()).thenReturn(context);

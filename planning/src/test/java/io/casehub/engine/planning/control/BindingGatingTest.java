@@ -84,6 +84,8 @@ class BindingGatingTest {
 
     caseId = UUID.randomUUID();
     CaseDefinition def = mock(CaseDefinition.class);
+    // Mockito answers 0 for Integer; null means no dispatch budget (#1449 PLAN-10)
+    when(def.getMaxConcurrentDispatches()).thenReturn(null);
     when(def.getWorkers()).thenReturn(List.of());
     ctx =
         new PlanExecutionContext(
