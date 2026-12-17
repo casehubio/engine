@@ -15,84 +15,17 @@
  */
 package io.casehub.persistence.spring;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.casehub.engine.common.internal.model.PendingActionGate;
-import io.casehub.worker.api.PlannedAction;
-import java.util.Map;
-import org.jboss.logging.Logger;
 
 final class PendingActionGateMapper {
-
-  private static final Logger LOG = Logger.getLogger(PendingActionGateMapper.class);
-  private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private PendingActionGateMapper() {}
 
   static String toJson(PendingActionGate gate) {
-    if (gate == null) return null;
-    try {
-      ObjectNode node = MAPPER.createObjectNode();
-      node.put("gateId", gate.gateId());
-      node.put("workerId", gate.workerId());
-      node.put("idempotency", gate.idempotency());
-      node.set("deferredOutput", MAPPER.valueToTree(gate.deferredOutput()));
-      node.set("plannedAction", MAPPER.valueToTree(gate.plannedAction()));
-      if (gate.bindingName() != null) node.put("bindingName", gate.bindingName());
-      if (gate.capabilityName() != null) node.put("capabilityName", gate.capabilityName());
-      if (gate.resolutionType() != null)
-        node.put("resolutionType", gate.resolutionType().getName());
-      if (gate.attemptId() != null) node.put("attemptId", gate.attemptId().toString());
-      return MAPPER.writeValueAsString(node);
-    } catch (JsonProcessingException e) {
-      LOG.errorf(e, "Failed to serialize PendingActionGate for worker=%s", gate.workerId());
-      return null;
-    }
+    return io.casehub.engine.common.internal.model.PendingActionGateMapper.toJson(gate);
   }
 
-  @SuppressWarnings("unchecked")
   static PendingActionGate fromJson(String json) {
-    if (json == null || json.isBlank()) return null;
-    try {
-      ObjectNode node = (ObjectNode) MAPPER.readTree(json);
-      long gateId = node.get("gateId").asLong();
-      String workerId = node.get("workerId").asText();
-      String idempotency = node.get("idempotency").asText();
-      Map<String, Object> deferredOutput =
-          MAPPER.convertValue(node.get("deferredOutput"), Map.class);
-      PlannedAction plannedAction =
-          MAPPER.convertValue(node.get("plannedAction"), PlannedAction.class);
-      String bindingName = node.has("bindingName") ? node.get("bindingName").asText() : null;
-      String capabilityName =
-          node.has("capabilityName") ? node.get("capabilityName").asText() : null;
-      Class<?> resolutionType = null;
-      if (node.has("resolutionType") && !node.get("resolutionType").isNull()) {
-        try {
-          resolutionType = Class.forName(node.get("resolutionType").asText());
-        } catch (ClassNotFoundException e) {
-          LOG.warnf(
-              "Resolution type class not found: %s — gate will load without typed resolution",
-              node.get("resolutionType").asText());
-        }
-      }
-      java.util.UUID attemptId =
-          node.hasNonNull("attemptId")
-              ? java.util.UUID.fromString(node.get("attemptId").asText())
-              : null;
-      return new PendingActionGate(
-          gateId,
-          workerId,
-          idempotency,
-          deferredOutput,
-          plannedAction,
-          bindingName,
-          capabilityName,
-          resolutionType,
-          attemptId);
-    } catch (Exception e) {
-      LOG.errorf(e, "Failed to deserialize PendingActionGate from JSON");
-      return null;
-    }
+    return io.casehub.engine.common.internal.model.PendingActionGateMapper.fromJson(json);
   }
 }
