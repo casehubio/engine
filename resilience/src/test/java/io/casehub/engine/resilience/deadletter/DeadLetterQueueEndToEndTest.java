@@ -68,7 +68,9 @@ class DeadLetterQueueEndToEndTest {
   void workerExhaustingRetries_faultsCase_andCreatesDlqEntry() {
     UUID caseId = alwaysFailingCase.startCase(Map.of("status", "start"));
 
-    // Wait for case to reach FAULTED (all retries exhausted)
+    // Wait for FAULTED state AND DLQ entry — both happen asynchronously
+    // after retries are exhausted. Polling both in one assertion avoids
+    // a separate short-timeout wait for the DLQ entry.
     await()
         .atMost(30, TimeUnit.SECONDS)
         .untilAsserted(
@@ -76,13 +78,7 @@ class DeadLetterQueueEndToEndTest {
               var instance = caseInstanceCache.get(caseId);
               assertThat(instance).isNotNull();
               assertThat(instance.getState()).isEqualTo(CaseStatus.FAULTED);
-            });
 
-    // DLQ must have exactly one entry for this case
-    await()
-        .atMost(5, TimeUnit.SECONDS)
-        .untilAsserted(
-            () -> {
               List<DeadLetterEntry> entries = deadLetterQueue.query(DeadLetterQuery.all());
               assertThat(entries).hasSize(1);
 
