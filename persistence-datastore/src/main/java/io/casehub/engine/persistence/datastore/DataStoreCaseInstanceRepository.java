@@ -20,7 +20,10 @@ import io.casehub.api.model.CaseStatus;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
+import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
+import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.query.CaseInstanceQuery;
+import io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy;
 import io.casehub.platform.api.data.DataCollection;
 import io.casehub.platform.api.data.DataContext;
 import io.casehub.platform.api.data.DataStore;
@@ -28,6 +31,9 @@ import io.casehub.platform.api.data.Filter;
 import io.casehub.platform.api.data.FilterOp;
 import io.casehub.platform.api.data.MergeStrategy;
 import io.casehub.platform.api.data.Query;
+import io.casehub.platform.api.data.QueryResult;
+import io.casehub.platform.api.data.SortDirection;
+import io.casehub.platform.api.data.SortField;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -35,71 +41,132 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
-public class DataStoreCaseInstanceRepository implements CaseInstanceRepository {
+public class DataStoreCaseInstanceRepository
+    implements CaseInstanceRepository, CrossTenantCaseInstanceRepository {
 
-  private static final String APP_ID = "engine";
+  private static final DataContext SYSTEM_CTX = new DataContext("__engine__", "engine");
+  private static final List<String> NON_TERMINAL_STATES =
+      List.of(
+          CaseStatus.STARTING.name(),
+          CaseStatus.RUNNING.name(),
+          CaseStatus.WAITING.name(),
+          CaseStatus.SUSPENDED.name(),
+          CaseStatus.COMPENSATING.name(),
+          CaseStatus.COMPENSATION_FAULTED.name());
+
   private final DataCollection collection;
-  private final AtomicLong idSeq = new AtomicLong(1);
+  private final EventLogRepository eventLogRepository;
+  private final CaseContextRecoveryStrategy recoveryStrategy;
+  private final AtomicLong idSeq;
 
-  public DataStoreCaseInstanceRepository(DataStore dataStore) {
+  public DataStoreCaseInstanceRepository(
+      DataStore dataStore,
+      EventLogRepository eventLogRepository,
+      CaseContextRecoveryStrategy recoveryStrategy) {
     dataStore.register(CaseInstanceSchema.descriptor());
     this.collection = dataStore.collection(CaseInstanceSchema.COLLECTION);
+    this.eventLogRepository = eventLogRepository;
+    this.recoveryStrategy = recoveryStrategy;
+    this.idSeq = new AtomicLong(initMaxId() + 1);
+  }
+
+  private long initMaxId() {
+    QueryResult result =
+        collection.query(
+            new Query(List.of(), List.of(new SortField("id", SortDirection.DESC)), 0, 1),
+            SYSTEM_CTX);
+    if (result.records().isEmpty()) return 0;
+    ObjectNode top = result.records().get(0);
+    return top.has("id") ? top.get("id").asLong(0) : 0;
   }
 
   @Override
   public CaseInstance save(CaseInstance instance, String tenancyId) {
     instance.id = idSeq.getAndIncrement();
     instance.tenancyId = tenancyId;
+    if (recoveryStrategy != null && instance.getCaseContext() != null) {
+      recoveryStrategy.onContextChanged(instance, instance.getCaseContext());
+    }
     ObjectNode record = CaseInstanceMapper.toRecord(instance);
-    collection.insert(instance.getUuid().toString(), record, ctx(tenancyId));
+    collection.insert(instance.getUuid().toString(), record, SYSTEM_CTX);
+    instance.setVersion(1);
     return instance;
   }
 
   @Override
   public CaseInstance update(CaseInstance instance, String tenancyId) {
+    instance.tenancyId = tenancyId;
     ObjectNode record = CaseInstanceMapper.toRecord(instance);
     collection.update(
         instance.getUuid().toString(),
         record,
-        OptionalInt.empty(),
+        OptionalInt.of((int) instance.getVersion()),
         MergeStrategy.REPLACE,
-        ctx(tenancyId));
+        SYSTEM_CTX);
+    instance.setVersion(instance.getVersion() + 1);
     return instance;
   }
 
   @Override
   public Optional<CaseInstance> findByUuid(UUID uuid, String tenancyId) {
     return collection
-        .get(uuid.toString(), ctx(tenancyId))
-        .map(
+        .get(uuid.toString(), SYSTEM_CTX)
+        .filter(
             node -> {
-              CaseInstance ci = CaseInstanceMapper.fromRecord(node);
-              ci.tenancyId = tenancyId;
-              return ci;
-            });
+              String storedTenant = node.has("tenancyId") ? node.get("tenancyId").asText() : null;
+              return tenancyId.equals(storedTenant);
+            })
+        .map(CaseInstanceMapper::fromRecord);
+  }
+
+  @Override
+  public Optional<CaseInstance> findByUuid(UUID caseId) {
+    return collection.get(caseId.toString(), SYSTEM_CTX).map(CaseInstanceMapper::fromRecord);
+  }
+
+  @Override
+  public List<CaseInstance> findNonTerminal(int batchSize) {
+    Query q =
+        new Query(
+            List.of(new Filter("state", FilterOp.IN, NON_TERMINAL_STATES)),
+            List.of(),
+            0,
+            batchSize);
+    return toInstances(collection.query(q, SYSTEM_CTX).records());
   }
 
   @Override
   public void updateStateAndAppendEvent(
       CaseInstance instance, EventLog eventLog, String tenancyId) {
+    if (recoveryStrategy != null && instance.getCaseContext() != null) {
+      recoveryStrategy.onContextChanged(instance, instance.getCaseContext());
+    }
     update(instance, tenancyId);
+    eventLogRepository.append(eventLog, tenancyId);
   }
 
   @Override
   public List<CaseInstance> findByStatus(CaseStatus status, String tenancyId) {
     Query q =
         new Query(
-            List.of(new Filter("state", FilterOp.EQ, status.name())),
+            List.of(
+                new Filter("state", FilterOp.EQ, status.name()),
+                new Filter("tenancyId", FilterOp.EQ, tenancyId)),
             List.of(),
             0,
             Integer.MAX_VALUE);
-    return toInstances(collection.query(q, ctx(tenancyId)).records(), tenancyId);
+    return toInstances(collection.query(q, SYSTEM_CTX).records());
   }
 
   @Override
   public List<CaseInstance> findAll(String tenancyId) {
-    Query q = new Query(List.of(), List.of(), 0, Integer.MAX_VALUE);
-    return toInstances(collection.query(q, ctx(tenancyId)).records(), tenancyId);
+    Query q =
+        new Query(
+            List.of(new Filter("tenancyId", FilterOp.EQ, tenancyId)),
+            List.of(),
+            0,
+            Integer.MAX_VALUE);
+    return toInstances(collection.query(q, SYSTEM_CTX).records());
   }
 
   @Override
@@ -109,16 +176,18 @@ public class DataStoreCaseInstanceRepository implements CaseInstanceRepository {
         new Query(
             List.of(
                 new Filter("namespace", FilterOp.EQ, namespace),
-                new Filter("name", FilterOp.EQ, name)),
+                new Filter("name", FilterOp.EQ, name),
+                new Filter("tenancyId", FilterOp.EQ, tenancyId)),
             List.of(),
             0,
             Integer.MAX_VALUE);
-    return toInstances(collection.query(q, ctx(tenancyId)).records(), tenancyId);
+    return toInstances(collection.query(q, SYSTEM_CTX).records());
   }
 
   @Override
   public List<CaseInstance> query(CaseInstanceQuery query, String tenancyId) {
     List<Filter> filters = new ArrayList<>();
+    filters.add(new Filter("tenancyId", FilterOp.EQ, tenancyId));
     if (query.namespace() != null) {
       filters.add(new Filter("namespace", FilterOp.EQ, query.namespace()));
     }
@@ -130,8 +199,7 @@ public class DataStoreCaseInstanceRepository implements CaseInstanceRepository {
     }
 
     Query q = new Query(filters, List.of(), query.page(), query.size());
-    List<CaseInstance> results =
-        toInstances(collection.query(q, ctx(tenancyId)).records(), tenancyId);
+    List<CaseInstance> results = toInstances(collection.query(q, SYSTEM_CTX).records());
 
     if (query.query() != null && !query.query().isEmpty()) {
       String lower = query.query().toLowerCase();
@@ -155,6 +223,7 @@ public class DataStoreCaseInstanceRepository implements CaseInstanceRepository {
   @Override
   public long count(CaseInstanceQuery query, String tenancyId) {
     List<Filter> filters = new ArrayList<>();
+    filters.add(new Filter("tenancyId", FilterOp.EQ, tenancyId));
     if (query.namespace() != null) {
       filters.add(new Filter("namespace", FilterOp.EQ, query.namespace()));
     }
@@ -167,8 +236,7 @@ public class DataStoreCaseInstanceRepository implements CaseInstanceRepository {
 
     if (query.query() != null && !query.query().isEmpty()) {
       Query q = new Query(filters, List.of(), 0, Integer.MAX_VALUE);
-      List<CaseInstance> results =
-          toInstances(collection.query(q, ctx(tenancyId)).records(), tenancyId);
+      List<CaseInstance> results = toInstances(collection.query(q, SYSTEM_CTX).records());
       String lower = query.query().toLowerCase();
       return results.stream()
           .filter(
@@ -183,21 +251,10 @@ public class DataStoreCaseInstanceRepository implements CaseInstanceRepository {
     }
 
     Query q = new Query(filters, List.of(), 0, 1);
-    return collection.count(q, ctx(tenancyId));
+    return collection.count(q, SYSTEM_CTX);
   }
 
-  private DataContext ctx(String tenancyId) {
-    return new DataContext(tenancyId, APP_ID);
-  }
-
-  private List<CaseInstance> toInstances(List<ObjectNode> records, String tenancyId) {
-    return records.stream()
-        .map(
-            node -> {
-              CaseInstance ci = CaseInstanceMapper.fromRecord(node);
-              ci.tenancyId = tenancyId;
-              return ci;
-            })
-        .toList();
+  private List<CaseInstance> toInstances(List<ObjectNode> records) {
+    return records.stream().map(CaseInstanceMapper::fromRecord).toList();
   }
 }

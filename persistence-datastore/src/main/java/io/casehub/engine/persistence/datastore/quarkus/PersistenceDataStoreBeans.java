@@ -15,11 +15,14 @@
  */
 package io.casehub.engine.persistence.datastore.quarkus;
 
-import io.casehub.engine.common.spi.CaseInstanceRepository;
+import io.casehub.engine.common.spi.EventLogRepository;
+import io.casehub.engine.common.spi.recovery.CaseContextRecoveryStrategy;
 import io.casehub.engine.persistence.datastore.DataStoreCaseInstanceRepository;
+import io.casehub.engine.persistence.datastore.DataStoreEventLogRepository;
 import io.casehub.platform.api.data.DataStore;
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.Produces;
 
 @ApplicationScoped
@@ -35,7 +38,20 @@ public class PersistenceDataStoreBeans {
   @Produces
   @DefaultBean
   @ApplicationScoped
-  CaseInstanceRepository dataStoreCaseInstanceRepository(DataStore dataStore) {
-    return new DataStoreCaseInstanceRepository(dataStore);
+  DataStoreEventLogRepository dataStoreEventLogRepository(DataStore dataStore) {
+    return new DataStoreEventLogRepository(dataStore);
+  }
+
+  @Produces
+  @DefaultBean
+  @ApplicationScoped
+  DataStoreCaseInstanceRepository dataStoreCaseInstanceRepository(
+      DataStore dataStore,
+      EventLogRepository eventLogRepository,
+      Instance<CaseContextRecoveryStrategy> recoveryStrategy) {
+    return new DataStoreCaseInstanceRepository(
+        dataStore,
+        eventLogRepository,
+        recoveryStrategy.isResolvable() ? recoveryStrategy.get() : null);
   }
 }

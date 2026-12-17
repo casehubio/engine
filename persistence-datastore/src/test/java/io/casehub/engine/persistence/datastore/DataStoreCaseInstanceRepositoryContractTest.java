@@ -28,7 +28,8 @@ class DataStoreCaseInstanceRepositoryContractTest extends CaseInstanceRepository
   void init() {
     InMemoryDataStore store = new InMemoryDataStore();
     store.clear();
-    repo = new DataStoreCaseInstanceRepository(store);
+    DataStoreEventLogRepository eventLogRepo = new DataStoreEventLogRepository(store);
+    repo = new DataStoreCaseInstanceRepository(store, eventLogRepo, null);
   }
 
   @Override
