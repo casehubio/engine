@@ -38,10 +38,14 @@ public final class CaseInstanceSchema {
             new FieldDescriptor("namespace", FieldType.STRING, true, null),
             new FieldDescriptor("name", FieldType.STRING, true, null),
             new FieldDescriptor("actorId", FieldType.STRING, false, null),
-            new FieldDescriptor("createdAt", FieldType.TIMESTAMP, true, null)),
+            new FieldDescriptor("createdAt", FieldType.TIMESTAMP, true, null),
+            new FieldDescriptor("id", FieldType.LONG, true, null),
+            new FieldDescriptor("tenancyId", FieldType.STRING, true, null)),
         List.of(
             new IndexDescriptor("idx_state", List.of("state"), IndexType.STANDARD),
-            new IndexDescriptor("idx_ns_name", List.of("namespace", "name"), IndexType.STANDARD)),
+            new IndexDescriptor("idx_ns_name", List.of("namespace", "name"), IndexType.STANDARD),
+            new IndexDescriptor("idx_ci_id", List.of("id"), IndexType.STANDARD),
+            new IndexDescriptor("idx_ci_tenancy", List.of("tenancyId"), IndexType.STANDARD)),
         List.of(),
         StorageHint.HYBRID);
   }

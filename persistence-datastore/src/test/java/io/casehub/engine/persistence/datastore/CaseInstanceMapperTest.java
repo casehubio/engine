@@ -101,6 +101,128 @@ class CaseInstanceMapperTest {
     assertThat(restored.getWaitingForWorkId()).isEqualTo("work-123");
   }
 
+  @Test
+  void toRecord_includesTenancyId() {
+    CaseInstance instance = createTestInstance();
+    instance.tenancyId = "tenant-x";
+    ObjectNode record = CaseInstanceMapper.toRecord(instance);
+    assertThat(record.get("tenancyId").asText()).isEqualTo("tenant-x");
+  }
+
+  @Test
+  void toRecord_includesId() {
+    CaseInstance instance = createTestInstance();
+    instance.id = 42L;
+    ObjectNode record = CaseInstanceMapper.toRecord(instance);
+    assertThat(record.get("id").asLong()).isEqualTo(42L);
+  }
+
+  @Test
+  void toRecord_includesPendingActionGate() {
+    CaseInstance instance = createTestInstance();
+    instance.setPendingActionGate(
+        new io.casehub.engine.common.internal.model.PendingActionGate(
+            1L,
+            "worker-1",
+            "idem-1",
+            java.util.Map.of(),
+            io.casehub.worker.api.PlannedAction.of("act", "ACT"),
+            null,
+            null,
+            null));
+    ObjectNode record = CaseInstanceMapper.toRecord(instance);
+    assertThat(record.has("pendingActionGate")).isTrue();
+    assertThat(record.get("pendingActionGate").asText()).contains("worker-1");
+  }
+
+  @Test
+  void toRecord_includesPropagationContext() {
+    CaseInstance instance = createTestInstance();
+    instance.setRawPropagationContextJson("{\"deadline\":\"2026-01-01T00:00:00Z\"}");
+    ObjectNode record = CaseInstanceMapper.toRecord(instance);
+    assertThat(record.get("propagationContext").asText()).contains("deadline");
+  }
+
+  @Test
+  void toRecord_includesReachedGoalNames() {
+    CaseInstance instance = createTestInstance();
+    instance.addReachedGoalName("goal-a");
+    instance.addReachedGoalName("goal-b");
+    ObjectNode record = CaseInstanceMapper.toRecord(instance);
+    assertThat(record.has("reachedGoalNames")).isTrue();
+    assertThat(record.get("reachedGoalNames")).hasSize(2);
+  }
+
+  @Test
+  void toRecord_includesFullCaseMetaModel() {
+    CaseInstance instance = createTestInstance();
+    CaseMetaModel meta = instance.getCaseMetaModel();
+    meta.setDsl("yaml");
+    meta.setDefinition(
+        new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("key", "val"));
+    meta.setCreatedAt(Instant.parse("2026-06-01T00:00:00Z"));
+    meta.tenancyId = "meta-tenant";
+    ObjectNode record = CaseInstanceMapper.toRecord(instance);
+    assertThat(record.get("metaDsl").asText()).isEqualTo("yaml");
+    assertThat(record.get("metaDefinition").get("key").asText()).isEqualTo("val");
+    assertThat(record.get("metaCreatedAt").asText()).isEqualTo("2026-06-01T00:00:00Z");
+    assertThat(record.get("metaTenancyId").asText()).isEqualTo("meta-tenant");
+  }
+
+  @Test
+  void toRecord_excludesVersion() {
+    CaseInstance instance = createTestInstance();
+    instance.setVersion(5);
+    ObjectNode record = CaseInstanceMapper.toRecord(instance);
+    assertThat(record.has("version")).isFalse();
+  }
+
+  @Test
+  void fromRecord_restoresNewFields() {
+    CaseInstance original = createTestInstance();
+    original.id = 99L;
+    original.tenancyId = "tenant-z";
+    original.setPendingActionGate(
+        new io.casehub.engine.common.internal.model.PendingActionGate(
+            2L,
+            "w2",
+            "idem-2",
+            java.util.Map.of(),
+            io.casehub.worker.api.PlannedAction.of("x", "X"),
+            null,
+            null,
+            null));
+    original.setRawPropagationContextJson("{\"budget\":100}");
+    original.addReachedGoalName("g1");
+    CaseMetaModel meta = original.getCaseMetaModel();
+    meta.setDsl("yaml");
+    meta.setCreatedAt(Instant.parse("2026-06-01T00:00:00Z"));
+    meta.tenancyId = "meta-t";
+
+    ObjectNode record = CaseInstanceMapper.toRecord(original);
+    CaseInstance restored = CaseInstanceMapper.fromRecord(record);
+
+    assertThat(restored.id).isEqualTo(99L);
+    assertThat(restored.tenancyId).isEqualTo("tenant-z");
+    assertThat(restored.getPendingActionGate()).isNotNull();
+    assertThat(restored.getPendingActionGate().workerId()).isEqualTo("w2");
+    assertThat(restored.getRawPropagationContextJson()).contains("budget");
+    assertThat(restored.getReachedGoalNames()).contains("g1");
+    assertThat(restored.getCaseMetaModel().getDsl()).isEqualTo("yaml");
+    assertThat(restored.getCaseMetaModel().getCreatedAt())
+        .isEqualTo(Instant.parse("2026-06-01T00:00:00Z"));
+    assertThat(restored.getCaseMetaModel().tenancyId).isEqualTo("meta-t");
+  }
+
+  @Test
+  void fromRecord_readsVersionFromSystemField() {
+    CaseInstance original = createTestInstance();
+    ObjectNode record = CaseInstanceMapper.toRecord(original);
+    record.put("_version", 7);
+    CaseInstance restored = CaseInstanceMapper.fromRecord(record);
+    assertThat(restored.getVersion()).isEqualTo(7L);
+  }
+
   private CaseInstance createTestInstance() {
     CaseMetaModel meta = new CaseMetaModel();
     meta.setNamespace("test-ns");
