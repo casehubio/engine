@@ -159,6 +159,9 @@ public class CaseEvaluationSerializer
     try {
       CaseGate gate = gates.get(caseId);
       if (gate == null) {
+        if (loader != null) {
+          loader.evict(caseId);
+        }
         return;
       }
       if (gate.evaluating) {

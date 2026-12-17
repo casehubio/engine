@@ -62,4 +62,25 @@ class SelectionContextStoreTest {
     store.remove(caseId, worker);
     assertThat(store.remove(caseId, worker)).isNull();
   }
+
+  @Test
+  void evictByCase_removes_all_entries_for_case() {
+    UUID caseA = UUID.randomUUID();
+    UUID caseB = UUID.randomUUID();
+    SelectionContext ctx =
+        new SelectionContext(
+            "composable",
+            new SelectionContext.SelectedCandidate("a", 0.5, "blended", null),
+            List.of());
+
+    store.store(caseA, "worker1", ctx);
+    store.store(caseA, "worker2", ctx);
+    store.store(caseB, "worker1", ctx);
+
+    store.evictByCase(caseA);
+
+    assertThat(store.remove(caseA, "worker1")).isNull();
+    assertThat(store.remove(caseA, "worker2")).isNull();
+    assertThat(store.remove(caseB, "worker1")).isNotNull();
+  }
 }

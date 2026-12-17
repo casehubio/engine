@@ -31,6 +31,11 @@ public class SelectionContextStore {
     return contexts.remove(key(caseId, workerName));
   }
 
+  public void evictByCase(UUID caseId) {
+    String prefix = caseId + ":";
+    contexts.keySet().removeIf(key -> key.startsWith(prefix));
+  }
+
   private static String key(UUID caseId, String workerName) {
     return caseId + ":" + workerName;
   }
