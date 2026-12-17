@@ -76,9 +76,16 @@ public class QueueBeans {
       CaseDefinitionRegistry definitionRegistry,
       CaseInstanceRepository caseInstanceRepository,
       SubjectViewOrchestrator views,
-      Event<CaseQueueEvent> queueEvents) {
+      Event<CaseQueueEvent> queueEvents,
+      io.casehub.engine.common.spi.CaseMutationSubmitter caseMutationSubmitter,
+      CaseQueueEntryStore caseQueueEntryStore) {
     return new CaseLabelEvaluator(
-        definitionRegistry, caseInstanceRepository, views, e -> queueEvents.fire(e));
+        definitionRegistry,
+        caseInstanceRepository,
+        views,
+        e -> queueEvents.fire(e),
+        caseMutationSubmitter,
+        caseQueueEntryStore);
   }
 
   @Produces

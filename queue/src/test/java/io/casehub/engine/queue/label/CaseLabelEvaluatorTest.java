@@ -59,15 +59,39 @@ class CaseLabelEvaluatorTest {
   private CaseInstanceRepository caseInstanceRepo;
   private SubjectViewOrchestrator views;
   private final List<CaseQueueEvent> firedEvents = new ArrayList<>();
+  private io.casehub.engine.queue.spi.CaseQueueEntryStore entryStore;
+  private io.casehub.engine.common.spi.CaseMutationSubmitter mutationSubmitter;
 
   @BeforeEach
   void setUp() {
     definitionRegistry = mock(CaseDefinitionRegistry.class);
     caseInstanceRepo = mock(CaseInstanceRepository.class);
     views = mock(SubjectViewOrchestrator.class);
+    entryStore = mock(io.casehub.engine.queue.spi.CaseQueueEntryStore.class);
+    mutationSubmitter = mock(io.casehub.engine.common.spi.CaseMutationSubmitter.class);
     firedEvents.clear();
+
+    when(mutationSubmitter.submit(any()))
+        .thenAnswer(
+            inv -> {
+              io.casehub.engine.common.internal.event.CaseMutation mutation = inv.getArgument(0);
+              if (mutation
+                  instanceof io.casehub.engine.common.internal.event.CaseMutation.Evaluation eval) {
+                var opt = caseInstanceRepo.findByUuid(eval.caseId(), eval.tenancyId());
+                opt.ifPresent(ci -> eval.evaluator().accept(ci));
+              }
+              return new io.casehub.engine.common.internal.event.MutationResult.EvaluationResult(
+                  java.util.Set.of());
+            });
+
     evaluator =
-        new CaseLabelEvaluator(definitionRegistry, caseInstanceRepo, views, firedEvents::add);
+        new CaseLabelEvaluator(
+            definitionRegistry,
+            caseInstanceRepo,
+            views,
+            firedEvents::add,
+            mutationSubmitter,
+            entryStore);
   }
 
   @Test
@@ -94,7 +118,7 @@ class CaseLabelEvaluatorTest {
     evaluator.onCaseLifecycle(lifecycleEvent(instance, "CaseStarted"));
 
     assertThat(instance.getLabels()).containsExactly("priority/high");
-    verify(caseInstanceRepo).update(instance, "tenant-1");
+    verify(caseInstanceRepo).updateLabels(caseId, "tenant-1", Set.of("priority/high"));
     assertThat(firedEvents).hasSize(1);
     assertThat(firedEvents.get(0).eventType()).isEqualTo(CaseQueueEventType.ADDED);
     assertThat(firedEvents.get(0).queueViewId()).isEqualTo(viewId);
@@ -111,7 +135,7 @@ class CaseLabelEvaluatorTest {
     evaluator.onCaseLifecycle(lifecycleEvent(instance, "CaseStarted"));
 
     verify(views, never()).evaluateAndTrack(any(), any(), any());
-    verify(caseInstanceRepo, never()).update(any(), any());
+    verify(caseInstanceRepo, never()).updateLabels(any(), any(), any());
   }
 
   @Test
@@ -136,9 +160,10 @@ class CaseLabelEvaluatorTest {
   }
 
   @Test
-  void terminal_status_clears_labels() {
+  void terminal_status_clears_labels_and_deletes_entries() {
     UUID caseId = UUID.randomUUID();
     CaseInstance instance = buildInstance(caseId, "tenant-1", Map.of("severity", "HIGH"));
+    instance.setState(CaseStatus.COMPLETED);
     instance.setLabels(new LinkedHashSet<>(Set.of("priority/high")));
 
     CaseDefinition definition =
@@ -165,8 +190,35 @@ class CaseLabelEvaluatorTest {
             caseId, "tenant-1", "CompleteCase", "CaseCompleted", "COMPLETED", null, "System", null);
     evaluator.onCaseLifecycle(event);
 
-    assertThat(instance.getLabels()).isEmpty();
+    verify(caseInstanceRepo).updateLabels(caseId, "tenant-1", Set.of());
     verify(views).evaluateAndTrack(eq(caseId), eq("tenant-1"), eq(Set.of()));
+    verify(entryStore).deleteByCaseId(caseId);
+    assertThat(firedEvents).hasSize(1);
+  }
+
+  @Test
+  void late_non_terminal_event_ignored_when_instance_is_terminal() {
+    UUID caseId = UUID.randomUUID();
+    CaseInstance instance = buildInstance(caseId, "tenant-1", Map.of("severity", "HIGH"));
+    instance.setState(CaseStatus.COMPLETED);
+    instance.setLabels(new LinkedHashSet<>());
+
+    CaseDefinition definition =
+        buildDefinition(
+            new LabelRule(
+                "high",
+                conditionMatching("severity", "HIGH"),
+                List.of(new LabelAction.Add("priority/high"))));
+    wireDefinition(instance, definition);
+    wireRepoRead(instance);
+
+    when(views.evaluateAndTrack(eq(caseId), eq("tenant-1"), eq(Set.of()))).thenReturn(List.of());
+
+    evaluator.onCaseLifecycle(lifecycleEvent(instance, "ContextChanged"));
+
+    assertThat(instance.getLabels()).isEmpty();
+    verify(caseInstanceRepo, never()).updateLabels(eq(caseId), any(), eq(Set.of("priority/high")));
+    verify(entryStore).deleteByCaseId(caseId);
   }
 
   @Test
@@ -191,6 +243,7 @@ class CaseLabelEvaluatorTest {
 
     assertThat(instance.getLabels()).containsExactly("priority/low");
     assertThat(instance.getLabels()).doesNotContain("priority/high");
+    verify(caseInstanceRepo).updateLabels(caseId, "tenant-1", Set.of("priority/low"));
   }
 
   @Test

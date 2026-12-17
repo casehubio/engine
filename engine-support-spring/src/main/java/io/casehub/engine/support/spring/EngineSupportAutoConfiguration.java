@@ -285,9 +285,16 @@ public class EngineSupportAutoConfiguration {
       CaseDefinitionRegistry definitionRegistry,
       CaseInstanceRepository caseInstanceRepository,
       SubjectViewOrchestrator views,
-      ApplicationEventPublisher publisher) {
+      ApplicationEventPublisher publisher,
+      io.casehub.engine.common.spi.CaseMutationSubmitter caseMutationSubmitter,
+      io.casehub.engine.queue.spi.CaseQueueEntryStore caseQueueEntryStore) {
     return new CaseLabelEvaluator(
-        definitionRegistry, caseInstanceRepository, views, e -> publisher.publishEvent(e));
+        definitionRegistry,
+        caseInstanceRepository,
+        views,
+        e -> publisher.publishEvent(e),
+        caseMutationSubmitter,
+        caseQueueEntryStore);
   }
 
   @Bean

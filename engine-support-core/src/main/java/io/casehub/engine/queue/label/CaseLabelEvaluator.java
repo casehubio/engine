@@ -16,7 +16,6 @@
 package io.casehub.engine.queue.label;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.engine.common.internal.model.CaseInstance;
@@ -35,8 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
@@ -45,101 +42,122 @@ public class CaseLabelEvaluator {
   private static final Logger LOG = Logger.getLogger(CaseLabelEvaluator.class);
   private static final ObjectMapper MAPPER = new ObjectMapper();
   private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
-  private static final Set<String> TERMINAL_STATUSES = Set.of("COMPLETED", "FAULTED", "CANCELLED");
 
   private final CaseDefinitionRegistry definitionRegistry;
   private final CaseInstanceRepository caseInstanceRepository;
   private final SubjectViewOrchestrator views;
   private final Consumer<CaseQueueEvent> queueEventConsumer;
-
-  private final ConcurrentHashMap<UUID, ReentrantLock> caseLocks = new ConcurrentHashMap<>();
+  private final io.casehub.engine.common.spi.CaseMutationSubmitter caseMutationSubmitter;
+  private final io.casehub.engine.queue.spi.CaseQueueEntryStore caseQueueEntryStore;
 
   public CaseLabelEvaluator(
       CaseDefinitionRegistry definitionRegistry,
       CaseInstanceRepository caseInstanceRepository,
       SubjectViewOrchestrator views,
-      Consumer<CaseQueueEvent> queueEventConsumer) {
+      Consumer<CaseQueueEvent> queueEventConsumer,
+      io.casehub.engine.common.spi.CaseMutationSubmitter caseMutationSubmitter,
+      io.casehub.engine.queue.spi.CaseQueueEntryStore caseQueueEntryStore) {
     this.definitionRegistry = definitionRegistry;
     this.caseInstanceRepository = caseInstanceRepository;
     this.views = views;
     this.queueEventConsumer = queueEventConsumer;
+    this.caseMutationSubmitter = caseMutationSubmitter;
+    this.caseQueueEntryStore = caseQueueEntryStore;
   }
 
   public void onCaseLifecycle(CaseLifecycleEvent event) {
     UUID caseId = event.caseId();
     String tenancyId = event.tenancyId();
-    boolean isTerminal =
-        event.caseStatus() != null && TERMINAL_STATUSES.contains(event.caseStatus());
 
-    ReentrantLock lock = caseLocks.computeIfAbsent(caseId, k -> new ReentrantLock());
-    lock.lock();
-    try {
-      java.util.Optional<CaseInstance> opt = caseInstanceRepository.findByUuid(caseId, tenancyId);
-      if (opt.isEmpty()) {
-        LOG.debugf(
-            "CaseInstance not found for caseId=%s tenancyId=%s — skipping label evaluation",
-            caseId, tenancyId);
-        return;
-      }
-      CaseInstance instance = opt.get();
-
-      CaseMetaModel metaModel = instance.getCaseMetaModel();
-      if (metaModel == null) {
-        return;
-      }
-
-      CaseDefinition definition = definitionRegistry.getCaseDefinition(metaModel);
-      if (definition == null) {
-        return;
-      }
-
-      List<LabelRule> rules = definition.getLabelRules();
-      if (rules.isEmpty() && !isTerminal) {
-        return;
-      }
-
-      Set<String> beforeLabels = new LinkedHashSet<>(instance.getLabels());
-
-      if (isTerminal) {
-        instance.getLabels().clear();
-      } else {
-        JsonNode contextSnapshot = event.contextSnapshot();
-        Map<String, Object> context =
-            contextSnapshot != null ? MAPPER.convertValue(contextSnapshot, MAP_TYPE) : Map.of();
-
-        List<LabelAction> actions = LabelRule.evaluate(rules, context);
-        Set<String> newLabels = new LinkedHashSet<>();
-        for (LabelAction action : actions) {
-          switch (action) {
-            case LabelAction.Add add -> newLabels.add(add.label());
-            case LabelAction.Remove remove -> newLabels.remove(remove.label());
-          }
-        }
-        instance.setLabels(newLabels);
-      }
-
-      Set<String> afterLabels = instance.getLabels();
-
-      if (!beforeLabels.equals(afterLabels)) {
-        caseInstanceRepository.update(instance, tenancyId);
-
-        List<SubjectViewEvent> viewEvents = views.evaluateAndTrack(caseId, tenancyId, afterLabels);
-        for (SubjectViewEvent ve : viewEvents) {
-          queueEventConsumer.accept(
-              new CaseQueueEvent(
-                  ve.subjectId(),
-                  ve.viewId(),
-                  ve.viewName(),
-                  CaseQueueEventType.from(ve.type()),
-                  ve.tenancyId()));
-        }
-      }
-
-      if (isTerminal) {
-        caseLocks.remove(caseId);
-      }
-    } finally {
-      lock.unlock();
+    java.util.Optional<CaseInstance> opt = caseInstanceRepository.findByUuid(caseId, tenancyId);
+    if (opt.isEmpty()) {
+      LOG.debugf(
+          "CaseInstance not found for caseId=%s tenancyId=%s — skipping label evaluation",
+          caseId, tenancyId);
+      return;
     }
+    CaseInstance instance = opt.get();
+    boolean isTerminal = instance.getState() != null && instance.getState().isTerminal();
+
+    if (isTerminal) {
+      handleTerminal(caseId, tenancyId, instance);
+      return;
+    }
+
+    caseMutationSubmitter.submit(
+        new io.casehub.engine.common.internal.event.CaseMutation.Evaluation(
+            caseId,
+            tenancyId,
+            ci -> {
+              CaseMetaModel metaModel = ci.getCaseMetaModel();
+              if (metaModel == null) {
+                return;
+              }
+              CaseDefinition definition = definitionRegistry.getCaseDefinition(metaModel);
+              if (definition == null) {
+                return;
+              }
+              List<LabelRule> rules = definition.getLabelRules();
+              if (rules.isEmpty()) {
+                return;
+              }
+
+              Set<String> beforeLabels = new LinkedHashSet<>(ci.getLabels());
+
+              com.fasterxml.jackson.databind.JsonNode contextNode =
+                  ci.getCaseContext() != null
+                      ? ci.getCaseContext()
+                          .layer(io.casehub.api.context.ContextLayer.WORKING)
+                          .asJsonNode()
+                      : null;
+              Map<String, Object> context =
+                  contextNode != null ? MAPPER.convertValue(contextNode, MAP_TYPE) : Map.of();
+
+              List<LabelAction> actions = LabelRule.evaluate(rules, context);
+              Set<String> newLabels = new LinkedHashSet<>();
+              for (LabelAction action : actions) {
+                switch (action) {
+                  case LabelAction.Add add -> newLabels.add(add.label());
+                  case LabelAction.Remove remove -> newLabels.remove(remove.label());
+                }
+              }
+              ci.setLabels(newLabels);
+
+              if (!beforeLabels.equals(newLabels)) {
+                caseInstanceRepository.updateLabels(caseId, tenancyId, newLabels);
+                List<SubjectViewEvent> viewEvents =
+                    views.evaluateAndTrack(caseId, tenancyId, newLabels);
+                for (SubjectViewEvent ve : viewEvents) {
+                  queueEventConsumer.accept(
+                      new CaseQueueEvent(
+                          ve.subjectId(),
+                          ve.viewId(),
+                          ve.viewName(),
+                          CaseQueueEventType.from(ve.type()),
+                          ve.tenancyId()));
+                }
+              }
+            },
+            null));
+  }
+
+  private void handleTerminal(UUID caseId, String tenancyId, CaseInstance instance) {
+    Set<String> beforeLabels = new LinkedHashSet<>(instance.getLabels());
+    if (!beforeLabels.isEmpty()) {
+      caseInstanceRepository.updateLabels(caseId, tenancyId, Set.of());
+    }
+
+    List<SubjectViewEvent> viewEvents = views.evaluateAndTrack(caseId, tenancyId, Set.of());
+    for (SubjectViewEvent ve : viewEvents) {
+      queueEventConsumer.accept(
+          new CaseQueueEvent(
+              ve.subjectId(),
+              ve.viewId(),
+              ve.viewName(),
+              CaseQueueEventType.from(ve.type()),
+              ve.tenancyId()));
+    }
+
+    caseQueueEntryStore.deleteByCaseId(caseId);
   }
 }

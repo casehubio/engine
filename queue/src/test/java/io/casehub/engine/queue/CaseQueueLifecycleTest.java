@@ -95,9 +95,28 @@ class CaseQueueLifecycleTest {
     entryStore = memStore;
 
     Event<CaseQueueEvent> evaluatorQueueEvents = mock(Event.class);
+    io.casehub.engine.common.spi.CaseMutationSubmitter mutationSubmitter =
+        mock(io.casehub.engine.common.spi.CaseMutationSubmitter.class);
+    when(mutationSubmitter.submit(any()))
+        .thenAnswer(
+            inv -> {
+              io.casehub.engine.common.internal.event.CaseMutation mutation = inv.getArgument(0);
+              if (mutation
+                  instanceof io.casehub.engine.common.internal.event.CaseMutation.Evaluation eval) {
+                var opt = caseInstanceRepo.findByUuid(eval.caseId(), eval.tenancyId());
+                opt.ifPresent(ci -> eval.evaluator().accept(ci));
+              }
+              return new io.casehub.engine.common.internal.event.MutationResult.EvaluationResult(
+                  java.util.Set.of());
+            });
     evaluator =
         new CaseLabelEvaluator(
-            definitionRegistry, caseInstanceRepo, orchestrator, evaluatorQueueEvents::fire);
+            definitionRegistry,
+            caseInstanceRepo,
+            orchestrator,
+            evaluatorQueueEvents::fire,
+            mutationSubmitter,
+            entryStore);
 
     Event<io.casehub.engine.queue.event.CaseQueueEntryRevoked> revokedBus = mock(Event.class);
     doAnswer(inv -> null).when(revokedBus).fireAsync(any());
