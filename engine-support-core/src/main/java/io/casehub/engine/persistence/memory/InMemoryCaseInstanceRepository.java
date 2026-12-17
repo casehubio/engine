@@ -88,6 +88,23 @@ public class InMemoryCaseInstanceRepository
   }
 
   @Override
+  public void updateLabels(UUID caseId, String tenancyId, java.util.Set<String> labels) {
+    rwLock.writeLock().lock();
+    try {
+      CaseInstance existing = store.get(caseId);
+      if (existing == null || !tenancyId.equals(existing.tenancyId)) {
+        return;
+      }
+      existing.setLabels(
+          labels instanceof java.util.LinkedHashSet
+              ? labels
+              : new java.util.LinkedHashSet<>(labels));
+    } finally {
+      rwLock.writeLock().unlock();
+    }
+  }
+
+  @Override
   public java.util.Optional<CaseInstance> findByUuid(UUID uuid, String tenancyId) {
     rwLock.readLock().lock();
     try {

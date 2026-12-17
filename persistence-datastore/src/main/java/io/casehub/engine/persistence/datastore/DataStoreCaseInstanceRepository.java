@@ -108,6 +108,28 @@ public class DataStoreCaseInstanceRepository
   }
 
   @Override
+  public void updateLabels(UUID caseId, String tenancyId, java.util.Set<String> labels) {
+    Optional<com.fasterxml.jackson.databind.node.ObjectNode> opt =
+        collection.get(caseId.toString(), SYSTEM_CTX);
+    if (opt.isEmpty()) {
+      return;
+    }
+    com.fasterxml.jackson.databind.node.ObjectNode record = opt.get();
+    String storedTenant = record.has("tenancyId") ? record.get("tenancyId").asText() : null;
+    if (!tenancyId.equals(storedTenant)) {
+      return;
+    }
+
+    com.fasterxml.jackson.databind.node.ArrayNode labelsArray = record.putArray("labels");
+    for (String label : labels) {
+      labelsArray.add(label);
+    }
+    int version = record.has("version") ? record.get("version").asInt(0) : 0;
+    collection.update(
+        caseId.toString(), record, OptionalInt.of(version), MergeStrategy.REPLACE, SYSTEM_CTX);
+  }
+
+  @Override
   public Optional<CaseInstance> findByUuid(UUID uuid, String tenancyId) {
     return collection
         .get(uuid.toString(), SYSTEM_CTX)

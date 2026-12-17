@@ -71,4 +71,16 @@ public interface CaseInstanceRepository {
   default void updateContextSnapshot(CaseInstance instance, String tenancyId) {
     update(instance, tenancyId);
   }
+
+  default void updateLabels(UUID caseId, String tenancyId, java.util.Set<String> labels) {
+    findByUuid(caseId, tenancyId)
+        .ifPresent(
+            instance -> {
+              instance.setLabels(
+                  labels instanceof java.util.LinkedHashSet
+                      ? labels
+                      : new java.util.LinkedHashSet<>(labels));
+              update(instance, tenancyId);
+            });
+  }
 }

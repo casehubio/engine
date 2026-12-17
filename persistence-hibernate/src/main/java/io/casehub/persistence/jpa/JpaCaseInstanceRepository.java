@@ -111,6 +111,24 @@ public class JpaCaseInstanceRepository implements CaseInstanceRepository {
 
   @Override
   @Transactional
+  public void updateLabels(UUID caseId, String tenancyId, java.util.Set<String> labels) {
+    tcm.setTenantContext(tenancyId);
+    List<CaseInstanceEntity> results =
+        em.createQuery(
+                "SELECT ci FROM CaseInstanceEntity ci WHERE ci.uuid = :uuid AND ci.tenancyId = :tid",
+                CaseInstanceEntity.class)
+            .setParameter("uuid", caseId)
+            .setParameter("tid", tenancyId)
+            .getResultList();
+    if (results.isEmpty()) {
+      return;
+    }
+    CaseInstanceEntity entity = results.get(0);
+    entity.labels = new LinkedHashSet<>(labels);
+  }
+
+  @Override
+  @Transactional
   public java.util.Optional<CaseInstance> findByUuid(UUID uuid, String tenancyId) {
     tcm.setTenantContext(tenancyId);
     List<CaseInstanceEntity> results =

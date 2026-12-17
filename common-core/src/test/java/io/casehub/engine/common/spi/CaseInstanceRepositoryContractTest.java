@@ -148,4 +148,17 @@ public abstract class CaseInstanceRepositoryContractTest {
     assertThat(found).isNotNull();
     assertThat(found.getCreatedAt()).isEqualTo(Instant.parse("2026-06-15T10:30:00Z"));
   }
+
+  @Test
+  void updateLabels_persists_only_labels() {
+    CaseInstance instance = createInstance("ns", "labelled", CaseStatus.RUNNING);
+    instance.setLabels(new java.util.LinkedHashSet<>(java.util.Set.of("old-label")));
+    repository().update(instance, tenancyId());
+
+    repository().updateLabels(instance.getUuid(), tenancyId(), java.util.Set.of("new-label"));
+
+    CaseInstance loaded = repository().findByUuid(instance.getUuid(), tenancyId()).orElseThrow();
+    assertThat(loaded.getLabels()).containsExactly("new-label");
+    assertThat(loaded.getState()).isEqualTo(CaseStatus.RUNNING);
+  }
 }
