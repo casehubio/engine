@@ -78,8 +78,13 @@ public class CaseLabelReconciler {
       for (CaseStatus status : ACTIVE_STATUSES) {
         List<CaseInstance> cases = caseInstanceRepository.findByStatus(status, tenancyId);
         for (CaseInstance instance : cases) {
-          if (reconcileCase(instance, tenancyId)) {
-            reconciledCount++;
+          try {
+            if (reconcileCase(instance, tenancyId)) {
+              reconciledCount++;
+            }
+          } catch (Exception e) {
+            LOG.warnf(
+                e, "Label reconciliation failed for caseId=%s — continuing", instance.getUuid());
           }
         }
       }
@@ -98,13 +103,7 @@ public class CaseLabelReconciler {
       return false;
     }
 
-    CaseDefinition definition;
-    try {
-      definition = definitionRegistry.getCaseDefinition(metaModel);
-    } catch (Exception e) {
-      LOG.warnf(e, "Failed to resolve CaseDefinition for caseId=%s — skipping", instance.getUuid());
-      return false;
-    }
+    CaseDefinition definition = definitionRegistry.getCaseDefinition(metaModel);
     if (definition == null) {
       return false;
     }
@@ -135,23 +134,21 @@ public class CaseLabelReconciler {
     instance.setLabels(newLabels);
 
     if (!beforeLabels.equals(newLabels)) {
-      caseInstanceRepository.update(instance, tenancyId);
-
-      List<SubjectViewEvent> viewEvents =
-          views.evaluateAndTrack(instance.getUuid(), tenancyId, newLabels);
-      for (SubjectViewEvent ve : viewEvents) {
-        queueEventConsumer.accept(
-            new CaseQueueEvent(
-                ve.subjectId(),
-                ve.viewId(),
-                ve.viewName(),
-                CaseQueueEventType.from(ve.type()),
-                ve.tenancyId()));
-      }
-      return true;
+      caseInstanceRepository.updateLabels(instance.getUuid(), tenancyId, newLabels);
     }
 
-    views.evaluateAndTrack(instance.getUuid(), tenancyId, newLabels);
-    return false;
+    List<SubjectViewEvent> viewEvents =
+        views.evaluateAndTrack(instance.getUuid(), tenancyId, newLabels);
+    for (SubjectViewEvent ve : viewEvents) {
+      queueEventConsumer.accept(
+          new CaseQueueEvent(
+              ve.subjectId(),
+              ve.viewId(),
+              ve.viewName(),
+              CaseQueueEventType.from(ve.type()),
+              ve.tenancyId()));
+    }
+
+    return !beforeLabels.equals(newLabels);
   }
 }

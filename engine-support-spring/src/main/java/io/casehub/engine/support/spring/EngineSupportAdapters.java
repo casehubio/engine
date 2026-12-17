@@ -135,7 +135,7 @@ public class EngineSupportAdapters {
       this.reconciler = reconciler;
     }
 
-    @PostConstruct
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
     public void reconcile() {
       reconciler.reconcile();
     }

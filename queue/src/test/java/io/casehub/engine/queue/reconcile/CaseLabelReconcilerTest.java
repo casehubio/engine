@@ -134,6 +134,78 @@ class CaseLabelReconcilerTest {
     assertThat(firedEvents).isEmpty();
   }
 
+  @Test
+  void reconcile_forwards_view_events_when_labels_unchanged() {
+    when(crossTenantViewStore.findDistinctTenancyIds()).thenReturn(List.of("t1"));
+
+    UUID caseId = UUID.randomUUID();
+    CaseInstance instance =
+        buildInstance(caseId, "t1", CaseStatus.RUNNING, Map.of("severity", "HIGH"));
+    instance.setLabels(new java.util.LinkedHashSet<>(Set.of("priority/high")));
+
+    CaseDefinition def =
+        buildDefinition(
+            new LabelRule(
+                "high",
+                conditionMatching("severity", "HIGH"),
+                List.of(new LabelAction.Add("priority/high"))));
+    wireDefinition(instance, def);
+
+    when(caseInstanceRepo.findByStatus(eq(CaseStatus.RUNNING), eq("t1")))
+        .thenReturn(List.of(instance));
+    when(caseInstanceRepo.findByStatus(eq(CaseStatus.STARTING), any())).thenReturn(List.of());
+    when(caseInstanceRepo.findByStatus(eq(CaseStatus.WAITING), any())).thenReturn(List.of());
+    when(caseInstanceRepo.findByStatus(eq(CaseStatus.SUSPENDED), any())).thenReturn(List.of());
+
+    UUID viewId = UUID.randomUUID();
+    when(views.evaluateAndTrack(eq(caseId), eq("t1"), eq(Set.of("priority/high"))))
+        .thenReturn(List.of(new SubjectViewEvent(caseId, viewId, "Q1", ViewEventType.ADDED, "t1")));
+
+    reconciler.reconcile();
+
+    assertThat(firedEvents).hasSize(1);
+    assertThat(firedEvents.get(0).queueViewId()).isEqualTo(viewId);
+  }
+
+  @Test
+  void reconcile_continues_after_single_case_failure() {
+    when(crossTenantViewStore.findDistinctTenancyIds()).thenReturn(List.of("t1"));
+
+    UUID badId = UUID.randomUUID();
+    CaseInstance bad = buildInstance(badId, "t1", CaseStatus.RUNNING, Map.of());
+    CaseMetaModel badMeta = new CaseMetaModel();
+    badMeta.setNamespace("bad");
+    badMeta.setName("bad-case");
+    badMeta.setVersion("1.0");
+    bad.setCaseMetaModel(badMeta);
+
+    UUID goodId = UUID.randomUUID();
+    CaseInstance good = buildInstance(goodId, "t1", CaseStatus.RUNNING, Map.of("severity", "HIGH"));
+
+    when(caseInstanceRepo.findByStatus(eq(CaseStatus.RUNNING), eq("t1")))
+        .thenReturn(List.of(bad, good));
+    when(caseInstanceRepo.findByStatus(eq(CaseStatus.STARTING), any())).thenReturn(List.of());
+    when(caseInstanceRepo.findByStatus(eq(CaseStatus.WAITING), any())).thenReturn(List.of());
+    when(caseInstanceRepo.findByStatus(eq(CaseStatus.SUSPENDED), any())).thenReturn(List.of());
+
+    when(definitionRegistry.getCaseDefinition(badMeta)).thenThrow(new RuntimeException("boom"));
+
+    CaseDefinition def =
+        buildDefinition(
+            new LabelRule(
+                "high",
+                conditionMatching("severity", "HIGH"),
+                List.of(new LabelAction.Add("priority/high"))));
+    wireDefinition(good, def);
+
+    when(views.evaluateAndTrack(eq(goodId), eq("t1"), eq(Set.of("priority/high"))))
+        .thenReturn(List.of());
+
+    reconciler.reconcile();
+
+    assertThat(good.getLabels()).containsExactly("priority/high");
+  }
+
   private CaseInstance buildInstance(
       UUID caseId, String tenancyId, CaseStatus status, Map<String, Object> context) {
     CaseInstance ci = new CaseInstance();

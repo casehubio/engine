@@ -27,7 +27,7 @@ public class CaseLabelReconcilerAdapter {
 
   @Inject CaseLabelReconciler reconciler;
 
-  void reconcile(@Observes @Priority(200) StartupEvent event) {
+  void reconcile(@Observes @Priority(210) StartupEvent event) {
     reconciler.reconcile();
   }
 }
