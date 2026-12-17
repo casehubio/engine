@@ -109,12 +109,11 @@ public class DataStoreCaseInstanceRepository
 
   @Override
   public void updateLabels(UUID caseId, String tenancyId, java.util.Set<String> labels) {
-    Optional<com.fasterxml.jackson.databind.node.ObjectNode> opt =
-        collection.get(caseId.toString(), SYSTEM_CTX);
+    Optional<ObjectNode> opt = collection.get(caseId.toString(), SYSTEM_CTX);
     if (opt.isEmpty()) {
       return;
     }
-    com.fasterxml.jackson.databind.node.ObjectNode record = opt.get();
+    ObjectNode record = opt.get();
     String storedTenant = record.has("tenancyId") ? record.get("tenancyId").asText() : null;
     if (!tenancyId.equals(storedTenant)) {
       return;
@@ -124,9 +123,8 @@ public class DataStoreCaseInstanceRepository
     for (String label : labels) {
       labelsArray.add(label);
     }
-    int version = record.has("version") ? record.get("version").asInt(0) : 0;
     collection.update(
-        caseId.toString(), record, OptionalInt.of(version), MergeStrategy.REPLACE, SYSTEM_CTX);
+        caseId.toString(), record, OptionalInt.empty(), MergeStrategy.REPLACE, SYSTEM_CTX);
   }
 
   @Override
