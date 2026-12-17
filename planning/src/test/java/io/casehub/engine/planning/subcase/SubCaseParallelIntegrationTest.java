@@ -72,13 +72,18 @@ class SubCaseParallelIntegrationTest {
               return p != null && p.getState() == CaseStatus.WAITING;
             });
 
-    // Discover child IDs from the EventLog
+    // Discover child IDs from the EventLog — entries may lag behind the state transition
     List<UUID> childIds =
-        caseHubRuntime.eventLog(parentId, Set.of(CaseHubEventType.SUBCASE_STARTED)).stream()
-            .map(r -> UUID.fromString(r.metadata().get("childCaseId").asText()))
-            .toList();
-
-    assertThat(childIds).as("exactly 3 children must have been spawned").hasSize(3);
+        await()
+            .atMost(10, TimeUnit.SECONDS)
+            .until(
+                () ->
+                    caseHubRuntime
+                        .eventLog(parentId, Set.of(CaseHubEventType.SUBCASE_STARTED))
+                        .stream()
+                        .map(r -> UUID.fromString(r.metadata().get("childCaseId").asText()))
+                        .toList(),
+                ids -> ids.size() == 3);
 
     // Simulate all 3 children completing by invoking the listener directly.
     // This bypasses CDI @ObservesAsync delivery which is unreliable in the test context.
