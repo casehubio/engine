@@ -85,6 +85,9 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
   @ConfigProperty(name = "casehub.scheduler.dbscheduler.polling-interval-ms", defaultValue = "500")
   long pollingIntervalMs;
 
+  @ConfigProperty(name = "casehub.scheduler.dbscheduler.datasource-name")
+  java.util.Optional<String> datasourceName;
+
   private Scheduler scheduler;
   private DataSource dataSource;
   private OneTimeTask<ScheduledJobData> workerExecutionTask;
@@ -94,8 +97,7 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
   private OneTimeTask<ScheduledJobData> signalTriggerTask;
 
   void onStart(@Observes @jakarta.annotation.Priority(10) StartupEvent event) {
-    dataSource = createDataSource();
-    createSchema(dataSource);
+    dataSource = resolveDataSource();
     createTasks();
 
     List<Task<?>> allTasks =
@@ -254,6 +256,32 @@ public class DbSchedulerLifecycle implements io.casehub.engine.common.spi.Resett
       scheduler.schedule(task.instance(newId, inst.getData()), next.get());
       LOG.debugf("Rescheduled cron task %s:%s at %s", inst.getTaskName(), newId, next.get());
     }
+  }
+
+  private DataSource resolveDataSource() {
+    if (datasourceName.isPresent() && !datasourceName.get().isBlank()) {
+      String name = datasourceName.get();
+      io.quarkus.arc.InjectableInstance<javax.sql.DataSource> dsInstance =
+          io.quarkus.arc.Arc.container()
+              .select(
+                  javax.sql.DataSource.class,
+                  jakarta.enterprise.inject.literal.NamedLiteral.of(name));
+      if (!dsInstance.isResolvable()) {
+        throw new IllegalStateException(
+            "Datasource '"
+                + name
+                + "' not found. Configure it in application.properties "
+                + "or remove casehub.scheduler.dbscheduler.datasource-name.");
+      }
+      LOG.infof("db-scheduler using datasource '%s'", name);
+      return dsInstance.get();
+    }
+    LOG.warn(
+        "db-scheduler using in-memory H2 — scheduled tasks will not survive a restart. "
+            + "Set casehub.scheduler.dbscheduler.datasource-name to enable durable scheduling.");
+    DataSource ds = createDataSource();
+    createSchema(ds);
+    return ds;
   }
 
   private static DataSource createDataSource() {
