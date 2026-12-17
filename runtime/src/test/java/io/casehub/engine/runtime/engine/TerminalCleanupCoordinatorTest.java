@@ -43,8 +43,6 @@ import io.casehub.engine.runtime.engine.handler.ContextOutputApplier;
 import io.casehub.engine.runtime.improvement.EvolutionTimerBackstop;
 import io.casehub.engine.runtime.recovery.CaseRecoveryStateRegistry;
 import io.casehub.engine.runtime.scheduler.SchedulerService;
-import java.util.Collections;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,6 +69,10 @@ class TerminalCleanupCoordinatorTest {
   private QuiescenceTracker quiescenceTracker;
   private SignalSettlementTracker settlementTracker;
   private TerminalCleanupCoordinator coordinator;
+  private CaseEvaluationSerializer caseEvaluationSerializer;
+  private io.casehub.engine.runtime.routing.SelectionContextStore selectionContextStore;
+  private io.casehub.engine.common.spi.recovery.ExecutionSnapshotStore executionSnapshotStore;
+  private io.casehub.engine.common.spi.recovery.PlanVersionStore planVersionStore;
 
   @BeforeEach
   void setUp() {
@@ -93,8 +95,13 @@ class TerminalCleanupCoordinatorTest {
     evolutionTimerBackstop = mock(EvolutionTimerBackstop.class);
     quiescenceTracker = mock(QuiescenceTracker.class);
     settlementTracker = mock(SignalSettlementTracker.class);
+    caseEvaluationSerializer = mock(CaseEvaluationSerializer.class);
+    selectionContextStore = mock(io.casehub.engine.runtime.routing.SelectionContextStore.class);
+    executionSnapshotStore =
+        mock(io.casehub.engine.common.spi.recovery.ExecutionSnapshotStore.class);
+    planVersionStore = mock(io.casehub.engine.common.spi.recovery.PlanVersionStore.class);
 
-    when(caseChannelProvider.listChannels(any())).thenReturn(Collections.emptyList());
+    when(caseChannelProvider.listChannels(any())).thenReturn(java.util.Collections.emptyList());
 
     coordinator =
         new TerminalCleanupCoordinator(
@@ -114,16 +121,20 @@ class TerminalCleanupCoordinatorTest {
             ruleRegistry,
             activityTracker,
             convergenceDetector,
-            Optional.empty(),
-            Optional.empty(),
-            Optional.empty(),
-            Optional.empty(),
-            Optional.empty(),
+            java.util.Optional.empty(),
+            java.util.Optional.empty(),
+            java.util.Optional.empty(),
+            java.util.Optional.empty(),
+            java.util.Optional.empty(),
             evolutionTimerBackstop,
             mock(io.casehub.engine.common.spi.scheduler.WorkerExecutionManager.class),
             quiescenceTracker,
             settlementTracker,
-            mock(io.casehub.engine.runtime.work.PendingWorkRegistry.class));
+            mock(io.casehub.engine.runtime.work.PendingWorkRegistry.class),
+            caseEvaluationSerializer,
+            selectionContextStore,
+            executionSnapshotStore,
+            planVersionStore);
   }
 
   @Test
@@ -233,5 +244,23 @@ class TerminalCleanupCoordinatorTest {
 
     verify(eventDispatcher)
         .dispatch(any(io.casehub.engine.common.internal.event.ActionGateCancelledEvent.class));
+  }
+
+  @Test
+  void cleanup_evicts_new_stores() {
+    CaseInstance instance = new CaseInstance();
+    UUID caseId = UUID.randomUUID();
+    instance.setUuid(caseId);
+    CaseContext ctx = mock(CaseContext.class);
+    when(ctx.snapshot()).thenReturn(ctx);
+    instance.setCaseContext(ctx);
+
+    coordinator.cleanup(caseId, instance, CaseStatus.COMPLETED);
+
+    verify(caseEvaluationSerializer).evict(caseId);
+    verify(selectionContextStore).evictByCase(caseId);
+    verify(executionSnapshotStore).evict(caseId);
+    verify(planVersionStore).evict(caseId);
+    verify(caseCompletionTracker).remove(caseId);
   }
 }

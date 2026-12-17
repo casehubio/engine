@@ -461,7 +461,11 @@ public class RuntimeBeans {
       io.casehub.engine.common.spi.scheduler.WorkerExecutionManager workerExecutionManager,
       QuiescenceTracker quiescenceTracker,
       SignalSettlementTracker settlementTracker,
-      io.casehub.engine.runtime.work.PendingWorkRegistry pendingWorkRegistry) {
+      io.casehub.engine.runtime.work.PendingWorkRegistry pendingWorkRegistry,
+      io.casehub.engine.runtime.engine.CaseEvaluationSerializer caseEvaluationSerializer,
+      io.casehub.engine.runtime.routing.SelectionContextStore selectionContextStore,
+      io.casehub.engine.common.spi.recovery.ExecutionSnapshotStore executionSnapshotStore,
+      io.casehub.engine.common.spi.recovery.PlanVersionStore planVersionStore) {
     return new io.casehub.engine.runtime.engine.TerminalCleanupCoordinator(
         caseCompletionTracker,
         caseChannelProvider,
@@ -498,7 +502,11 @@ public class RuntimeBeans {
         workerExecutionManager,
         quiescenceTracker,
         settlementTracker,
-        pendingWorkRegistry);
+        pendingWorkRegistry,
+        caseEvaluationSerializer,
+        selectionContextStore,
+        executionSnapshotStore,
+        planVersionStore);
   }
 
   @Produces

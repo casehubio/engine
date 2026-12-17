@@ -76,6 +76,10 @@ public class TerminalCleanupCoordinator {
   private final QuiescenceTracker quiescenceTracker;
   private final SignalSettlementTracker settlementTracker;
   private final io.casehub.engine.runtime.work.PendingWorkRegistry pendingWorkRegistry;
+  private final CaseEvaluationSerializer caseEvaluationSerializer;
+  private final io.casehub.engine.runtime.routing.SelectionContextStore selectionContextStore;
+  private final io.casehub.engine.common.spi.recovery.ExecutionSnapshotStore executionSnapshotStore;
+  private final io.casehub.engine.common.spi.recovery.PlanVersionStore planVersionStore;
 
   public TerminalCleanupCoordinator(
       CaseCompletionTracker caseCompletionTracker,
@@ -103,7 +107,11 @@ public class TerminalCleanupCoordinator {
       WorkerExecutionManager workerExecutionManager,
       QuiescenceTracker quiescenceTracker,
       SignalSettlementTracker settlementTracker,
-      io.casehub.engine.runtime.work.PendingWorkRegistry pendingWorkRegistry) {
+      io.casehub.engine.runtime.work.PendingWorkRegistry pendingWorkRegistry,
+      CaseEvaluationSerializer caseEvaluationSerializer,
+      io.casehub.engine.runtime.routing.SelectionContextStore selectionContextStore,
+      io.casehub.engine.common.spi.recovery.ExecutionSnapshotStore executionSnapshotStore,
+      io.casehub.engine.common.spi.recovery.PlanVersionStore planVersionStore) {
     this.caseCompletionTracker = caseCompletionTracker;
     this.caseChannelProvider = caseChannelProvider;
     this.workerGrantOrchestrator = workerGrantOrchestrator;
@@ -130,6 +138,10 @@ public class TerminalCleanupCoordinator {
     this.quiescenceTracker = quiescenceTracker;
     this.settlementTracker = settlementTracker;
     this.pendingWorkRegistry = pendingWorkRegistry;
+    this.caseEvaluationSerializer = caseEvaluationSerializer;
+    this.selectionContextStore = selectionContextStore;
+    this.executionSnapshotStore = executionSnapshotStore;
+    this.planVersionStore = planVersionStore;
   }
 
   public void cleanup(UUID caseId, CaseInstance caseInstance, CaseStatus terminalStatus) {
@@ -144,6 +156,8 @@ public class TerminalCleanupCoordinator {
                 caseId, new CaseTerminatedException(caseId, terminalStatus));
           }
         });
+    safeRun("completionTracker.remove", caseId, () -> caseCompletionTracker.remove(caseId));
+    safeRun("caseEvaluationSerializer", caseId, () -> caseEvaluationSerializer.evict(caseId));
     safeRun(
         "channelProvider",
         caseId,
@@ -186,6 +200,9 @@ public class TerminalCleanupCoordinator {
         () -> swarmProgressTracker.ifPresent(s -> s.evictByCase(caseId)));
     safeRun(
         "swarmProvisioner", caseId, () -> swarmProvisioner.ifPresent(s -> s.evictByCase(caseId)));
+    safeRun("selectionContextStore", caseId, () -> selectionContextStore.evictByCase(caseId));
+    safeRun("executionSnapshotStore", caseId, () -> executionSnapshotStore.evict(caseId));
+    safeRun("planVersionStore", caseId, () -> planVersionStore.evict(caseId));
     safeRun(
         "caseContext",
         caseId,
