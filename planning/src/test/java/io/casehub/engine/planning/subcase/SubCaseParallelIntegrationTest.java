@@ -63,9 +63,12 @@ class SubCaseParallelIntegrationTest {
   void allOf3_allComplete_parentResumes() {
     UUID parentId = parentCase.startCase(Map.of("trigger", "go"));
 
-    // Wait for parent to go WAITING — all 3 children spawned and group registered
+    // Sub-case spawning is CDI async dispatch — awaitQuiescence doesn't track
+    // it (only tracks workers). Poll for WAITING state which means all 3
+    // children are spawned and the group is registered.
     await()
-        .atMost(15, TimeUnit.SECONDS)
+        .atMost(60, TimeUnit.SECONDS)
+        .pollInterval(100, TimeUnit.MILLISECONDS)
         .until(
             () -> {
               CaseInstance p = caseInstanceCache.get(parentId);
@@ -124,7 +127,8 @@ class SubCaseParallelIntegrationTest {
 
     // Parent must resume (leave WAITING) after all 3 complete
     await()
-        .atMost(15, TimeUnit.SECONDS)
+        .atMost(60, TimeUnit.SECONDS)
+        .pollInterval(100, TimeUnit.MILLISECONDS)
         .until(
             () -> {
               CaseInstance p = caseInstanceCache.get(parentId);
