@@ -261,7 +261,7 @@ public class PlanningManualConfig {
       QuiescenceTracker quiescenceTracker) {
     var service =
         new PlanItemTransitionService(
-                planModelStore,
+            planModelStore,
             eventDispatcher,
             publisher::publishEvent,
             compoundCompletionEvaluator,

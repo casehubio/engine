@@ -62,14 +62,14 @@ public class WorkCloudEventBeans {
   @ApplicationScoped
   @SuppressWarnings("removal")
   CloudEventHumanTaskScheduler cloudEventHumanTaskScheduler(
-          BlackboardRegistry registry, PlanModelStore planModelStore, Event<CloudEvent> emitter) {
+      BlackboardRegistry registry, PlanModelStore planModelStore, Event<CloudEvent> emitter) {
     return new CloudEventHumanTaskScheduler(registry, planModelStore, e -> emitter.fireAsync(e));
   }
 
   @Produces
   @ApplicationScoped
   CloudEventJudgmentScheduler cloudEventJudgmentScheduler(
-          BlackboardRegistry registry, PlanModelStore planModelStore, Event<CloudEvent> emitter) {
+      BlackboardRegistry registry, PlanModelStore planModelStore, Event<CloudEvent> emitter) {
     return new CloudEventJudgmentScheduler(registry, planModelStore, e -> emitter.fireAsync(e));
   }
 }

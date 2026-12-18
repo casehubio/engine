@@ -16,7 +16,7 @@
 package io.casehub.engine.runtime.engine;
 
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.casehub.engine.runtime.engine.loader.CaseInstanceLoader;
 import java.util.UUID;
@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 class CaseEvaluationSerializerEvictTest {
 
   @Test
-  void evict_with_no_gate_still_evicts_from_loader() {
+  void evict_with_no_gate_does_not_evict_from_loader() {
     QuiescenceTracker qt = mock(QuiescenceTracker.class);
     CaseInstanceLoader loader = mock(CaseInstanceLoader.class);
     CaseEvaluationSerializer serializer =
@@ -34,6 +34,6 @@ class CaseEvaluationSerializerEvictTest {
     UUID caseId = UUID.randomUUID();
     serializer.evict(caseId);
 
-    verify(loader).evict(caseId);
+    verifyNoInteractions(loader);
   }
 }

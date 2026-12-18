@@ -17,8 +17,6 @@ package io.casehub.engine.planning.plan;
 
 import io.casehub.api.model.SubCase;
 import io.casehub.api.model.TaskStatus;
-import org.jboss.logging.Logger;
-
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -28,12 +26,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.PriorityBlockingQueue;
 import java.util.stream.Collectors;
+import org.jboss.logging.Logger;
 
 /**
- * Thread-safe in-memory {@link CasePlanModel} implementation. Plan state is durable — persisted
- * via {@link io.casehub.engine.common.spi.PlanModelStore} and hydrated by
- * {@link io.casehub.engine.planning.registry.BlackboardRegistry} on first access after a restart.
- * See casehubio/engine#1395.
+ * Thread-safe in-memory {@link CasePlanModel} implementation. Plan state is durable — persisted via
+ * {@link io.casehub.engine.common.spi.PlanModelStore} and hydrated by {@link
+ * io.casehub.engine.planning.registry.BlackboardRegistry} on first access after a restart. See
+ * casehubio/engine#1395.
  */
 public class DefaultCasePlanModel implements CasePlanModel {
   private final java.util.Map<String, io.casehub.api.model.BindingRequires> requiresMetadata =
@@ -110,20 +109,19 @@ public class DefaultCasePlanModel implements CasePlanModel {
     return added[0];
   }
 
-    @Override
-    public void restorePlanItem(PlanItem item) {
-        itemsById.put(item.id(), item);
-        TaskStatus s = item.getStatus();
-        if (s != TaskStatus.CANCELLED && s != TaskStatus.OBSOLETE) {
-            latestByBinding.put(item.getBindingName(), item);
-        }
-        if (s == TaskStatus.PENDING) {
-            agenda.add(item);
-        }
+  @Override
+  public void restorePlanItem(PlanItem item) {
+    itemsById.put(item.id(), item);
+    TaskStatus s = item.getStatus();
+    if (s != TaskStatus.CANCELLED && s != TaskStatus.OBSOLETE) {
+      latestByBinding.put(item.getBindingName(), item);
     }
+    if (s == TaskStatus.PENDING) {
+      agenda.add(item);
+    }
+  }
 
-
-    @Override
+  @Override
   public void removePlanItem(String planItemId) {
     PlanItem item = itemsById.remove(planItemId);
     if (item != null) {
@@ -587,7 +585,9 @@ public class DefaultCasePlanModel implements CasePlanModel {
   }
 
   public boolean markConfigured() {
-    if (configured) {return false;}
+    if (configured) {
+      return false;
+    }
     configured = true;
     persistPlanModelState();
     return true;
@@ -608,11 +608,10 @@ public class DefaultCasePlanModel implements CasePlanModel {
     }
     if (generation > 0) {
       adaptationGenerations
-              .computeIfAbsent(compoundId, k -> new java.util.concurrent.atomic.AtomicInteger())
-              .set(generation);
+          .computeIfAbsent(compoundId, k -> new java.util.concurrent.atomic.AtomicInteger())
+          .set(generation);
     }
   }
-
 
   private void persistCompound(PlanItemDefinition.Compound compound, int generation) {
     if (planModelStore == null) {

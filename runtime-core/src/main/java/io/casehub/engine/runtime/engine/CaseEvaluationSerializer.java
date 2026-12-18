@@ -159,18 +159,12 @@ public class CaseEvaluationSerializer
     try {
       CaseGate gate = gates.get(caseId);
       if (gate == null) {
-        if (loader != null) {
-          loader.evict(caseId);
-        }
         return;
       }
       if (gate.evaluating) {
         gate.evictWhenDrained = true;
       } else {
         gates.remove(caseId, gate);
-        if (loader != null) {
-          loader.evict(caseId);
-        }
       }
     } finally {
       lifecycleLock.unlock();
@@ -419,9 +413,6 @@ public class CaseEvaluationSerializer
           gate.evaluating = false;
           if (gate.evictWhenDrained) {
             gates.remove(caseId, gate);
-            if (loader != null) {
-              loader.evict(caseId);
-            }
           }
           if (quiescenceTracker != null) {
             try {
@@ -467,9 +458,6 @@ public class CaseEvaluationSerializer
           gate.evaluating = false;
           if (gate.evictWhenDrained) {
             gates.remove(caseId, gate);
-            if (loader != null) {
-              loader.evict(caseId);
-            }
           }
           if (quiescenceTracker != null) {
             try {
