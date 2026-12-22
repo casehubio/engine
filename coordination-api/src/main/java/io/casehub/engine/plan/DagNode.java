@@ -19,12 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 
 public record DagNode<T>(
-    String id,
-    T task,
-    Set<String> dependsOn,
-    JoinType joinType,
-    DagPlan<T> contingency,
-    io.casehub.api.model.JudgmentTarget judgment) {
+    String id, T task, Set<String> dependsOn, JoinType joinType, DagPlan<T> contingency) {
   public DagNode {
     Objects.requireNonNull(id, "id required");
     Objects.requireNonNull(task, "task required");
@@ -38,12 +33,7 @@ public record DagNode<T>(
     }
   }
 
-  public DagNode(
-      String id, T task, Set<String> dependsOn, JoinType joinType, DagPlan<T> contingency) {
-    this(id, task, dependsOn, joinType, contingency, null);
-  }
-
   public DagNode(String id, T task, Set<String> dependsOn, JoinType joinType) {
-    this(id, task, dependsOn, joinType, null, null);
+    this(id, task, dependsOn, joinType, null);
   }
 }

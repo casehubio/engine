@@ -20,8 +20,12 @@ public enum DecisionScope {
     @Override
     public boolean isPermitted(DecisionType type) {
       return switch (type) {
-        case SIGNALING -> true;
-        case TASK_SELECTION, COLLABORATION, PROVISIONING, CONTEXT_MUTATION -> false;
+        case DecisionType.SIGNALING -> true;
+        case DecisionType.TASK_SELECTION,
+            DecisionType.COLLABORATION,
+            DecisionType.PROVISIONING,
+            DecisionType.CONTEXT_MUTATION ->
+            false;
       };
     }
   },
@@ -29,8 +33,9 @@ public enum DecisionScope {
     @Override
     public boolean isPermitted(DecisionType type) {
       return switch (type) {
-        case COLLABORATION, SIGNALING, CONTEXT_MUTATION -> true;
-        case TASK_SELECTION, PROVISIONING -> false;
+        case DecisionType.COLLABORATION, DecisionType.SIGNALING, DecisionType.CONTEXT_MUTATION ->
+            true;
+        case DecisionType.TASK_SELECTION, DecisionType.PROVISIONING -> false;
       };
     }
   },
@@ -38,7 +43,12 @@ public enum DecisionScope {
     @Override
     public boolean isPermitted(DecisionType type) {
       return switch (type) {
-        case TASK_SELECTION, COLLABORATION, SIGNALING, PROVISIONING, CONTEXT_MUTATION -> true;
+        case DecisionType.TASK_SELECTION,
+            DecisionType.COLLABORATION,
+            DecisionType.SIGNALING,
+            DecisionType.PROVISIONING,
+            DecisionType.CONTEXT_MUTATION ->
+            true;
       };
     }
   };

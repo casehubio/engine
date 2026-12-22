@@ -50,8 +50,7 @@ public record DagPlanSnapshot(Map<String, DagNodeSnapshot> nodes, Instant timest
               execName,
               node.dependsOn(),
               node.joinType(),
-              contingencySnapshot,
-              node.judgment() != null));
+              contingencySnapshot));
     }
     return new DagPlanSnapshot(Map.copyOf(snapshotNodes), timestamp);
   }
