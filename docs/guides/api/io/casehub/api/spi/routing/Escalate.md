@@ -8,21 +8,21 @@
 
 ### `rationale` (`java.lang.String`)
 
-### `reason` (`io.casehub.api.spi.routing.EscalationReason`)
+### `reason` (`EscalationReason`)
 
 ## Record Components
 
 ### `rationale` (`java.lang.String`)
 
-### `reason` (`io.casehub.api.spi.routing.EscalationReason`)
+### `reason` (`EscalationReason`)
 
 ## Constructors
 
-### `public Escalate(io.casehub.api.spi.routing.EscalationReason reason, java.lang.String rationale)`
+### `public Escalate(EscalationReason reason, java.lang.String rationale)`
 
 #### Parameters
 
-- `reason` (`io.casehub.api.spi.routing.EscalationReason`)
+- `reason` (`EscalationReason`)
 - `rationale` (`java.lang.String`)
 
 ## Methods
@@ -37,6 +37,6 @@
 
 ### `public java.lang.String rationale()`
 
-### `public io.casehub.api.spi.routing.EscalationReason reason()`
+### `public EscalationReason reason()`
 
 ### `public final java.lang.String toString()`

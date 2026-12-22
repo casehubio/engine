@@ -6,9 +6,9 @@
 
 ## Fields
 
-### `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateGroups` (`CandidateSetSpec`)
 
-### `candidateUsers` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateUsers` (`CandidateSetSpec`)
 
 ### `claimDeadlineHours` (`java.lang.Integer`)
 
@@ -32,9 +32,9 @@
 
 ## Record Components
 
-### `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateGroups` (`CandidateSetSpec`)
 
-### `candidateUsers` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateUsers` (`CandidateSetSpec`)
 
 ### `claimDeadlineHours` (`java.lang.Integer`)
 
@@ -58,12 +58,12 @@
 
 ## Constructors
 
-### `public Human(io.casehub.api.spi.routing.CandidateSetSpec candidateGroups, io.casehub.api.spi.routing.CandidateSetSpec candidateUsers, java.lang.String title, ExpressionEvaluator titleExpression, java.util.Set<java.lang.String> outcomes, java.lang.Integer claimDeadlineHours, java.lang.String scope, ExpressionEvaluator scopeExpression, java.lang.String priority, java.lang.String templateRef, java.lang.Class<?> payloadType, io.casehub.api.spi.QuorumConfig quorum)`
+### `public Human(CandidateSetSpec candidateGroups, CandidateSetSpec candidateUsers, java.lang.String title, ExpressionEvaluator titleExpression, java.util.Set<java.lang.String> outcomes, java.lang.Integer claimDeadlineHours, java.lang.String scope, ExpressionEvaluator scopeExpression, java.lang.String priority, java.lang.String templateRef, java.lang.Class<?> payloadType, io.casehub.api.spi.QuorumConfig quorum)`
 
 #### Parameters
 
-- `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetSpec`)
-- `candidateUsers` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+- `candidateGroups` (`CandidateSetSpec`)
+- `candidateUsers` (`CandidateSetSpec`)
 - `title` (`java.lang.String`)
 - `titleExpression` (`ExpressionEvaluator`)
 - `outcomes` (`java.util.Set<java.lang.String>`)
@@ -77,9 +77,9 @@
 
 ## Methods
 
-### `public io.casehub.api.spi.routing.CandidateSetSpec candidateGroups()`
+### `public CandidateSetSpec candidateGroups()`
 
-### `public io.casehub.api.spi.routing.CandidateSetSpec candidateUsers()`
+### `public CandidateSetSpec candidateUsers()`
 
 ### `public java.lang.Integer claimDeadlineHours()`
 

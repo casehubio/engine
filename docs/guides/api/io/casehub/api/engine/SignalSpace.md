@@ -25,4 +25,4 @@
 - `strength` (`double`)
 - `halfLife` (`java.time.Duration`)
 
-### `public abstract java.util.Map<java.lang.String,io.casehub.api.model.signal.PerceivedSignal> perceive()`
+### `public abstract java.util.Map<java.lang.String,PerceivedSignal> perceive()`

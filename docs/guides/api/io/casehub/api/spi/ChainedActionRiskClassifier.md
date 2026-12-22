@@ -32,11 +32,11 @@ iteration order (first wins).
 
 ## Methods
 
-### `private static int candidateSetSize(io.casehub.api.spi.routing.CandidateSetStrategy strategy)`
+### `private static int candidateSetSize(CandidateSetStrategy strategy)`
 
 #### Parameters
 
-- `strategy` (`io.casehub.api.spi.routing.CandidateSetStrategy`)
+- `strategy` (`CandidateSetStrategy`)
 
 ### `public io.casehub.api.spi.RiskDecision classify(PlannedAction action, io.casehub.api.spi.ClassificationContext context)`
 

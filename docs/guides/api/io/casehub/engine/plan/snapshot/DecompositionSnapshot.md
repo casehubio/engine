@@ -33,11 +33,11 @@
 
 - `o` (`java.lang.Object`)
 
-### `public static io.casehub.engine.plan.snapshot.DecompositionSnapshot from(io.casehub.engine.plan.TaskNode<?> root, java.time.Instant timestamp)`
+### `public static io.casehub.engine.plan.snapshot.DecompositionSnapshot from(TaskNode<?> root, java.time.Instant timestamp)`
 
 #### Parameters
 
-- `root` (`io.casehub.engine.plan.TaskNode<?>`)
+- `root` (`TaskNode<?>`)
 - `timestamp` (`java.time.Instant`)
 
 ### `public final int hashCode()`
@@ -46,16 +46,16 @@
 
 ### `public java.time.Instant timestamp()`
 
-### `private static io.casehub.engine.plan.snapshot.DecompositionMethodSnapshot toMethodSnapshot(io.casehub.engine.plan.DecompositionMethod<?> method)`
+### `private static io.casehub.engine.plan.snapshot.DecompositionMethodSnapshot toMethodSnapshot(DecompositionMethod<?> method)`
 
 #### Parameters
 
-- `method` (`io.casehub.engine.plan.DecompositionMethod<?>`)
+- `method` (`DecompositionMethod<?>`)
 
-### `private static io.casehub.engine.plan.snapshot.TaskNodeSnapshot toSnapshot(io.casehub.engine.plan.TaskNode<?> node)`
+### `private static io.casehub.engine.plan.snapshot.TaskNodeSnapshot toSnapshot(TaskNode<?> node)`
 
 #### Parameters
 
-- `node` (`io.casehub.engine.plan.TaskNode<?>`)
+- `node` (`TaskNode<?>`)
 
 ### `public final java.lang.String toString()`

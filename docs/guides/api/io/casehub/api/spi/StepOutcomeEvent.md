@@ -28,7 +28,7 @@ was applied).
 
 ### `executionDuration` (`java.time.Duration`)
 
-### `outcome` (`io.casehub.api.spi.routing.RoutingOutcome`)
+### `outcome` (`RoutingOutcome`)
 
 ### `tenancyId` (`java.lang.String`)
 
@@ -60,7 +60,7 @@ working-layer context at step execution time; non-null, may be empty
 
 wall-clock duration of the worker execution; nullable
 
-### `outcome` (`io.casehub.api.spi.routing.RoutingOutcome`)
+### `outcome` (`RoutingOutcome`)
 
 the routing outcome (SUCCESS or FAILURE)
 
@@ -74,7 +74,7 @@ the worker that executed
 
 ## Constructors
 
-### `public StepOutcomeEvent(java.util.UUID caseId, java.lang.String tenancyId, java.lang.String caseType, java.lang.String bindingName, java.lang.String capabilityName, java.lang.String workerName, io.casehub.api.spi.routing.RoutingOutcome outcome, java.util.Map<java.lang.String,java.lang.Object> contextSnapshot, java.time.Duration executionDuration)`
+### `public StepOutcomeEvent(java.util.UUID caseId, java.lang.String tenancyId, java.lang.String caseType, java.lang.String bindingName, java.lang.String capabilityName, java.lang.String workerName, RoutingOutcome outcome, java.util.Map<java.lang.String,java.lang.Object> contextSnapshot, java.time.Duration executionDuration)`
 
 #### Parameters
 
@@ -84,7 +84,7 @@ the worker that executed
 - `bindingName` (`java.lang.String`)
 - `capabilityName` (`java.lang.String`)
 - `workerName` (`java.lang.String`)
-- `outcome` (`io.casehub.api.spi.routing.RoutingOutcome`)
+- `outcome` (`RoutingOutcome`)
 - `contextSnapshot` (`java.util.Map<java.lang.String,java.lang.Object>`)
 - `executionDuration` (`java.time.Duration`)
 
@@ -110,7 +110,7 @@ the worker that executed
 
 ### `public final int hashCode()`
 
-### `public io.casehub.api.spi.routing.RoutingOutcome outcome()`
+### `public RoutingOutcome outcome()`
 
 ### `public java.lang.String tenancyId()`
 

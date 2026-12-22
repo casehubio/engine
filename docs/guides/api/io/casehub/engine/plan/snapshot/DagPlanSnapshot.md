@@ -33,11 +33,11 @@
 
 - `o` (`java.lang.Object`)
 
-### `public static io.casehub.engine.plan.snapshot.DagPlanSnapshot from(io.casehub.engine.plan.DagPlan<?> plan, java.time.Instant timestamp)`
+### `public static io.casehub.engine.plan.snapshot.DagPlanSnapshot from(DagPlan<?> plan, java.time.Instant timestamp)`
 
 #### Parameters
 
-- `plan` (`io.casehub.engine.plan.DagPlan<?>`)
+- `plan` (`DagPlan<?>`)
 - `timestamp` (`java.time.Instant`)
 
 ### `public final int hashCode()`

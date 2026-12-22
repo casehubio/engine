@@ -16,18 +16,18 @@
 
 - `interestId` (`java.lang.String`)
 
-### `public abstract io.casehub.api.spi.observation.InterestLandscape landscape()`
+### `public abstract InterestLandscape landscape()`
 
-### `public abstract java.util.List<io.casehub.api.spi.observation.InterestRegistration> mine()`
+### `public abstract java.util.List<InterestRegistration> mine()`
 
-### `public abstract io.casehub.api.spi.observation.InterestRegistration register(io.casehub.api.spi.observation.InterestDeclaration interest)`
-
-#### Parameters
-
-- `interest` (`io.casehub.api.spi.observation.InterestDeclaration`)
-
-### `public abstract boolean registerObserver(io.casehub.api.spi.observation.EnvironmentObserver observer)`
+### `public abstract InterestRegistration register(InterestDeclaration interest)`
 
 #### Parameters
 
-- `observer` (`io.casehub.api.spi.observation.EnvironmentObserver`)
+- `interest` (`InterestDeclaration`)
+
+### `public abstract boolean registerObserver(EnvironmentObserver observer)`
+
+#### Parameters
+
+- `observer` (`EnvironmentObserver`)

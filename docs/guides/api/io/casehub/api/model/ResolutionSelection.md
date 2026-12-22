@@ -10,7 +10,7 @@
 
 ### `selectedCaseId` (`java.lang.String`)
 
-### `sourceType` (`io.casehub.api.spi.routing.ResolutionSourceType`)
+### `sourceType` (`ResolutionSourceType`)
 
 ## Record Components
 
@@ -18,16 +18,16 @@
 
 ### `selectedCaseId` (`java.lang.String`)
 
-### `sourceType` (`io.casehub.api.spi.routing.ResolutionSourceType`)
+### `sourceType` (`ResolutionSourceType`)
 
 ## Constructors
 
-### `public ResolutionSelection(java.lang.String selectedCaseId, io.casehub.api.spi.routing.ResolutionSourceType sourceType, java.lang.String rationale)`
+### `public ResolutionSelection(java.lang.String selectedCaseId, ResolutionSourceType sourceType, java.lang.String rationale)`
 
 #### Parameters
 
 - `selectedCaseId` (`java.lang.String`)
-- `sourceType` (`io.casehub.api.spi.routing.ResolutionSourceType`)
+- `sourceType` (`ResolutionSourceType`)
 - `rationale` (`java.lang.String`)
 
 ## Methods
@@ -44,6 +44,6 @@
 
 ### `public java.lang.String selectedCaseId()`
 
-### `public io.casehub.api.spi.routing.ResolutionSourceType sourceType()`
+### `public ResolutionSourceType sourceType()`
 
 ### `public final java.lang.String toString()`

@@ -28,12 +28,12 @@ failing provider never prevents other providers from contributing.
 
 ## Methods
 
-### `public java.util.Map<java.lang.String,io.casehub.api.spi.routing.RoutingSignal> assemble(io.casehub.api.spi.routing.AgentRoutingContext context, java.util.List<io.casehub.api.spi.routing.AgentCandidate> eligible)`
+### `public java.util.Map<java.lang.String,io.casehub.api.spi.routing.RoutingSignal> assemble(AgentRoutingContext context, java.util.List<AgentCandidate> eligible)`
 
 #### Parameters
 
-- `context` (`io.casehub.api.spi.routing.AgentRoutingContext`)
-- `eligible` (`java.util.List<io.casehub.api.spi.routing.AgentCandidate>`)
+- `context` (`AgentRoutingContext`)
+- `eligible` (`java.util.List<AgentCandidate>`)
 
 ### `private static io.casehub.api.spi.routing.RoutingSignal clampScores(io.casehub.api.spi.routing.RoutingSignal signal, java.lang.String providerId)`
 

@@ -10,10 +10,10 @@
 
 ## Methods
 
-### `public abstract java.util.List<io.casehub.api.spi.observation.Neighbor> active()`
+### `public abstract java.util.List<Neighbor> active()`
 
-### `public abstract java.util.List<io.casehub.api.spi.observation.Neighbor> complementary()`
+### `public abstract java.util.List<Neighbor> complementary()`
 
-### `public abstract java.util.List<io.casehub.api.spi.observation.Neighbor> withSharedInterests()`
+### `public abstract java.util.List<Neighbor> withSharedInterests()`
 
-### `public abstract java.util.List<io.casehub.api.spi.observation.Neighbor> withSharedSignals()`
+### `public abstract java.util.List<Neighbor> withSharedSignals()`

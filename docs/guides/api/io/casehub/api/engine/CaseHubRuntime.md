@@ -54,7 +54,7 @@ WAITING).
 - `IllegalArgumentException` — if the case is not found or the tenancyId does not match
 - `IllegalStateException` — if the case is already in a terminal state
 
-### `public abstract java.util.List<io.casehub.api.model.event.CaseEventLogRecord> eventLog(java.util.UUID caseId)`
+### `public abstract java.util.List<CaseEventLogRecord> eventLog(java.util.UUID caseId)`
 
 Retrieves all event log records for a case, ordered by sequence number ascending.
 
@@ -70,7 +70,7 @@ the list of all event log records for the case
 
 - `IllegalArgumentException` — if the case is not found
 
-### `public abstract java.util.List<io.casehub.api.model.event.CaseEventLogRecord> eventLog(java.util.UUID caseId, java.util.Set<io.casehub.api.model.event.CaseHubEventType> eventTypes)`
+### `public abstract java.util.List<CaseEventLogRecord> eventLog(java.util.UUID caseId, java.util.Set<CaseHubEventType> eventTypes)`
 
 Retrieves event log records for a case filtered by event types, ordered by sequence number
 ascending.
@@ -78,7 +78,7 @@ ascending.
 #### Parameters
 
 - `caseId` (`java.util.UUID`) — the case identifier
-- `eventTypes` (`java.util.Set<io.casehub.api.model.event.CaseHubEventType>`) — set of event types to filter by; if null or empty, no filtering is applied
+- `eventTypes` (`java.util.Set<CaseHubEventType>`) — set of event types to filter by; if null or empty, no filtering is applied
 
 #### Returns
 
@@ -88,7 +88,7 @@ the list of filtered event log records
 
 - `IllegalArgumentException` — if the case is not found
 
-### `public abstract java.util.List<io.casehub.api.model.event.CaseEventLogRecord> eventLog(java.util.UUID caseId, java.util.Set<io.casehub.api.model.event.CaseHubEventType> eventTypes, java.util.Set<io.casehub.api.model.event.EventStreamType> streamTypes)`
+### `public abstract java.util.List<CaseEventLogRecord> eventLog(java.util.UUID caseId, java.util.Set<CaseHubEventType> eventTypes, java.util.Set<EventStreamType> streamTypes)`
 
 Retrieves event log records for a case filtered by event types and stream types, ordered by
 sequence number ascending.
@@ -96,8 +96,8 @@ sequence number ascending.
 #### Parameters
 
 - `caseId` (`java.util.UUID`) — the case identifier
-- `eventTypes` (`java.util.Set<io.casehub.api.model.event.CaseHubEventType>`) — set of event types to filter by; if null or empty, no filtering is applied
-- `streamTypes` (`java.util.Set<io.casehub.api.model.event.EventStreamType>`) — set of stream types to filter by; if null or empty, no filtering is applied
+- `eventTypes` (`java.util.Set<CaseHubEventType>`) — set of event types to filter by; if null or empty, no filtering is applied
+- `streamTypes` (`java.util.Set<EventStreamType>`) — set of stream types to filter by; if null or empty, no filtering is applied
 
 #### Returns
 

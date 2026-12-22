@@ -22,16 +22,16 @@
 
 ### `public java.lang.String id()`
 
-### `private java.util.Map<java.lang.String,java.lang.Double> resolveWeights(io.casehub.api.spi.routing.AgentRoutingContext context, java.util.Set<java.lang.String> discoveredProviders)`
+### `private java.util.Map<java.lang.String,java.lang.Double> resolveWeights(AgentRoutingContext context, java.util.Set<java.lang.String> discoveredProviders)`
 
 #### Parameters
 
-- `context` (`io.casehub.api.spi.routing.AgentRoutingContext`)
+- `context` (`AgentRoutingContext`)
 - `discoveredProviders` (`java.util.Set<java.lang.String>`)
 
-### `public io.casehub.api.spi.routing.RoutingResult select(io.casehub.api.spi.routing.AgentRoutingContext context, java.util.List<io.casehub.api.spi.routing.AgentCandidate> candidates)`
+### `public RoutingResult select(AgentRoutingContext context, java.util.List<AgentCandidate> candidates)`
 
 #### Parameters
 
-- `context` (`io.casehub.api.spi.routing.AgentRoutingContext`)
-- `candidates` (`java.util.List<io.casehub.api.spi.routing.AgentCandidate>`)
+- `context` (`AgentRoutingContext`)
+- `candidates` (`java.util.List<AgentCandidate>`)

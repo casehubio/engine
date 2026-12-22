@@ -25,14 +25,14 @@ contribute for the current context.
 
 ## Methods
 
-### `public abstract java.lang.String render(io.casehub.api.spi.routing.AgentRoutingContext context, java.util.List<io.casehub.api.spi.routing.AgentCandidate> eligible)`
+### `public abstract java.lang.String render(AgentRoutingContext context, java.util.List<AgentCandidate> eligible)`
 
 Render a prompt section for the given routing context and eligible candidates.
 
 #### Parameters
 
-- `context` (`io.casehub.api.spi.routing.AgentRoutingContext`) — the routing context carrying caseId, capabilityName, caseContext, and tenancyId
-- `eligible` (`java.util.List<io.casehub.api.spi.routing.AgentCandidate>`) — the pre-filtered, health-probed candidate list
+- `context` (`AgentRoutingContext`) — the routing context carrying caseId, capabilityName, caseContext, and tenancyId
+- `eligible` (`java.util.List<AgentCandidate>`) — the pre-filtered, health-probed candidate list
 
 #### Returns
 

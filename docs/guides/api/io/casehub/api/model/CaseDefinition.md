@@ -26,7 +26,7 @@
 
 ### `channels` (`java.util.List<io.casehub.api.model.ChannelDeclaration>`)
 
-### `cognitiveDemands` (`java.util.Map<java.lang.String,io.casehub.api.model.CognitiveDemand>`)
+### `cognitiveDemands` (`java.util.Map<java.lang.String,CognitiveDemand>`)
 
 ### `completion` (`io.casehub.api.model.CaseCompletion`)
 
@@ -120,7 +120,7 @@
 
 ### `stallRecoveryPolicy` (`io.casehub.api.model.StallRecoveryPolicy`)
 
-### `stigmergyConfig` (`io.casehub.api.model.stigmergy.StigmergyConfig`)
+### `stigmergyConfig` (`StigmergyConfig`)
 
 ### `summary` (`java.lang.String`)
 
@@ -188,7 +188,7 @@
 
 ### `public java.util.List<io.casehub.api.model.ChannelDeclaration> getChannels()`
 
-### `public io.casehub.api.model.CognitiveDemand getCognitiveDemand(java.lang.String capabilityName)`
+### `public CognitiveDemand getCognitiveDemand(java.lang.String capabilityName)`
 
 #### Parameters
 
@@ -286,7 +286,7 @@
 
 ### `public io.casehub.api.model.StallRecoveryPolicy getStallRecoveryPolicy()`
 
-### `public io.casehub.api.model.stigmergy.StigmergyConfig getStigmergyConfig()`
+### `public StigmergyConfig getStigmergyConfig()`
 
 ### `public java.lang.String getSummary()`
 
@@ -360,11 +360,11 @@
 
 - `channels` (`java.util.List<io.casehub.api.model.ChannelDeclaration>`)
 
-### `public void setCognitiveDemands(java.util.Map<java.lang.String,io.casehub.api.model.CognitiveDemand> cognitiveDemands)`
+### `public void setCognitiveDemands(java.util.Map<java.lang.String,CognitiveDemand> cognitiveDemands)`
 
 #### Parameters
 
-- `cognitiveDemands` (`java.util.Map<java.lang.String,io.casehub.api.model.CognitiveDemand>`)
+- `cognitiveDemands` (`java.util.Map<java.lang.String,CognitiveDemand>`)
 
 ### `public void setCompletion(io.casehub.api.model.CaseCompletion completion)`
 
@@ -618,11 +618,11 @@
 
 - `stallRecoveryPolicy` (`io.casehub.api.model.StallRecoveryPolicy`)
 
-### `public void setStigmergyConfig(io.casehub.api.model.stigmergy.StigmergyConfig stigmergyConfig)`
+### `public void setStigmergyConfig(StigmergyConfig stigmergyConfig)`
 
 #### Parameters
 
-- `stigmergyConfig` (`io.casehub.api.model.stigmergy.StigmergyConfig`)
+- `stigmergyConfig` (`StigmergyConfig`)
 
 ### `public void setSummary(java.lang.String summary)`
 

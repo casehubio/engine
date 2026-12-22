@@ -18,9 +18,9 @@ Binding target that routes to a human task in casehub-work.
 
 ## Fields
 
-### `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateGroups` (`CandidateSetSpec`)
 
-### `candidateUsers` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateUsers` (`CandidateSetSpec`)
 
 ### `claimDeadlineHours` (`java.lang.Integer`)
 
@@ -62,9 +62,9 @@ Binding target that routes to a human task in casehub-work.
 
 ## Methods
 
-### `public io.casehub.api.spi.routing.CandidateSetSpec candidateGroups()`
+### `public CandidateSetSpec candidateGroups()`
 
-### `public io.casehub.api.spi.routing.CandidateSetSpec candidateUsers()`
+### `public CandidateSetSpec candidateUsers()`
 
 ### `public java.lang.Integer claimDeadlineHours()`
 

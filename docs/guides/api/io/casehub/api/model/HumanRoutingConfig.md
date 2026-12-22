@@ -12,9 +12,9 @@ Routing configuration for human callers — carried on `JudgmentTarget.routingCo
 
 ## Fields
 
-### `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateGroups` (`CandidateSetSpec`)
 
-### `candidateUsers` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateUsers` (`CandidateSetSpec`)
 
 ### `claimDeadlineHours` (`java.lang.Integer`)
 
@@ -24,9 +24,9 @@ Routing configuration for human callers — carried on `JudgmentTarget.routingCo
 
 ## Record Components
 
-### `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateGroups` (`CandidateSetSpec`)
 
-### `candidateUsers` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+### `candidateUsers` (`CandidateSetSpec`)
 
 ### `claimDeadlineHours` (`java.lang.Integer`)
 
@@ -36,21 +36,21 @@ Routing configuration for human callers — carried on `JudgmentTarget.routingCo
 
 ## Constructors
 
-### `public HumanRoutingConfig(java.lang.String templateRef, io.casehub.api.spi.routing.CandidateSetSpec candidateGroups, io.casehub.api.spi.routing.CandidateSetSpec candidateUsers, java.lang.Integer claimDeadlineHours, java.lang.Class<?> payloadType)`
+### `public HumanRoutingConfig(java.lang.String templateRef, CandidateSetSpec candidateGroups, CandidateSetSpec candidateUsers, java.lang.Integer claimDeadlineHours, java.lang.Class<?> payloadType)`
 
 #### Parameters
 
 - `templateRef` (`java.lang.String`)
-- `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetSpec`)
-- `candidateUsers` (`io.casehub.api.spi.routing.CandidateSetSpec`)
+- `candidateGroups` (`CandidateSetSpec`)
+- `candidateUsers` (`CandidateSetSpec`)
 - `claimDeadlineHours` (`java.lang.Integer`)
 - `payloadType` (`java.lang.Class<?>`)
 
 ## Methods
 
-### `public io.casehub.api.spi.routing.CandidateSetSpec candidateGroups()`
+### `public CandidateSetSpec candidateGroups()`
 
-### `public io.casehub.api.spi.routing.CandidateSetSpec candidateUsers()`
+### `public CandidateSetSpec candidateUsers()`
 
 ### `public java.lang.Integer claimDeadlineHours()`
 

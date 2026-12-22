@@ -12,11 +12,9 @@
 
 ### `executorName` (`java.lang.String`)
 
-### `hasJudgment` (`boolean`)
-
 ### `id` (`java.lang.String`)
 
-### `joinType` (`io.casehub.engine.plan.JoinType`)
+### `joinType` (`JoinType`)
 
 ### `taskDescription` (`java.lang.String`)
 
@@ -30,11 +28,9 @@
 
 ### `executorName` (`java.lang.String`)
 
-### `hasJudgment` (`boolean`)
-
 ### `id` (`java.lang.String`)
 
-### `joinType` (`io.casehub.engine.plan.JoinType`)
+### `joinType` (`JoinType`)
 
 ### `taskDescription` (`java.lang.String`)
 
@@ -42,7 +38,7 @@
 
 ## Constructors
 
-### `public DagNodeSnapshot(java.lang.String id, java.lang.String taskId, java.lang.String taskDescription, java.lang.String executorName, java.util.Set<java.lang.String> dependsOn, io.casehub.engine.plan.JoinType joinType)`
+### `public DagNodeSnapshot(java.lang.String id, java.lang.String taskId, java.lang.String taskDescription, java.lang.String executorName, java.util.Set<java.lang.String> dependsOn, JoinType joinType)`
 
 #### Parameters
 
@@ -51,9 +47,9 @@
 - `taskDescription` (`java.lang.String`)
 - `executorName` (`java.lang.String`)
 - `dependsOn` (`java.util.Set<java.lang.String>`)
-- `joinType` (`io.casehub.engine.plan.JoinType`)
+- `joinType` (`JoinType`)
 
-### `public DagNodeSnapshot(java.lang.String id, java.lang.String taskId, java.lang.String taskDescription, java.lang.String executorName, java.util.Set<java.lang.String> dependsOn, io.casehub.engine.plan.JoinType joinType, io.casehub.engine.plan.snapshot.DagPlanSnapshot contingency)`
+### `public DagNodeSnapshot(java.lang.String id, java.lang.String taskId, java.lang.String taskDescription, java.lang.String executorName, java.util.Set<java.lang.String> dependsOn, JoinType joinType, io.casehub.engine.plan.snapshot.DagPlanSnapshot contingency)`
 
 #### Parameters
 
@@ -62,21 +58,8 @@
 - `taskDescription` (`java.lang.String`)
 - `executorName` (`java.lang.String`)
 - `dependsOn` (`java.util.Set<java.lang.String>`)
-- `joinType` (`io.casehub.engine.plan.JoinType`)
+- `joinType` (`JoinType`)
 - `contingency` (`io.casehub.engine.plan.snapshot.DagPlanSnapshot`)
-
-### `public DagNodeSnapshot(java.lang.String id, java.lang.String taskId, java.lang.String taskDescription, java.lang.String executorName, java.util.Set<java.lang.String> dependsOn, io.casehub.engine.plan.JoinType joinType, io.casehub.engine.plan.snapshot.DagPlanSnapshot contingency, boolean hasJudgment)`
-
-#### Parameters
-
-- `id` (`java.lang.String`)
-- `taskId` (`java.lang.String`)
-- `taskDescription` (`java.lang.String`)
-- `executorName` (`java.lang.String`)
-- `dependsOn` (`java.util.Set<java.lang.String>`)
-- `joinType` (`io.casehub.engine.plan.JoinType`)
-- `contingency` (`io.casehub.engine.plan.snapshot.DagPlanSnapshot`)
-- `hasJudgment` (`boolean`)
 
 ## Methods
 
@@ -92,13 +75,11 @@
 
 ### `public java.lang.String executorName()`
 
-### `public boolean hasJudgment()`
-
 ### `public final int hashCode()`
 
 ### `public java.lang.String id()`
 
-### `public io.casehub.engine.plan.JoinType joinType()`
+### `public JoinType joinType()`
 
 ### `public java.lang.String taskDescription()`
 

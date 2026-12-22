@@ -20,9 +20,9 @@ fire and whether to evaluate at all for the given case state.
 
 ### `dispatchMetadata` (`java.util.Map<java.lang.String,java.lang.String>`)
 
-### `experiences` (`java.util.List<io.casehub.api.spi.routing.RetrievedExperience>`)
+### `experiences` (`java.util.List<RetrievedExperience>`)
 
-### `origin` (`io.casehub.api.model.event.ExecutionOrigin`)
+### `origin` (`ExecutionOrigin`)
 
 ### `retryState` (`io.casehub.api.model.RetryState`)
 
@@ -48,12 +48,12 @@ the case type definition
 
 ### `dispatchMetadata` (`java.util.Map<java.lang.String,java.lang.String>`)
 
-### `experiences` (`java.util.List<io.casehub.api.spi.routing.RetrievedExperience>`)
+### `experiences` (`java.util.List<RetrievedExperience>`)
 
 retrieved similar cases from CBR (empty list if CBR is not configured or no
     matches found)
 
-### `origin` (`io.casehub.api.model.event.ExecutionOrigin`)
+### `origin` (`ExecutionOrigin`)
 
 provenance metadata — the execution path that triggered this plan evaluation
     (nullable)
@@ -69,7 +69,7 @@ the tenant that owns this case
 
 ## Constructors
 
-### `public PlanExecutionContext(java.util.UUID caseId, io.casehub.api.model.CaseDefinition definition, io.casehub.api.context.CaseContext caseContext, io.casehub.api.model.CaseStatus caseStatus, java.lang.String tenancyId, java.util.List<io.casehub.api.spi.routing.RetrievedExperience> experiences, io.casehub.api.model.event.ExecutionOrigin origin, io.casehub.api.model.RetryState retryState)`
+### `public PlanExecutionContext(java.util.UUID caseId, io.casehub.api.model.CaseDefinition definition, io.casehub.api.context.CaseContext caseContext, io.casehub.api.model.CaseStatus caseStatus, java.lang.String tenancyId, java.util.List<RetrievedExperience> experiences, ExecutionOrigin origin, io.casehub.api.model.RetryState retryState)`
 
 #### Parameters
 
@@ -78,11 +78,11 @@ the tenant that owns this case
 - `caseContext` (`io.casehub.api.context.CaseContext`)
 - `caseStatus` (`io.casehub.api.model.CaseStatus`)
 - `tenancyId` (`java.lang.String`)
-- `experiences` (`java.util.List<io.casehub.api.spi.routing.RetrievedExperience>`)
-- `origin` (`io.casehub.api.model.event.ExecutionOrigin`)
+- `experiences` (`java.util.List<RetrievedExperience>`)
+- `origin` (`ExecutionOrigin`)
 - `retryState` (`io.casehub.api.model.RetryState`)
 
-### `public PlanExecutionContext(java.util.UUID caseId, io.casehub.api.model.CaseDefinition definition, io.casehub.api.context.CaseContext caseContext, io.casehub.api.model.CaseStatus caseStatus, java.lang.String tenancyId, java.util.List<io.casehub.api.spi.routing.RetrievedExperience> experiences, io.casehub.api.model.event.ExecutionOrigin origin, io.casehub.api.model.RetryState retryState, java.util.Map<java.lang.String,java.lang.String> dispatchMetadata)`
+### `public PlanExecutionContext(java.util.UUID caseId, io.casehub.api.model.CaseDefinition definition, io.casehub.api.context.CaseContext caseContext, io.casehub.api.model.CaseStatus caseStatus, java.lang.String tenancyId, java.util.List<RetrievedExperience> experiences, ExecutionOrigin origin, io.casehub.api.model.RetryState retryState, java.util.Map<java.lang.String,java.lang.String> dispatchMetadata)`
 
 #### Parameters
 
@@ -91,8 +91,8 @@ the tenant that owns this case
 - `caseContext` (`io.casehub.api.context.CaseContext`)
 - `caseStatus` (`io.casehub.api.model.CaseStatus`)
 - `tenancyId` (`java.lang.String`)
-- `experiences` (`java.util.List<io.casehub.api.spi.routing.RetrievedExperience>`)
-- `origin` (`io.casehub.api.model.event.ExecutionOrigin`)
+- `experiences` (`java.util.List<RetrievedExperience>`)
+- `origin` (`ExecutionOrigin`)
 - `retryState` (`io.casehub.api.model.RetryState`)
 - `dispatchMetadata` (`java.util.Map<java.lang.String,java.lang.String>`)
 
@@ -114,11 +114,11 @@ the tenant that owns this case
 
 - `o` (`java.lang.Object`)
 
-### `public java.util.List<io.casehub.api.spi.routing.RetrievedExperience> experiences()`
+### `public java.util.List<RetrievedExperience> experiences()`
 
 ### `public final int hashCode()`
 
-### `public io.casehub.api.model.event.ExecutionOrigin origin()`
+### `public ExecutionOrigin origin()`
 
 ### `public io.casehub.api.model.RetryState retryState()`
 

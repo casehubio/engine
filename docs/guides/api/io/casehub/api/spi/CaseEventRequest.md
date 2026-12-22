@@ -12,11 +12,11 @@
 
 ### `payload` (`JsonNode`)
 
-### `stream` (`io.casehub.api.model.event.EventStreamType`)
+### `stream` (`EventStreamType`)
 
 ### `tenancyId` (`java.lang.String`)
 
-### `type` (`io.casehub.api.model.event.CaseHubEventType`)
+### `type` (`CaseHubEventType`)
 
 ### `workerId` (`java.lang.String`)
 
@@ -28,23 +28,23 @@
 
 ### `payload` (`JsonNode`)
 
-### `stream` (`io.casehub.api.model.event.EventStreamType`)
+### `stream` (`EventStreamType`)
 
 ### `tenancyId` (`java.lang.String`)
 
-### `type` (`io.casehub.api.model.event.CaseHubEventType`)
+### `type` (`CaseHubEventType`)
 
 ### `workerId` (`java.lang.String`)
 
 ## Constructors
 
-### `public CaseEventRequest(java.util.UUID caseId, io.casehub.api.model.event.CaseHubEventType type, io.casehub.api.model.event.EventStreamType stream, java.lang.String workerId, java.lang.String tenancyId, JsonNode payload, JsonNode metadata)`
+### `public CaseEventRequest(java.util.UUID caseId, CaseHubEventType type, EventStreamType stream, java.lang.String workerId, java.lang.String tenancyId, JsonNode payload, JsonNode metadata)`
 
 #### Parameters
 
 - `caseId` (`java.util.UUID`)
-- `type` (`io.casehub.api.model.event.CaseHubEventType`)
-- `stream` (`io.casehub.api.model.event.EventStreamType`)
+- `type` (`CaseHubEventType`)
+- `stream` (`EventStreamType`)
 - `workerId` (`java.lang.String`)
 - `tenancyId` (`java.lang.String`)
 - `payload` (`JsonNode`)
@@ -66,12 +66,12 @@
 
 ### `public JsonNode payload()`
 
-### `public io.casehub.api.model.event.EventStreamType stream()`
+### `public EventStreamType stream()`
 
 ### `public java.lang.String tenancyId()`
 
 ### `public final java.lang.String toString()`
 
-### `public io.casehub.api.model.event.CaseHubEventType type()`
+### `public CaseHubEventType type()`
 
 ### `public java.lang.String workerId()`

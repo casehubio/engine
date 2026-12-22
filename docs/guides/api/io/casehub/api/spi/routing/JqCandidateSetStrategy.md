@@ -28,11 +28,11 @@ preferred because it delegates to the pluggable expression engine SPI.
 
 ## Methods
 
-### `public java.util.Set<java.lang.String> evaluate(io.casehub.api.spi.routing.CandidateSetContext context)`
+### `public java.util.Set<java.lang.String> evaluate(CandidateSetContext context)`
 
 #### Parameters
 
-- `context` (`io.casehub.api.spi.routing.CandidateSetContext`)
+- `context` (`CandidateSetContext`)
 
 ### `public java.lang.String expression()`
 

@@ -6,7 +6,7 @@
 
 ## Fields
 
-### `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetStrategy`)
+### `candidateGroups` (`CandidateSetStrategy`)
 
 ### `expiresIn` (`java.time.Duration`)
 
@@ -22,7 +22,7 @@
 
 ## Record Components
 
-### `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetStrategy`)
+### `candidateGroups` (`CandidateSetStrategy`)
 
 ### `expiresIn` (`java.time.Duration`)
 
@@ -38,13 +38,13 @@
 
 ## Constructors
 
-### `public GateRequired(java.lang.String reason, boolean reversible, io.casehub.api.spi.routing.CandidateSetStrategy candidateGroups, java.time.Duration expiresIn, java.lang.String scope, java.lang.Class<?> resolutionType, io.casehub.api.spi.QuorumConfig quorum)`
+### `public GateRequired(java.lang.String reason, boolean reversible, CandidateSetStrategy candidateGroups, java.time.Duration expiresIn, java.lang.String scope, java.lang.Class<?> resolutionType, io.casehub.api.spi.QuorumConfig quorum)`
 
 #### Parameters
 
 - `reason` (`java.lang.String`)
 - `reversible` (`boolean`)
-- `candidateGroups` (`io.casehub.api.spi.routing.CandidateSetStrategy`)
+- `candidateGroups` (`CandidateSetStrategy`)
 - `expiresIn` (`java.time.Duration`)
 - `scope` (`java.lang.String`)
 - `resolutionType` (`java.lang.Class<?>`)
@@ -52,7 +52,7 @@
 
 ## Methods
 
-### `public io.casehub.api.spi.routing.CandidateSetStrategy candidateGroups()`
+### `public CandidateSetStrategy candidateGroups()`
 
 ### `public final boolean equals(java.lang.Object o)`
 

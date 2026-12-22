@@ -16,12 +16,12 @@
 
 - `ruleId` (`java.lang.String`)
 
-### `public abstract java.util.List<io.casehub.api.spi.observation.RuleFiring> lastFired()`
+### `public abstract java.util.List<RuleFiring> lastFired()`
 
-### `public abstract java.util.List<io.casehub.api.spi.observation.RuleRegistration> mine()`
+### `public abstract java.util.List<RuleRegistration> mine()`
 
-### `public abstract io.casehub.api.spi.observation.RuleRegistration register(io.casehub.api.spi.observation.LocalRule rule)`
+### `public abstract RuleRegistration register(LocalRule rule)`
 
 #### Parameters
 
-- `rule` (`io.casehub.api.spi.observation.LocalRule`)
+- `rule` (`LocalRule`)

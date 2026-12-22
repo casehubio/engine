@@ -14,9 +14,9 @@ returns an enriched or unchanged result. The default implementation (`NoOpHumanT
 
 ## Methods
 
-### `public abstract io.casehub.api.spi.routing.HumanTaskRoutingResult select(io.casehub.api.spi.routing.HumanTaskRoutingContext context, io.casehub.api.spi.routing.HumanTaskCandidates candidates)`
+### `public abstract io.casehub.api.spi.routing.HumanTaskRoutingResult select(io.casehub.api.spi.routing.HumanTaskRoutingContext context, HumanTaskCandidates candidates)`
 
 #### Parameters
 
 - `context` (`io.casehub.api.spi.routing.HumanTaskRoutingContext`)
-- `candidates` (`io.casehub.api.spi.routing.HumanTaskCandidates`)
+- `candidates` (`HumanTaskCandidates`)

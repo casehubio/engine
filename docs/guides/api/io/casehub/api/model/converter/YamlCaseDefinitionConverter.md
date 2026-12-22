@@ -202,7 +202,7 @@ hand-coded deserializers and post-processor.
 
 - `node` (`JsonNode`)
 
-### `private static io.casehub.engine.plan.PlanningConstraints convertPlanningConstraints(YamlPlanningConstraints ypc)`
+### `private static PlanningConstraints convertPlanningConstraints(YamlPlanningConstraints ypc)`
 
 #### Parameters
 
@@ -286,7 +286,7 @@ hand-coded deserializers and post-processor.
 
 - `def` (`io.casehub.api.model.CaseDefinition`)
 
-### `private static io.casehub.api.spi.routing.CandidateSetSpec resolveCandidateSet(JsonNode node)`
+### `private static CandidateSetSpec resolveCandidateSet(JsonNode node)`
 
 #### Parameters
 

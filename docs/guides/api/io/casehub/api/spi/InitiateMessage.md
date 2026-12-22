@@ -22,7 +22,7 @@
 
 ## Methods
 
-### `public io.casehub.api.model.coordination.DecisionType decisionType()`
+### `public DecisionType decisionType()`
 
 ### `public final boolean equals(java.lang.Object o)`
 

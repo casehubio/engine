@@ -6,30 +6,30 @@
 
 ## Fields
 
-### `agentScope` (`io.casehub.api.model.coordination.DecisionScope`)
+### `agentScope` (`DecisionScope`)
 
-### `attemptedType` (`io.casehub.api.model.coordination.DecisionType`)
+### `attemptedType` (`DecisionType`)
 
 ## Record Components
 
-### `agentScope` (`io.casehub.api.model.coordination.DecisionScope`)
+### `agentScope` (`DecisionScope`)
 
-### `attemptedType` (`io.casehub.api.model.coordination.DecisionType`)
+### `attemptedType` (`DecisionType`)
 
 ## Constructors
 
-### `public Denied(io.casehub.api.model.coordination.DecisionScope agentScope, io.casehub.api.model.coordination.DecisionType attemptedType)`
+### `public Denied(DecisionScope agentScope, DecisionType attemptedType)`
 
 #### Parameters
 
-- `agentScope` (`io.casehub.api.model.coordination.DecisionScope`)
-- `attemptedType` (`io.casehub.api.model.coordination.DecisionType`)
+- `agentScope` (`DecisionScope`)
+- `attemptedType` (`DecisionType`)
 
 ## Methods
 
-### `public io.casehub.api.model.coordination.DecisionScope agentScope()`
+### `public DecisionScope agentScope()`
 
-### `public io.casehub.api.model.coordination.DecisionType attemptedType()`
+### `public DecisionType attemptedType()`
 
 ### `public final boolean equals(java.lang.Object o)`
 

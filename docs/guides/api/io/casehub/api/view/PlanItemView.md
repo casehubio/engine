@@ -14,7 +14,7 @@
 
 ### `parentId` (`java.util.UUID`)
 
-### `status` (`io.casehub.api.model.TaskStatus`)
+### `status` (`TaskStatus`)
 
 ### `subCaseIds` (`java.util.List<java.util.UUID>`)
 
@@ -30,7 +30,7 @@
 
 ### `parentId` (`java.util.UUID`)
 
-### `status` (`io.casehub.api.model.TaskStatus`)
+### `status` (`TaskStatus`)
 
 ### `subCaseIds` (`java.util.List<java.util.UUID>`)
 
@@ -38,13 +38,13 @@
 
 ## Constructors
 
-### `public PlanItemView(java.util.UUID id, java.lang.String name, io.casehub.api.model.TaskStatus status, java.lang.String type, java.util.UUID parentId, java.lang.String capabilityName, java.util.List<java.util.UUID> subCaseIds)`
+### `public PlanItemView(java.util.UUID id, java.lang.String name, TaskStatus status, java.lang.String type, java.util.UUID parentId, java.lang.String capabilityName, java.util.List<java.util.UUID> subCaseIds)`
 
 #### Parameters
 
 - `id` (`java.util.UUID`)
 - `name` (`java.lang.String`)
-- `status` (`io.casehub.api.model.TaskStatus`)
+- `status` (`TaskStatus`)
 - `type` (`java.lang.String`)
 - `parentId` (`java.util.UUID`)
 - `capabilityName` (`java.lang.String`)
@@ -68,7 +68,7 @@
 
 ### `public java.util.UUID parentId()`
 
-### `public io.casehub.api.model.TaskStatus status()`
+### `public TaskStatus status()`
 
 ### `public java.util.List<java.util.UUID> subCaseIds()`
 

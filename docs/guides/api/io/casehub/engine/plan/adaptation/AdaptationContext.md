@@ -22,7 +22,7 @@
 
 ### `latestBindingName` (`java.lang.String`)
 
-### `latestStatus` (`io.casehub.api.model.TaskStatus`)
+### `latestStatus` (`TaskStatus`)
 
 ### `pendingSteps` (`java.util.List<io.casehub.engine.plan.adaptation.PlanStepDescriptor>`)
 
@@ -48,7 +48,7 @@
 
 ### `latestBindingName` (`java.lang.String`)
 
-### `latestStatus` (`io.casehub.api.model.TaskStatus`)
+### `latestStatus` (`TaskStatus`)
 
 ### `pendingSteps` (`java.util.List<io.casehub.engine.plan.adaptation.PlanStepDescriptor>`)
 
@@ -58,7 +58,7 @@
 
 ## Constructors
 
-### `public AdaptationContext(java.util.UUID caseId, java.lang.String tenancyId, java.lang.String compoundId, java.lang.String goalName, java.util.List<io.casehub.engine.plan.adaptation.CompletedStep> completedSteps, java.util.List<io.casehub.engine.plan.adaptation.PlanStepDescriptor> pendingSteps, java.util.List<io.casehub.engine.plan.adaptation.PlanStepDescriptor> runningSteps, JsonNode currentContext, io.casehub.api.model.CaseDefinition definition, io.casehub.api.model.TaskStatus latestStatus, java.lang.String latestBindingName, int adaptationGeneration)`
+### `public AdaptationContext(java.util.UUID caseId, java.lang.String tenancyId, java.lang.String compoundId, java.lang.String goalName, java.util.List<io.casehub.engine.plan.adaptation.CompletedStep> completedSteps, java.util.List<io.casehub.engine.plan.adaptation.PlanStepDescriptor> pendingSteps, java.util.List<io.casehub.engine.plan.adaptation.PlanStepDescriptor> runningSteps, JsonNode currentContext, io.casehub.api.model.CaseDefinition definition, TaskStatus latestStatus, java.lang.String latestBindingName, int adaptationGeneration)`
 
 #### Parameters
 
@@ -71,7 +71,7 @@
 - `runningSteps` (`java.util.List<io.casehub.engine.plan.adaptation.PlanStepDescriptor>`)
 - `currentContext` (`JsonNode`)
 - `definition` (`io.casehub.api.model.CaseDefinition`)
-- `latestStatus` (`io.casehub.api.model.TaskStatus`)
+- `latestStatus` (`TaskStatus`)
 - `latestBindingName` (`java.lang.String`)
 - `adaptationGeneration` (`int`)
 
@@ -101,7 +101,7 @@
 
 ### `public java.lang.String latestBindingName()`
 
-### `public io.casehub.api.model.TaskStatus latestStatus()`
+### `public TaskStatus latestStatus()`
 
 ### `public java.util.List<io.casehub.engine.plan.adaptation.PlanStepDescriptor> pendingSteps()`
 

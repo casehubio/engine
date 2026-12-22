@@ -6,4 +6,4 @@
 
 ## Methods
 
-### `public abstract io.casehub.api.model.coordination.DecisionType decisionType()`
+### `public abstract DecisionType decisionType()`
