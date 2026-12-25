@@ -20,6 +20,7 @@ import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.FailureCategory;
 import io.casehub.api.model.FailureDiagnosis;
+import java.time.Duration;
 import java.util.Optional;
 import org.jboss.logging.Logger;
 
