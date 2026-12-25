@@ -25,7 +25,6 @@ import io.casehub.engine.plan.adaptation.OptimizationStrategy;
 import io.casehub.engine.plan.adaptation.PlanStepDescriptor;
 import io.casehub.engine.plan.adaptation.RevisedPlan;
 import io.casehub.engine.plan.adaptation.RevisionContext;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -99,7 +98,8 @@ public class ForwardReplanRevision implements OptimizationStrategy {
       }
 
       var invocationResult =
-          io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), SYSTEM_PROMPT, userPrompt);
+          io.casehub.api.model.ai.AgentInvocation.invoke(
+              chatModel.get(), SYSTEM_PROMPT, userPrompt);
 
       JsonNode responseJson;
       try {

@@ -26,11 +26,10 @@ import io.casehub.api.spi.routing.GoalFormationStrategy;
 import io.casehub.eidos.api.AgentGoal;
 import io.casehub.eidos.api.GoalPriority;
 import io.casehub.engine.common.internal.utils.EngineMappers;
-import org.jboss.logging.Logger;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.jboss.logging.Logger;
 
 public class LlmGoalFormationStrategy implements GoalFormationStrategy {
 

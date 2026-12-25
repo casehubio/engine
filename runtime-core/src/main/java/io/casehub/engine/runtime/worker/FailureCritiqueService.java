@@ -20,9 +20,8 @@ import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.FailureCategory;
 import io.casehub.api.model.FailureDiagnosis;
-import org.jboss.logging.Logger;
-
 import java.util.Optional;
+import org.jboss.logging.Logger;
 
 public class FailureCritiqueService {
 
@@ -55,7 +54,8 @@ public class FailureCritiqueService {
     try {
       String userPrompt = buildUserPrompt(diagnosis, workingLayer);
       var invocationResult =
-          io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), SYSTEM_PROMPT, userPrompt);
+          io.casehub.api.model.ai.AgentInvocation.invoke(
+              chatModel.get(), SYSTEM_PROMPT, userPrompt);
       var text = invocationResult.text();
       return text != null && !text.isBlank() ? text.trim() : diagnosis.category().reason();
     } catch (Exception e) {

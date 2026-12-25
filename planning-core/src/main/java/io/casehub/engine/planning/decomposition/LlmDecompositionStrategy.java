@@ -27,7 +27,6 @@ import io.casehub.engine.plan.DecompositionStrategy;
 import io.casehub.engine.plan.JoinType;
 import io.casehub.engine.plan.TaskNode;
 import io.casehub.worker.api.Capability;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -108,7 +107,8 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
       }
 
       var invocationResult =
-          io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), SYSTEM_PROMPT, userPrompt);
+          io.casehub.api.model.ai.AgentInvocation.invoke(
+              chatModel.get(), SYSTEM_PROMPT, userPrompt);
 
       JsonNode responseJson =
           io.casehub.api.model.ai.LlmResponseParser.parseJson(
@@ -218,7 +218,8 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
       }
 
       var invocationResult =
-          io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), REPLAN_SYSTEM_PROMPT, userPrompt);
+          io.casehub.api.model.ai.AgentInvocation.invoke(
+              chatModel.get(), REPLAN_SYSTEM_PROMPT, userPrompt);
 
       JsonNode responseJson =
           io.casehub.api.model.ai.LlmResponseParser.parseJson(

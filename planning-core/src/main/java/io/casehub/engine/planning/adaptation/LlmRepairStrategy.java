@@ -25,7 +25,6 @@ import io.casehub.engine.plan.adaptation.PlanStepDescriptor;
 import io.casehub.engine.plan.adaptation.RepairStrategy;
 import io.casehub.engine.plan.adaptation.RevisedPlan;
 import io.casehub.engine.plan.adaptation.RevisionContext;
-
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.stream.Collectors;
