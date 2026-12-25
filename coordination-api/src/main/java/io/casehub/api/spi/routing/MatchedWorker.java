@@ -21,7 +21,7 @@ import io.casehub.worker.api.Worker;
 /**
  * A worker paired with the match degree that qualified it for a capability.
  *
- * <p>Returned by {@link CandidateMatchingStrategy#match} so that match metadata flows through the
+ * <p>Returned by {@code CandidateMatchingStrategy#match} so that match metadata flows through the
  * dispatch pipeline without re-deriving it.
  */
 public record MatchedWorker(Worker worker, MatchDegree matchDegree) {
