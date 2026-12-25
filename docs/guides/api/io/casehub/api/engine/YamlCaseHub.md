@@ -19,7 +19,7 @@ directory). After merging, `.augment(CaseDefinition)` runs for programmatic modi
 
 ## Fields
 
-### `agentProviderInstance` (`jakarta.enterprise.inject.Instance<io.casehub.platform.agent.AgentProvider>`)
+### `chatModelInstance` (`jakarta.enterprise.inject.Instance<dev.langchain4j.model.chat.ChatModel>`)
 
 ### `definition` (`io.casehub.api.model.CaseDefinition`)
 

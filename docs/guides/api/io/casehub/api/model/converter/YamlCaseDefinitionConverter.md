@@ -45,7 +45,7 @@ hand-coded deserializers and post-processor.
 
 - `yw` (`YamlWorker`)
 
-### `public static io.casehub.api.model.CaseDefinition convert(YamlCaseDefinition yaml, JsonNode rawYamlNode, io.casehub.api.engine.ExpressionEngineRegistry registry, io.casehub.api.spi.WorkerFunctionProviderRegistry providers, io.casehub.platform.agent.AgentProvider agentProvider)`
+### `public static io.casehub.api.model.CaseDefinition convert(YamlCaseDefinition yaml, JsonNode rawYamlNode, io.casehub.api.engine.ExpressionEngineRegistry registry, io.casehub.api.spi.WorkerFunctionProviderRegistry providers, dev.langchain4j.model.chat.ChatModel chatModel)`
 
 #### Parameters
 
@@ -53,16 +53,16 @@ hand-coded deserializers and post-processor.
 - `rawYamlNode` (`JsonNode`)
 - `registry` (`io.casehub.api.engine.ExpressionEngineRegistry`)
 - `providers` (`io.casehub.api.spi.WorkerFunctionProviderRegistry`)
-- `agentProvider` (`io.casehub.platform.agent.AgentProvider`)
+- `chatModel` (`dev.langchain4j.model.chat.ChatModel`)
 
-### `public static io.casehub.api.model.CaseDefinition convert(YamlCaseDefinition yaml, io.casehub.api.engine.ExpressionEngineRegistry registry, io.casehub.api.spi.WorkerFunctionProviderRegistry providers, io.casehub.platform.agent.AgentProvider agentProvider)`
+### `public static io.casehub.api.model.CaseDefinition convert(YamlCaseDefinition yaml, io.casehub.api.engine.ExpressionEngineRegistry registry, io.casehub.api.spi.WorkerFunctionProviderRegistry providers, dev.langchain4j.model.chat.ChatModel chatModel)`
 
 #### Parameters
 
 - `yaml` (`YamlCaseDefinition`)
 - `registry` (`io.casehub.api.engine.ExpressionEngineRegistry`)
 - `providers` (`io.casehub.api.spi.WorkerFunctionProviderRegistry`)
-- `agentProvider` (`io.casehub.platform.agent.AgentProvider`)
+- `chatModel` (`dev.langchain4j.model.chat.ChatModel`)
 
 ### `static AgentDescriptor convertAgentDescriptor(YamlAgentDescriptor yad, java.lang.String workerName)`
 
@@ -264,7 +264,7 @@ hand-coded deserializers and post-processor.
 - `yaml` (`YamlCaseDefinition`)
 - `def` (`io.casehub.api.model.CaseDefinition`)
 
-### `private static void convertWorkers(java.util.List<YamlWorker> yamlWorkers, JsonNode rawYamlNode, io.casehub.api.model.CaseDefinition def, io.casehub.api.spi.WorkerFunctionProviderRegistry providers, io.casehub.platform.agent.AgentProvider agentProvider)`
+### `private static void convertWorkers(java.util.List<YamlWorker> yamlWorkers, JsonNode rawYamlNode, io.casehub.api.model.CaseDefinition def, io.casehub.api.spi.WorkerFunctionProviderRegistry providers, dev.langchain4j.model.chat.ChatModel chatModel)`
 
 #### Parameters
 
@@ -272,7 +272,7 @@ hand-coded deserializers and post-processor.
 - `rawYamlNode` (`JsonNode`)
 - `def` (`io.casehub.api.model.CaseDefinition`)
 - `providers` (`io.casehub.api.spi.WorkerFunctionProviderRegistry`)
-- `agentProvider` (`io.casehub.platform.agent.AgentProvider`)
+- `chatModel` (`dev.langchain4j.model.chat.ChatModel`)
 
 ### `private static io.casehub.api.model.routing.WorkloadConstraint convertWorkloadConstraint(YamlWorkloadConstraint ywc)`
 

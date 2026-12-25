@@ -6,15 +6,13 @@
 
 ## Fields
 
-### `DEFAULT_TIMEOUT` (`java.time.Duration`)
-
 ### `MAPPER` (`ObjectMapper`)
 
 ### `MAP_TYPE` (`TypeReference<java.util.Map<java.lang.String,java.lang.Object>>`)
 
 ### `TEMPLATE_PATTERN` (`java.util.regex.Pattern`)
 
-### `agentProvider` (`AgentProvider`)
+### `chatModel` (`ChatModel`)
 
 ### `inputTransformer` (`java.util.function.UnaryOperator<JsonNode>`)
 
@@ -26,17 +24,15 @@
 
 ### `systemPrompt` (`java.lang.String`)
 
-### `timeout` (`java.time.Duration`)
-
 ### `userMessageTemplate` (`java.lang.String`)
 
 ## Constructors
 
-### `public WorkerAgentInvoker(AgentProvider agentProvider, java.lang.String systemPrompt, java.lang.String userMessageTemplate, java.util.function.UnaryOperator<JsonNode> inputTransformer, java.util.function.UnaryOperator<JsonNode> outputTransformer, java.util.function.Function<java.util.Map<java.lang.String,java.lang.Object>,PlannedAction> plannedActionExtractor, java.lang.String model, java.time.Duration timeout)`
+### `public WorkerAgentInvoker(ChatModel chatModel, java.lang.String systemPrompt, java.lang.String userMessageTemplate, java.util.function.UnaryOperator<JsonNode> inputTransformer, java.util.function.UnaryOperator<JsonNode> outputTransformer, java.util.function.Function<java.util.Map<java.lang.String,java.lang.Object>,PlannedAction> plannedActionExtractor, java.lang.String model, java.time.Duration timeout)`
 
 #### Parameters
 
-- `agentProvider` (`AgentProvider`)
+- `chatModel` (`ChatModel`)
 - `systemPrompt` (`java.lang.String`)
 - `userMessageTemplate` (`java.lang.String`)
 - `inputTransformer` (`java.util.function.UnaryOperator<JsonNode>`)

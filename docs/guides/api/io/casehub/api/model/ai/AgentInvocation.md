@@ -4,32 +4,30 @@
 
 **Kind:** `record`
 
-A completed synchronous invocation of a streaming agent.
-
 ## Fields
 
-### `completion` (`AgentEvent.InvocationComplete`)
+### `chatResponse` (`dev.langchain4j.model.chat.response.ChatResponse`)
 
 ### `text` (`java.lang.String`)
 
 ## Record Components
 
-### `completion` (`AgentEvent.InvocationComplete`)
+### `chatResponse` (`dev.langchain4j.model.chat.response.ChatResponse`)
 
 ### `text` (`java.lang.String`)
 
 ## Constructors
 
-### `public AgentInvocation(java.lang.String text, AgentEvent.InvocationComplete completion)`
+### `public AgentInvocation(java.lang.String text, dev.langchain4j.model.chat.response.ChatResponse chatResponse)`
 
 #### Parameters
 
 - `text` (`java.lang.String`)
-- `completion` (`AgentEvent.InvocationComplete`)
+- `chatResponse` (`dev.langchain4j.model.chat.response.ChatResponse`)
 
 ## Methods
 
-### `public AgentEvent.InvocationComplete completion()`
+### `public dev.langchain4j.model.chat.response.ChatResponse chatResponse()`
 
 ### `public final boolean equals(java.lang.Object o)`
 
@@ -39,13 +37,22 @@ A completed synchronous invocation of a streaming agent.
 
 ### `public final int hashCode()`
 
-### `public static io.casehub.api.model.ai.AgentInvocation invoke(AgentProvider provider, AgentSessionConfig config, java.time.Duration timeout)`
+### `public static io.casehub.api.model.ai.AgentInvocation invoke(dev.langchain4j.model.chat.ChatModel chatModel, java.lang.String systemPrompt, java.lang.String userPrompt)`
 
 #### Parameters
 
-- `provider` (`AgentProvider`)
-- `config` (`AgentSessionConfig`)
-- `timeout` (`java.time.Duration`)
+- `chatModel` (`dev.langchain4j.model.chat.ChatModel`)
+- `systemPrompt` (`java.lang.String`)
+- `userPrompt` (`java.lang.String`)
+
+### `public static io.casehub.api.model.ai.AgentInvocation invoke(dev.langchain4j.model.chat.ChatModel chatModel, java.lang.String systemPrompt, java.lang.String userPrompt, java.lang.String modelName)`
+
+#### Parameters
+
+- `chatModel` (`dev.langchain4j.model.chat.ChatModel`)
+- `systemPrompt` (`java.lang.String`)
+- `userPrompt` (`java.lang.String`)
+- `modelName` (`java.lang.String`)
 
 ### `public java.lang.String text()`
 

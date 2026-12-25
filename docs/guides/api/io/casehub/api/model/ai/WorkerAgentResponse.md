@@ -6,26 +6,28 @@
 
 ## Fields
 
-### `invocationResult` (`AgentEvent.InvocationComplete`)
+### `chatResponse` (`dev.langchain4j.model.chat.response.ChatResponse`)
 
-### `result` (`WorkerResult<java.util.Map<java.lang.String,java.lang.Object>>`)
+### `result` (`io.casehub.worker.api.WorkerResult<java.util.Map<java.lang.String,java.lang.Object>>`)
 
 ## Record Components
 
-### `invocationResult` (`AgentEvent.InvocationComplete`)
+### `chatResponse` (`dev.langchain4j.model.chat.response.ChatResponse`)
 
-### `result` (`WorkerResult<java.util.Map<java.lang.String,java.lang.Object>>`)
+### `result` (`io.casehub.worker.api.WorkerResult<java.util.Map<java.lang.String,java.lang.Object>>`)
 
 ## Constructors
 
-### `public WorkerAgentResponse(WorkerResult<java.util.Map<java.lang.String,java.lang.Object>> result, AgentEvent.InvocationComplete invocationResult)`
+### `public WorkerAgentResponse(io.casehub.worker.api.WorkerResult<java.util.Map<java.lang.String,java.lang.Object>> result, dev.langchain4j.model.chat.response.ChatResponse chatResponse)`
 
 #### Parameters
 
-- `result` (`WorkerResult<java.util.Map<java.lang.String,java.lang.Object>>`)
-- `invocationResult` (`AgentEvent.InvocationComplete`)
+- `result` (`io.casehub.worker.api.WorkerResult<java.util.Map<java.lang.String,java.lang.Object>>`)
+- `chatResponse` (`dev.langchain4j.model.chat.response.ChatResponse`)
 
 ## Methods
+
+### `public dev.langchain4j.model.chat.response.ChatResponse chatResponse()`
 
 ### `public final boolean equals(java.lang.Object o)`
 
@@ -35,8 +37,6 @@
 
 ### `public final int hashCode()`
 
-### `public AgentEvent.InvocationComplete invocationResult()`
-
-### `public WorkerResult<java.util.Map<java.lang.String,java.lang.Object>> result()`
+### `public io.casehub.worker.api.WorkerResult<java.util.Map<java.lang.String,java.lang.Object>> result()`
 
 ### `public final java.lang.String toString()`
