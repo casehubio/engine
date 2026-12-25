@@ -18,6 +18,8 @@ package io.casehub.engine.planning.adaptation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Optional;
+
+import io.casehub.api.model.coordination.TaskStatus;
 import org.junit.jupiter.api.Test;
 
 class ForwardReplanRevisionTest {
@@ -70,24 +72,22 @@ class ForwardReplanRevisionTest {
     definition.setPlanningConstraints(constraints);
 
     var adaptCtx =
-        new io.casehub.engine.plan.adaptation.AdaptationContext(
-            java.util.UUID.randomUUID(),
-            "tenant-1",
-            "compound-1",
-            "analyse",
-            java.util.List.of(),
-            java.util.List.of(),
-            java.util.List.of(),
-            new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode(),
-            definition,
-            io.casehub.api.model.TaskStatus.COMPLETED,
-            "binding-1",
-            0);
-    var cause =
-        new io.casehub.engine.plan.adaptation.AdaptationCause.StepCompleted(
-            "step-1", "analysis", java.util.Map.of());
+        new AdaptationContext(
+                java.util.UUID.randomUUID(),
+                "tenant-1",
+                "compound-1",
+                "analyse",
+                java.util.List.of(),
+                java.util.List.of(),
+                java.util.List.of(),
+                new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode(),
+                definition,
+                TaskStatus.COMPLETED,
+                "binding-1",
+                0);
+    var cause = new AdaptationCause.StepCompleted("step-1", "analysis", java.util.Map.of());
     var context =
-        new io.casehub.engine.plan.adaptation.RevisionContext(
+        new RevisionContext(
             adaptCtx,
             cause,
             java.util.List.of(new io.casehub.worker.api.Capability("analysis", "", "", null)),
@@ -144,25 +144,24 @@ class ForwardReplanRevisionTest {
             .build();
 
     var adaptCtx =
-        new io.casehub.engine.plan.adaptation.AdaptationContext(
-            java.util.UUID.randomUUID(),
-            "tenant-1",
-            "compound-1",
-            "analyse",
-            java.util.List.of(),
-            java.util.List.of(),
-            java.util.List.of(),
-            contextNode,
-            definition,
-            io.casehub.api.model.TaskStatus.FAULTED,
-            "binding-1",
-            0);
+        new AdaptationContext(
+                java.util.UUID.randomUUID(),
+                "tenant-1",
+                "compound-1",
+                "analyse",
+                java.util.List.of(),
+                java.util.List.of(),
+                java.util.List.of(),
+                contextNode,
+                definition,
+                TaskStatus.FAULTED,
+                "binding-1",
+                0);
 
-    var cause =
-        new io.casehub.engine.plan.adaptation.AdaptationCause.StepFailed("binding-1", "FAULTED");
+    var cause = new AdaptationCause.StepFailed("binding-1", "FAULTED");
 
     var context =
-        new io.casehub.engine.plan.adaptation.RevisionContext(
+        new RevisionContext(
             adaptCtx,
             cause,
             java.util.List.of(new io.casehub.worker.api.Capability("analysis", "", "", null)),
@@ -211,26 +210,24 @@ class ForwardReplanRevisionTest {
             .build();
 
     var adaptCtx =
-        new io.casehub.engine.plan.adaptation.AdaptationContext(
-            java.util.UUID.randomUUID(),
-            "tenant-1",
-            "compound-1",
-            "analyse",
-            java.util.List.of(),
-            java.util.List.of(),
-            java.util.List.of(),
-            new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode(),
-            definition,
-            io.casehub.api.model.TaskStatus.COMPLETED,
-            "binding-1",
-            0);
+        new AdaptationContext(
+                java.util.UUID.randomUUID(),
+                "tenant-1",
+                "compound-1",
+                "analyse",
+                java.util.List.of(),
+                java.util.List.of(),
+                java.util.List.of(),
+                new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode(),
+                definition,
+                TaskStatus.COMPLETED,
+                "binding-1",
+                0);
 
-    var cause =
-        new io.casehub.engine.plan.adaptation.AdaptationCause.StepCompleted(
-            "step-1", "analysis", java.util.Map.of());
+    var cause = new AdaptationCause.StepCompleted("step-1", "analysis", java.util.Map.of());
 
     var context =
-        new io.casehub.engine.plan.adaptation.RevisionContext(
+        new RevisionContext(
             adaptCtx,
             cause,
             java.util.List.of(new io.casehub.worker.api.Capability("analysis", "", "", null)),

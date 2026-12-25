@@ -16,8 +16,9 @@
 package io.casehub.work.engine;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.casehub.api.spi.routing.RetrievedExperience;
 import io.casehub.api.model.JudgmentTarget;
-import io.casehub.api.model.TaskStatus;
+import io.casehub.api.model.coordination.TaskStatus;
 import io.casehub.api.model.evaluator.JQExpressionEvaluator;
 import io.casehub.engine.common.internal.model.PlanItemRecord;
 import io.casehub.engine.common.internal.model.PlanItemSaveRequest;
@@ -267,7 +268,7 @@ public class JudgmentWorkItemScheduler implements JudgmentScheduler {
   }
 
   private String serializeExperiences(
-      java.util.List<io.casehub.api.spi.routing.RetrievedExperience> experiences) {
+      java.util.List<RetrievedExperience> experiences) {
     if (experiences == null || experiences.isEmpty()) {
       return null;
     }
