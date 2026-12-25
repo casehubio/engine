@@ -81,13 +81,13 @@ public class CaseDefinitionRecorder {
       var workerBuilder = Worker.builder().name(wd.name()).capabilityName(wd.capabilityName());
       if (wd.systemPrompt() != null) {
         try {
-          var agentProviderInstance =
+          var chatModelInstance =
               io.quarkus.arc.Arc.container()
-                  .instance(io.casehub.platform.agent.AgentProvider.class);
-          if (agentProviderInstance.isAvailable()) {
+                  .instance(dev.langchain4j.model.chat.ChatModel.class);
+          if (chatModelInstance.isAvailable()) {
             var invoker =
                 new io.casehub.api.model.ai.WorkerAgentInvoker(
-                    agentProviderInstance.get(),
+                    chatModelInstance.get(),
                     wd.systemPrompt(),
                     null,
                     java.util.function.UnaryOperator.identity(),

@@ -27,7 +27,7 @@ import io.casehub.engine.flow.CasehubDispatch;
 import io.casehub.engine.flow.CasehubJudgment;
 import io.casehub.engine.flow.FlowExecutionRegistry;
 import io.casehub.engine.flow.PlaybookExecutionListener;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.model.chat.ChatModel;
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -86,7 +86,7 @@ public class FlowBeans {
   CasehubAgentDispatch casehubAgentDispatch(
       AgentRegistry agentRegistry,
       SystemPromptRenderer systemPromptRenderer,
-      AgentProvider agentProvider,
+      ChatModel chatModel,
       FlowExecutionRegistry executionRegistry,
       CaseInstanceCache caseInstanceCache,
       CallableDispatchRegistry dispatchRegistry,
@@ -95,7 +95,7 @@ public class FlowBeans {
         new CasehubAgentDispatch(
             agentRegistry,
             systemPromptRenderer,
-            agentProvider,
+            chatModel,
             executionRegistry,
             caseInstanceCache,
             dispatchRegistry,

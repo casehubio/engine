@@ -78,7 +78,7 @@ import io.casehub.engine.runtime.routing.CbrRetrievalService;
 import io.casehub.engine.runtime.routing.GoalAbandonmentEvaluator;
 import io.casehub.engine.runtime.work.CaseResumptionService;
 import io.casehub.engine.runtime.work.PendingWorkRegistry;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.platform.api.routing.StrategyResolver;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
@@ -129,16 +129,16 @@ public class PlanningBeans {
 
   @Produces
   @ApplicationScoped
-  LlmRepairStrategy llmRepairStrategy(Instance<AgentProvider> agentProviders) {
+  LlmRepairStrategy llmRepairStrategy(Instance<ChatModel> chatModels) {
     return new LlmRepairStrategy(
-        agentProviders.isResolvable() ? Optional.of(agentProviders.get()) : Optional.empty());
+        chatModels.isResolvable() ? Optional.of(chatModels.get()) : Optional.empty());
   }
 
   @Produces
   @ApplicationScoped
-  ForwardReplanRevision forwardReplanRevision(Instance<AgentProvider> agentProviders) {
+  ForwardReplanRevision forwardReplanRevision(Instance<ChatModel> chatModels) {
     return new ForwardReplanRevision(
-        agentProviders.isResolvable() ? Optional.of(agentProviders.get()) : Optional.empty());
+        chatModels.isResolvable() ? Optional.of(chatModels.get()) : Optional.empty());
   }
 
   @Produces
@@ -300,9 +300,9 @@ public class PlanningBeans {
 
   @Produces
   @ApplicationScoped
-  LlmDecompositionStrategy llmDecompositionStrategy(Instance<AgentProvider> agentProviders) {
+  LlmDecompositionStrategy llmDecompositionStrategy(Instance<ChatModel> chatModels) {
     return new LlmDecompositionStrategy(
-        agentProviders.isResolvable() ? Optional.of(agentProviders.get()) : Optional.empty());
+        chatModels.isResolvable() ? Optional.of(chatModels.get()) : Optional.empty());
   }
 
   @Produces

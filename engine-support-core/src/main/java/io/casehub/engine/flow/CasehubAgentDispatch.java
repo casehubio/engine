@@ -25,7 +25,7 @@ import io.casehub.eidos.api.AgentRegistry;
 import io.casehub.eidos.api.SystemPromptRenderer;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.model.chat.ChatModel;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -59,7 +59,7 @@ public class CasehubAgentDispatch {
 
   private final AgentRegistry agentRegistry;
   private final SystemPromptRenderer systemPromptRenderer;
-  private final AgentProvider agentProvider;
+  private final ChatModel chatModel;
   private final FlowExecutionRegistry flowExecutionRegistry;
   private final CaseInstanceCache caseInstanceCache;
   private final CallableDispatchRegistry callableDispatchRegistry;
@@ -68,14 +68,14 @@ public class CasehubAgentDispatch {
   public CasehubAgentDispatch(
       AgentRegistry agentRegistry,
       SystemPromptRenderer systemPromptRenderer,
-      AgentProvider agentProvider,
+      ChatModel chatModel,
       FlowExecutionRegistry flowExecutionRegistry,
       CaseInstanceCache caseInstanceCache,
       CallableDispatchRegistry callableDispatchRegistry,
       ExecutorService virtualThreads) {
     this.agentRegistry = agentRegistry;
     this.systemPromptRenderer = systemPromptRenderer;
-    this.agentProvider = agentProvider;
+    this.chatModel = chatModel;
     this.flowExecutionRegistry = flowExecutionRegistry;
     this.caseInstanceCache = caseInstanceCache;
     this.callableDispatchRegistry = callableDispatchRegistry;
@@ -134,7 +134,7 @@ public class CasehubAgentDispatch {
 
           WorkerAgentInvoker invoker =
               new WorkerAgentInvoker(
-                  agentProvider,
+                  chatModel,
                   rendered.content(),
                   null,
                   inputTransformer,

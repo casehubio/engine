@@ -17,6 +17,7 @@ package io.casehub.engine.runtime.routing;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.model.ai.AgentException;
 import io.casehub.api.spi.routing.GoalRevisionAction;
 import io.casehub.api.spi.routing.GoalRevisionContext;
@@ -25,13 +26,11 @@ import io.casehub.api.spi.routing.GoalRevisionStrategy;
 import io.casehub.eidos.api.AgentGoal;
 import io.casehub.eidos.api.GoalOutcomeCounts;
 import io.casehub.engine.common.internal.utils.EngineMappers;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
-import java.time.Duration;
+import org.jboss.logging.Logger;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.jboss.logging.Logger;
 
 public class LlmGoalRevisionStrategy implements GoalRevisionStrategy {
 
@@ -39,10 +38,10 @@ public class LlmGoalRevisionStrategy implements GoalRevisionStrategy {
   private static final ObjectMapper MAPPER = EngineMappers.defaultMapper();
   private static final Duration LLM_TIMEOUT = Duration.ofSeconds(120);
 
-  private final Optional<AgentProvider> agentProvider;
+  private final Optional<ChatModel> chatModel;
 
-  public LlmGoalRevisionStrategy(Optional<AgentProvider> agentProvider) {
-    this.agentProvider = agentProvider;
+  public LlmGoalRevisionStrategy(Optional<ChatModel> chatModel) {
+    this.chatModel = chatModel;
   }
 
   @Override
@@ -52,8 +51,8 @@ public class LlmGoalRevisionStrategy implements GoalRevisionStrategy {
 
   @Override
   public GoalRevisionProposal revise(GoalRevisionContext context) {
-    if (agentProvider.isEmpty()) {
-      throw new UnsupportedOperationException("No AgentProvider available for goal revision");
+    if (chatModel.isEmpty()) {
+      throw new UnsupportedOperationException("No ChatModel available for goal revision");
     }
 
     String systemPrompt =
@@ -68,9 +67,8 @@ public class LlmGoalRevisionStrategy implements GoalRevisionStrategy {
             + "Respond with JSON only.";
 
     String userPrompt = buildPrompt(context);
-    var config = AgentSessionConfig.of(systemPrompt, userPrompt);
     var invocationResult =
-        io.casehub.api.model.ai.AgentInvocation.invoke(agentProvider.get(), config, LLM_TIMEOUT);
+        io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), systemPrompt, userPrompt);
 
     return parseResponse(invocationResult.text());
   }

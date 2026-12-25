@@ -15,6 +15,8 @@
  */
 package io.casehub.engine.runtime.executor;
 
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.api.engine.ExpressionEngineRegistry;
 import io.casehub.api.model.AgentWorkerFunction;
 import io.casehub.api.model.WorkerContext;
@@ -32,8 +34,6 @@ import io.casehub.eidos.api.SystemPromptRenderer;
 import io.casehub.engine.common.internal.executor.ExecutionMetadata;
 import io.casehub.engine.common.internal.executor.HandlerResult;
 import io.casehub.engine.common.internal.executor.WorkerFunctionHandler;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
 import io.casehub.worker.api.WorkerFunction;
@@ -43,6 +43,7 @@ import io.micrometer.core.instrument.Timer;
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -75,7 +76,7 @@ public class AgentWorkerFunctionHandler implements WorkerFunctionHandler {
   private final ExecutorService virtualThreads;
   private final AgentRegistry agentRegistry;
   private final SystemPromptRenderer systemPromptRenderer;
-  private final AgentProvider agentProvider;
+  private final ChatModel chatModel;
   private final AgentSelector agentSelector;
   private final ExpressionEngineRegistry expressionEngineRegistry;
   private final WorkerExecutionGuard workerExecutionGuard;
@@ -86,7 +87,7 @@ public class AgentWorkerFunctionHandler implements WorkerFunctionHandler {
       @VirtualThreads ExecutorService virtualThreads,
       AgentRegistry agentRegistry,
       SystemPromptRenderer systemPromptRenderer,
-      AgentProvider agentProvider,
+      ChatModel chatModel,
       AgentSelector agentSelector,
       ExpressionEngineRegistry expressionEngineRegistry,
       WorkerExecutionGuard workerExecutionGuard,
@@ -94,7 +95,7 @@ public class AgentWorkerFunctionHandler implements WorkerFunctionHandler {
     this.virtualThreads = virtualThreads;
     this.agentRegistry = agentRegistry;
     this.systemPromptRenderer = systemPromptRenderer;
-    this.agentProvider = agentProvider;
+    this.chatModel = chatModel;
     this.agentSelector = agentSelector;
     this.expressionEngineRegistry = expressionEngineRegistry;
     this.workerExecutionGuard = workerExecutionGuard;
@@ -188,7 +189,7 @@ public class AgentWorkerFunctionHandler implements WorkerFunctionHandler {
 
     WorkerAgentInvoker invoker =
         new WorkerAgentInvoker(
-            agentProvider,
+            chatModel,
             rendered.content(),
             userMessageTemplate,
             inputTransformer,
@@ -239,7 +240,7 @@ public class AgentWorkerFunctionHandler implements WorkerFunctionHandler {
 
         WorkerAgentInvoker invoker =
             new WorkerAgentInvoker(
-                agentProvider,
+                chatModel,
                 rendered.content(),
                 null,
                 inputTransformer,
@@ -253,56 +254,56 @@ public class AgentWorkerFunctionHandler implements WorkerFunctionHandler {
     };
   }
 
-  @SuppressWarnings("unchecked")
-  private HandlerResult executeWithInvoker(
-      WorkerAgentInvoker invoker, Worker worker, Object inputData) {
+    @SuppressWarnings("unchecked")
+    private HandlerResult executeWithInvoker(
+            WorkerAgentInvoker invoker, Worker worker, Object inputData) {
+        int timeoutMs = worker.executionPolicy().timeoutMs();
 
-    int timeoutMs = worker.executionPolicy().timeoutMs();
+        AtomicReference<ChatResponse> chatResponseRef = new AtomicReference<>();
 
-    AtomicReference<AgentEvent.InvocationComplete> invocationResultRef = new AtomicReference<>();
+        try {
+            Future<WorkerResult<?>> future =
+                    virtualThreads.submit(
+                            () -> {
+                                var response = invoker.executeDetailed((Map<String, Object>) inputData);
+                                chatResponseRef.set(response.chatResponse());
+                                return response.result();
+                            });
+            WorkerResult<?> result = future.get(timeoutMs, TimeUnit.MILLISECONDS);
 
-    try {
-      Future<WorkerResult<?>> future =
-          virtualThreads.submit(
-              () -> {
-                var response = invoker.executeDetailed((Map<String, Object>) inputData);
-                invocationResultRef.set(response.invocationResult());
-                return response.result();
-              });
-      WorkerResult<?> result = future.get(timeoutMs, TimeUnit.MILLISECONDS);
-
-      AgentEvent.InvocationComplete ir = invocationResultRef.get();
-      if (ir != null) {
-        return new HandlerResult(
-            result,
-            Map.of(
-                "inputTokens", ir.inputTokens(),
-                "outputTokens", ir.outputTokens(),
-                "thinkingTokens", ir.thinkingTokens(),
-                "cacheReadTokens", ir.cacheReadTokens(),
-                "cacheWriteTokens", ir.cacheWriteTokens(),
-                "totalCostUsd", ir.totalCostUsd() != null ? ir.totalCostUsd() : 0.0,
-                "durationMs", ir.durationMs(),
-                "backendKey", ir.backendKey() != null ? ir.backendKey() : "",
-                "instanceId", ir.instanceId() != null ? ir.instanceId() : ""));
-      }
-      return new HandlerResult(result);
-    } catch (TimeoutException e) {
-      return new HandlerResult(WorkerResult.expired("Agent timed out after " + timeoutMs + "ms"));
-    } catch (ExecutionException e) {
-      Throwable cause = e.getCause();
-      java.util.logging.Logger.getLogger(AgentWorkerFunctionHandler.class.getName())
-          .log(
-              java.util.logging.Level.SEVERE,
-              "Agent invocation failed for worker " + worker.name(),
-              cause);
-      if (cause instanceof RuntimeException re) {
-        throw re;
-      }
-      throw new RuntimeException(cause);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new RuntimeException("Agent execution interrupted", e);
+            ChatResponse cr = chatResponseRef.get();
+            if (cr != null && cr.tokenUsage() != null) {
+                var tu = cr.tokenUsage();
+                return new HandlerResult(
+                        result,
+                        Map.of(
+                                "inputTokens", tu.inputTokenCount() != null ? tu.inputTokenCount() : 0,
+                                "outputTokens", tu.outputTokenCount() != null ? tu.outputTokenCount() : 0,
+                                "thinkingTokens", 0,
+                                "cacheReadTokens", 0,
+                                "cacheWriteTokens", 0,
+                                "totalCostUsd", 0.0,
+                                "durationMs", 0L,
+                                "backendKey", "",
+                                "instanceId", ""));
+            }
+            return new HandlerResult(result);
+        } catch (TimeoutException e) {
+            return new HandlerResult(WorkerResult.expired("Agent timed out after " + timeoutMs + "ms"));
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            java.util.logging.Logger.getLogger(AgentWorkerFunctionHandler.class.getName())
+                                    .log(
+                                            java.util.logging.Level.SEVERE,
+                                            "Agent invocation failed for worker " + worker.name(),
+                                            cause);
+            if (cause instanceof RuntimeException re) {
+                throw re;
+            }
+            throw new RuntimeException(cause);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Agent execution interrupted", e);
+        }
     }
-  }
 }

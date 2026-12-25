@@ -127,7 +127,7 @@ public final class CaseDefinitionYamlMapper {
       final ObjectMapper objectMapper,
       final ExpressionEngineRegistry registry,
       final WorkerFunctionProviderRegistry providerRegistry,
-      final io.casehub.platform.agent.AgentProvider agentProvider)
+      final dev.langchain4j.model.chat.ChatModel chatModel)
       throws IOException {
     if (yamlStream == null) {
       throw new IllegalArgumentException("InputStream cannot be null");
@@ -151,7 +151,7 @@ public final class CaseDefinitionYamlMapper {
         expandedNode,
         registry != null ? registry : JQ_ONLY,
         providerRegistry != null ? providerRegistry : EMPTY_PROVIDERS,
-        agentProvider);
+        chatModel);
   }
 
   /**
@@ -173,7 +173,7 @@ public final class CaseDefinitionYamlMapper {
       final ExpressionEngineRegistry registry,
       final WorkerFunctionProviderRegistry providerRegistry,
       final java.util.Map<String, io.casehub.yaml.core.resolver.VariableSource> variableSources,
-      final io.casehub.platform.agent.AgentProvider agentProvider)
+      final dev.langchain4j.model.chat.ChatModel chatModel)
       throws IOException {
     if (yamlStream == null) {
       throw new IllegalArgumentException("InputStream cannot be null");
@@ -199,7 +199,7 @@ public final class CaseDefinitionYamlMapper {
         expandedNode,
         registry != null ? registry : JQ_ONLY,
         providerRegistry != null ? providerRegistry : EMPTY_PROVIDERS,
-        agentProvider);
+        chatModel);
   }
 
   /**
@@ -217,7 +217,7 @@ public final class CaseDefinitionYamlMapper {
       final ObjectMapper objectMapper,
       final ExpressionEngineRegistry registry,
       final WorkerFunctionProviderRegistry providerRegistry,
-      final io.casehub.platform.agent.AgentProvider agentProvider) {
+      final dev.langchain4j.model.chat.ChatModel chatModel) {
     if (mergedNode == null) {
       throw new IllegalArgumentException("JsonNode cannot be null");
     }
@@ -238,7 +238,7 @@ public final class CaseDefinitionYamlMapper {
         expandedNode,
         registry != null ? registry : JQ_ONLY,
         providerRegistry != null ? providerRegistry : EMPTY_PROVIDERS,
-        agentProvider);
+        chatModel);
   }
 
   /**

@@ -49,7 +49,7 @@ public class YamlCaseHub extends CaseHub {
   @Inject WorkerFunctionProviderRegistry workerFunctionProviderRegistry;
 
   @Inject
-  jakarta.enterprise.inject.Instance<io.casehub.platform.agent.AgentProvider> agentProviderInstance;
+  jakarta.enterprise.inject.Instance<dev.langchain4j.model.chat.ChatModel> chatModelInstance;
 
   private final String path;
   private final String overlayPath;
@@ -79,8 +79,8 @@ public class YamlCaseHub extends CaseHub {
                     objectMapper,
                     expressionEngineRegistry,
                     workerFunctionProviderRegistry,
-                    agentProviderInstance != null && agentProviderInstance.isResolvable()
-                        ? agentProviderInstance.get()
+                    chatModelInstance != null && chatModelInstance.isResolvable()
+                        ? chatModelInstance.get()
                         : null);
             augment(loaded);
             definition = loaded;

@@ -16,14 +16,13 @@
 package io.casehub.engine.runtime.worker;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.FailureCategory;
 import io.casehub.api.model.FailureDiagnosis;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
-import java.time.Duration;
-import java.util.Optional;
 import org.jboss.logging.Logger;
+
+import java.util.Optional;
 
 public class FailureCritiqueService {
 
@@ -36,10 +35,10 @@ public class FailureCritiqueService {
           + "context, produce a single sentence explaining what went wrong and what "
           + "should change on retry. Be specific and actionable.";
 
-  private final Optional<AgentProvider> agentProvider;
+  private final Optional<ChatModel> chatModel;
 
-  public FailureCritiqueService(Optional<AgentProvider> agentProvider) {
-    this.agentProvider = agentProvider;
+  public FailureCritiqueService(Optional<ChatModel> chatModel) {
+    this.chatModel = chatModel;
   }
 
   public String generateCritique(
@@ -49,15 +48,14 @@ public class FailureCritiqueService {
       return diagnosis.category().reason();
     }
 
-    if (agentProvider.isEmpty()) {
+    if (chatModel.isEmpty()) {
       return diagnosis.category().reason();
     }
 
     try {
       String userPrompt = buildUserPrompt(diagnosis, workingLayer);
-      var config = AgentSessionConfig.of(SYSTEM_PROMPT, userPrompt);
       var invocationResult =
-          io.casehub.api.model.ai.AgentInvocation.invoke(agentProvider.get(), config, LLM_TIMEOUT);
+          io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), SYSTEM_PROMPT, userPrompt);
       var text = invocationResult.text();
       return text != null && !text.isBlank() ? text.trim() : diagnosis.category().reason();
     } catch (Exception e) {

@@ -15,28 +15,33 @@
  */
 package io.casehub.api.model.ai;
 
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
-import java.time.Duration;
-
-/** A completed synchronous invocation of a streaming agent. */
-public record AgentInvocation(String text, AgentEvent.InvocationComplete completion) {
+public record AgentInvocation(
+    String text, dev.langchain4j.model.chat.response.ChatResponse chatResponse) {
   public static AgentInvocation invoke(
-      AgentProvider provider, AgentSessionConfig config, Duration timeout) {
-    var events = provider.invoke(config).collect().asList().await().atMost(timeout);
-    var text = new StringBuilder();
-    AgentEvent.InvocationComplete completion = null;
-    for (var event : events) {
-      if (event instanceof AgentEvent.TextDelta delta) {
-        text.append(delta.text());
-      } else if (event instanceof AgentEvent.InvocationComplete complete) {
-        completion = complete;
-      }
+      dev.langchain4j.model.chat.ChatModel chatModel, String systemPrompt, String userPrompt) {
+    return invoke(chatModel, systemPrompt, userPrompt, null);
+  }
+
+  public static AgentInvocation invoke(
+      dev.langchain4j.model.chat.ChatModel chatModel,
+      String systemPrompt,
+      String userPrompt,
+      String modelName) {
+    var messages = new java.util.ArrayList<dev.langchain4j.data.message.ChatMessage>();
+    if (systemPrompt != null && !systemPrompt.isBlank()) {
+      messages.add(dev.langchain4j.data.message.SystemMessage.from(systemPrompt));
     }
-    if (completion != null && completion.isError()) {
-      throw new AgentException("Agent invocation reported an error: " + text);
+    messages.add(dev.langchain4j.data.message.UserMessage.from(userPrompt));
+    var requestBuilder =
+        dev.langchain4j.model.chat.request.ChatRequest.builder().messages(messages);
+    if (modelName != null) {
+      requestBuilder.modelName(modelName);
     }
-    return new AgentInvocation(text.toString(), completion);
+    var response = chatModel.chat(requestBuilder.build());
+    String text = response.aiMessage().text();
+    if (text == null || text.isBlank()) {
+      throw new AgentException("Agent invocation returned empty response");
+    }
+    return new AgentInvocation(text, response);
   }
 }

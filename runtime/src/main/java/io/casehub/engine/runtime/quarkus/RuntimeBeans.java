@@ -578,10 +578,10 @@ public class RuntimeBeans {
   @Produces
   @ApplicationScoped
   io.casehub.engine.runtime.worker.FailureCritiqueService failureCritiqueService(
-      Instance<io.casehub.platform.agent.AgentProvider> agentProviders) {
+      Instance<dev.langchain4j.model.chat.ChatModel> chatModels) {
     return new io.casehub.engine.runtime.worker.FailureCritiqueService(
-        agentProviders.isResolvable()
-            ? java.util.Optional.of(agentProviders.get())
+        chatModels.isResolvable()
+            ? java.util.Optional.of(chatModels.get())
             : java.util.Optional.empty());
   }
 
@@ -1264,20 +1264,20 @@ public class RuntimeBeans {
   @Produces
   @ApplicationScoped
   LlmGoalFormationStrategy llmGoalFormationStrategy(
-      Instance<io.casehub.platform.agent.AgentProvider> agentProviders) {
+      Instance<dev.langchain4j.model.chat.ChatModel> chatModels) {
     return new LlmGoalFormationStrategy(
-        agentProviders.isResolvable()
-            ? java.util.Optional.of(agentProviders.get())
+        chatModels.isResolvable()
+            ? java.util.Optional.of(chatModels.get())
             : java.util.Optional.empty());
   }
 
   @Produces
   @ApplicationScoped
   LlmGoalRevisionStrategy llmGoalRevisionStrategy(
-      Instance<io.casehub.platform.agent.AgentProvider> agentProviders) {
+      Instance<dev.langchain4j.model.chat.ChatModel> chatModels) {
     return new LlmGoalRevisionStrategy(
-        agentProviders.isResolvable()
-            ? java.util.Optional.of(agentProviders.get())
+        chatModels.isResolvable()
+            ? java.util.Optional.of(chatModels.get())
             : java.util.Optional.empty());
   }
 

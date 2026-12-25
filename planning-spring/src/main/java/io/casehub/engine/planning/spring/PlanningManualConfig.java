@@ -58,7 +58,7 @@ import io.casehub.engine.runtime.engine.QuiescenceTracker;
 import io.casehub.engine.runtime.routing.CbrRetrievalService;
 import io.casehub.engine.runtime.routing.GoalAbandonmentEvaluator;
 import io.casehub.engine.runtime.work.CaseResumptionService;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.platform.api.routing.StrategyResolver;
 import java.util.List;
 import java.util.Optional;
@@ -74,13 +74,13 @@ public class PlanningManualConfig {
   // ── adaptation (Instance<T> → Optional<T>) ──
 
   @Bean
-  public LlmRepairStrategy llmRepairStrategy(Optional<AgentProvider> agentProvider) {
-    return new LlmRepairStrategy(agentProvider);
+  public LlmRepairStrategy llmRepairStrategy(Optional<ChatModel> chatModel) {
+    return new LlmRepairStrategy(chatModel);
   }
 
   @Bean
-  public ForwardReplanRevision forwardReplanRevision(Optional<AgentProvider> agentProvider) {
-    return new ForwardReplanRevision(agentProvider);
+  public ForwardReplanRevision forwardReplanRevision(Optional<ChatModel> chatModel) {
+    return new ForwardReplanRevision(chatModel);
   }
 
   @Bean
@@ -185,8 +185,8 @@ public class PlanningManualConfig {
   // ── decomposition (Instance<T> → Optional<T> + @ConfigProperty → @Value) ──
 
   @Bean
-  public LlmDecompositionStrategy llmDecompositionStrategy(Optional<AgentProvider> agentProvider) {
-    return new LlmDecompositionStrategy(agentProvider);
+  public LlmDecompositionStrategy llmDecompositionStrategy(Optional<ChatModel> chatModel) {
+    return new LlmDecompositionStrategy(chatModel);
   }
 
   @Bean

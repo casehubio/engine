@@ -17,6 +17,7 @@ package io.casehub.engine.planning.adaptation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.model.ai.AgentException;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.plan.adaptation.AdaptationCause;
@@ -24,9 +25,7 @@ import io.casehub.engine.plan.adaptation.PlanStepDescriptor;
 import io.casehub.engine.plan.adaptation.RepairStrategy;
 import io.casehub.engine.plan.adaptation.RevisedPlan;
 import io.casehub.engine.plan.adaptation.RevisionContext;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
-import java.time.Duration;
+
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -45,10 +44,10 @@ public class LlmRepairStrategy implements RepairStrategy {
           + "'id' (unique string), 'description' (what this step does), "
           + "'capabilityName' (must match one of the available capabilities).";
 
-  private final Optional<AgentProvider> agentProvider;
+  private final Optional<ChatModel> chatModel;
 
-  public LlmRepairStrategy(Optional<AgentProvider> agentProvider) {
-    this.agentProvider = agentProvider;
+  public LlmRepairStrategy(Optional<ChatModel> chatModel) {
+    this.chatModel = chatModel;
   }
 
   @Override
@@ -58,8 +57,8 @@ public class LlmRepairStrategy implements RepairStrategy {
 
   @Override
   public RevisedPlan revise(RevisionContext context) {
-    if (agentProvider.isEmpty()) {
-      throw new UnsupportedOperationException("No AgentProvider available for LLM repair");
+    if (chatModel.isEmpty()) {
+      throw new UnsupportedOperationException("No ChatModel available for LLM repair");
     }
 
     var adaptCtx = context.adaptationContext();
@@ -90,9 +89,8 @@ public class LlmRepairStrategy implements RepairStrategy {
             + "Produce replacement step(s) as a JSON 'steps' array. "
             + "Focus on repairing the failed step only.";
 
-    var config = AgentSessionConfig.of(SYSTEM_PROMPT, userPrompt);
     var invocationResult =
-        io.casehub.api.model.ai.AgentInvocation.invoke(agentProvider.get(), config, LLM_TIMEOUT);
+        io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), SYSTEM_PROMPT, userPrompt);
 
     JsonNode responseJson;
     try {

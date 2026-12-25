@@ -167,8 +167,8 @@ public final class YamlCaseDefinitionConverter {
       YamlCaseDefinition yaml,
       ExpressionEngineRegistry registry,
       WorkerFunctionProviderRegistry providers,
-      io.casehub.platform.agent.AgentProvider agentProvider) {
-    return convert(yaml, null, registry, providers, agentProvider);
+      dev.langchain4j.model.chat.ChatModel chatModel) {
+    return convert(yaml, null, registry, providers, chatModel);
   }
 
   public static CaseDefinition convert(
@@ -176,7 +176,7 @@ public final class YamlCaseDefinitionConverter {
       JsonNode rawYamlNode,
       ExpressionEngineRegistry registry,
       WorkerFunctionProviderRegistry providers,
-      io.casehub.platform.agent.AgentProvider agentProvider) {
+      dev.langchain4j.model.chat.ChatModel chatModel) {
     CaseDefinition def = new CaseDefinition(yaml.namespace(), yaml.name(), yaml.version());
 
     convertTopLevel(yaml, def);
@@ -190,7 +190,7 @@ public final class YamlCaseDefinitionConverter {
         yaml.spec() != null && !yaml.spec().workers().isEmpty()
             ? yaml.spec().workers()
             : yaml.workers();
-    convertWorkers(effectiveWorkers, rawYamlNode, def, providers, agentProvider);
+    convertWorkers(effectiveWorkers, rawYamlNode, def, providers, chatModel);
 
     List<YamlBinding> effectiveBindings =
         yaml.spec() != null && !yaml.spec().bindings().isEmpty()
@@ -508,7 +508,7 @@ public final class YamlCaseDefinitionConverter {
       JsonNode rawYamlNode,
       CaseDefinition def,
       WorkerFunctionProviderRegistry providers,
-      io.casehub.platform.agent.AgentProvider agentProvider) {
+      dev.langchain4j.model.chat.ChatModel chatModel) {
     Map<String, Worker> workerIndex = new LinkedHashMap<>();
     List<String> sequenceWorkerNames = new ArrayList<>();
 

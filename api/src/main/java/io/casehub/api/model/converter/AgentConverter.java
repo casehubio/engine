@@ -19,7 +19,7 @@ public class AgentConverter {
 
   public static io.casehub.api.model.ai.WorkerAgentInvoker toWorkerInvoker(
       com.fasterxml.jackson.databind.JsonNode agentNode,
-      io.casehub.platform.agent.AgentProvider agentProvider) {
+      dev.langchain4j.model.chat.ChatModel chatModel) {
     if (agentNode == null || agentNode.isNull()) {
       return null;
     }
@@ -53,7 +53,7 @@ public class AgentConverter {
         agentNode.has("userMessageTemplate") ? agentNode.get("userMessageTemplate").asText() : null;
 
     return new io.casehub.api.model.ai.WorkerAgentInvoker(
-        agentProvider,
+        chatModel,
         systemPrompt,
         userMessageTemplate,
         inputTransformer,

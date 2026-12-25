@@ -15,9 +15,6 @@
  */
 package io.casehub.api.model.ai;
 
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.worker.api.WorkerResult;
-import java.util.Map;
-
 public record WorkerAgentResponse(
-    WorkerResult<Map<String, Object>> result, AgentEvent.InvocationComplete invocationResult) {}
+    io.casehub.worker.api.WorkerResult<java.util.Map<String, Object>> result,
+    dev.langchain4j.model.chat.response.ChatResponse chatResponse) {}

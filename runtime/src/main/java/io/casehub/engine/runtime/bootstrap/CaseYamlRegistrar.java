@@ -43,7 +43,7 @@ public class CaseYamlRegistrar implements ClasspathYamlRegistrar {
   @Inject ExpressionEngineRegistry expressionEngineRegistry;
   @Inject @YamlMapper ObjectMapper objectMapper;
   @Inject WorkerFunctionProviderRegistry workerFunctionProviderRegistry;
-  @Inject Instance<io.casehub.platform.agent.AgentProvider> agentProviderInstance;
+  @Inject Instance<dev.langchain4j.model.chat.ChatModel> chatModelInstance;
 
   @org.eclipse.microprofile.config.inject.ConfigProperty(
       name = "casehub.engine.bootstrap.strict",
@@ -78,8 +78,8 @@ public class CaseYamlRegistrar implements ClasspathYamlRegistrar {
               objectMapper,
               expressionEngineRegistry,
               workerFunctionProviderRegistry,
-              agentProviderInstance != null && agentProviderInstance.isResolvable()
-                  ? agentProviderInstance.get()
+              chatModelInstance != null && chatModelInstance.isResolvable()
+                  ? chatModelInstance.get()
                   : null);
 
       caseDefinitionRegistry.registerCaseDefinition(definition);

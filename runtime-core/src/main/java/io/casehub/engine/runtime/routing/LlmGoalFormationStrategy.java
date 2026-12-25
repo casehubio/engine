@@ -17,6 +17,7 @@ package io.casehub.engine.runtime.routing;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.model.RetrievedMemory;
 import io.casehub.api.model.ai.AgentException;
 import io.casehub.api.spi.routing.GoalFormationContext;
@@ -25,13 +26,11 @@ import io.casehub.api.spi.routing.GoalFormationStrategy;
 import io.casehub.eidos.api.AgentGoal;
 import io.casehub.eidos.api.GoalPriority;
 import io.casehub.engine.common.internal.utils.EngineMappers;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
-import java.time.Duration;
+import org.jboss.logging.Logger;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.jboss.logging.Logger;
 
 public class LlmGoalFormationStrategy implements GoalFormationStrategy {
 
@@ -39,10 +38,10 @@ public class LlmGoalFormationStrategy implements GoalFormationStrategy {
   private static final ObjectMapper MAPPER = EngineMappers.defaultMapper();
   private static final Duration LLM_TIMEOUT = Duration.ofSeconds(120);
 
-  private final Optional<AgentProvider> agentProvider;
+  private final Optional<ChatModel> chatModel;
 
-  public LlmGoalFormationStrategy(Optional<AgentProvider> agentProvider) {
-    this.agentProvider = agentProvider;
+  public LlmGoalFormationStrategy(Optional<ChatModel> chatModel) {
+    this.chatModel = chatModel;
   }
 
   @Override
@@ -52,8 +51,8 @@ public class LlmGoalFormationStrategy implements GoalFormationStrategy {
 
   @Override
   public GoalFormationProposal propose(GoalFormationContext context) {
-    if (agentProvider.isEmpty()) {
-      throw new UnsupportedOperationException("No AgentProvider available for goal formation");
+    if (chatModel.isEmpty()) {
+      throw new UnsupportedOperationException("No ChatModel available for goal formation");
     }
 
     String systemPrompt =
@@ -65,9 +64,8 @@ public class LlmGoalFormationStrategy implements GoalFormationStrategy {
             + "Respond with JSON only.";
 
     String userPrompt = buildPrompt(context);
-    var config = AgentSessionConfig.of(systemPrompt, userPrompt);
     var invocationResult =
-        io.casehub.api.model.ai.AgentInvocation.invoke(agentProvider.get(), config, LLM_TIMEOUT);
+        io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), systemPrompt, userPrompt);
 
     return parseResponse(invocationResult.text());
   }

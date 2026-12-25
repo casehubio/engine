@@ -17,6 +17,7 @@ package io.casehub.engine.planning.adaptation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.model.ai.AgentException;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.plan.adaptation.CompletedStep;
@@ -24,9 +25,7 @@ import io.casehub.engine.plan.adaptation.OptimizationStrategy;
 import io.casehub.engine.plan.adaptation.PlanStepDescriptor;
 import io.casehub.engine.plan.adaptation.RevisedPlan;
 import io.casehub.engine.plan.adaptation.RevisionContext;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
-import java.time.Duration;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -48,10 +47,10 @@ public class ForwardReplanRevision implements OptimizationStrategy {
           + "and optional 'dependsOn' (array of step ids this step depends on). "
           + "Produce a sequential plan where each step depends on the previous.";
 
-  private final Optional<AgentProvider> agentProvider;
+  private final Optional<ChatModel> chatModel;
 
-  public ForwardReplanRevision(Optional<AgentProvider> agentProvider) {
-    this.agentProvider = agentProvider;
+  public ForwardReplanRevision(Optional<ChatModel> chatModel) {
+    this.chatModel = chatModel;
   }
 
   @Override
@@ -61,8 +60,8 @@ public class ForwardReplanRevision implements OptimizationStrategy {
 
   @Override
   public RevisedPlan revise(RevisionContext context) {
-    if (agentProvider.isEmpty()) {
-      throw new UnsupportedOperationException("No AgentProvider available for plan revision");
+    if (chatModel.isEmpty()) {
+      throw new UnsupportedOperationException("No ChatModel available for plan revision");
     }
 
     {
@@ -99,9 +98,8 @@ public class ForwardReplanRevision implements OptimizationStrategy {
         }
       }
 
-      var config = AgentSessionConfig.of(SYSTEM_PROMPT, userPrompt);
       var invocationResult =
-          io.casehub.api.model.ai.AgentInvocation.invoke(agentProvider.get(), config, LLM_TIMEOUT);
+          io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), SYSTEM_PROMPT, userPrompt);
 
       JsonNode responseJson;
       try {

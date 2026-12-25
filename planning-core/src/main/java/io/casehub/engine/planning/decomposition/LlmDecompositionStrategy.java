@@ -17,6 +17,7 @@ package io.casehub.engine.planning.decomposition;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.model.ai.AgentException;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.plan.DagNode;
@@ -25,9 +26,8 @@ import io.casehub.engine.plan.DecompositionContext;
 import io.casehub.engine.plan.DecompositionStrategy;
 import io.casehub.engine.plan.JoinType;
 import io.casehub.engine.plan.TaskNode;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
 import io.casehub.worker.api.Capability;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -63,10 +63,10 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
           + "and optional 'dependsOn' (array of step ids this step depends on). "
           + "Produce a sequential plan where each step depends on the previous.";
 
-  private final Optional<AgentProvider> agentProvider;
+  private final Optional<ChatModel> chatModel;
 
-  public LlmDecompositionStrategy(Optional<AgentProvider> agentProvider) {
-    this.agentProvider = agentProvider;
+  public LlmDecompositionStrategy(Optional<ChatModel> chatModel) {
+    this.chatModel = chatModel;
   }
 
   @Override
@@ -78,8 +78,8 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
   public DagPlan<TaskNode.LeafTask<JsonNode>> decompose(
       TaskNode<JsonNode> task, DecompositionContext<JsonNode> context) {
 
-    if (agentProvider.isEmpty()) {
-      throw new UnsupportedOperationException("No AgentProvider available for LLM decomposition");
+    if (chatModel.isEmpty()) {
+      throw new UnsupportedOperationException("No ChatModel available for LLM decomposition");
     }
 
     {
@@ -107,9 +107,8 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
         userPrompt = userPrompt + "\n\n" + constraintText;
       }
 
-      var config = AgentSessionConfig.of(SYSTEM_PROMPT, userPrompt);
       var invocationResult =
-          io.casehub.api.model.ai.AgentInvocation.invoke(agentProvider.get(), config, LLM_TIMEOUT);
+          io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), SYSTEM_PROMPT, userPrompt);
 
       JsonNode responseJson =
           io.casehub.api.model.ai.LlmResponseParser.parseJson(
@@ -199,8 +198,8 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
       DecompositionContext<JsonNode> context,
       io.casehub.engine.plan.ReplanContext<JsonNode> replanContext) {
 
-    if (agentProvider.isEmpty()) {
-      throw new UnsupportedOperationException("No AgentProvider available for LLM re-planning");
+    if (chatModel.isEmpty()) {
+      throw new UnsupportedOperationException("No ChatModel available for LLM re-planning");
     }
 
     {
@@ -218,9 +217,8 @@ public class LlmDecompositionStrategy implements DecompositionStrategy<JsonNode>
         userPrompt = userPrompt + "\n\n" + constraintText;
       }
 
-      var config = AgentSessionConfig.of(REPLAN_SYSTEM_PROMPT, userPrompt);
       var invocationResult =
-          io.casehub.api.model.ai.AgentInvocation.invoke(agentProvider.get(), config, LLM_TIMEOUT);
+          io.casehub.api.model.ai.AgentInvocation.invoke(chatModel.get(), REPLAN_SYSTEM_PROMPT, userPrompt);
 
       JsonNode responseJson =
           io.casehub.api.model.ai.LlmResponseParser.parseJson(

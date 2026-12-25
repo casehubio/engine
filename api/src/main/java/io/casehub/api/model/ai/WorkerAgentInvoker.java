@@ -18,8 +18,7 @@ package io.casehub.api.model.ai;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSessionConfig;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.worker.api.PlannedAction;
 import io.casehub.worker.api.WorkerResult;
 import java.time.Duration;
@@ -34,19 +33,17 @@ public final class WorkerAgentInvoker {
   private static final ObjectMapper MAPPER = new ObjectMapper();
   private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
   private static final Pattern TEMPLATE_PATTERN = Pattern.compile("\\{\\{\\s*(.+?)\\s*\\}\\}");
-  private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(120);
 
-  private final AgentProvider agentProvider;
+  private final ChatModel chatModel;
   private final String systemPrompt;
   private final String userMessageTemplate;
   private final UnaryOperator<JsonNode> inputTransformer;
   private final UnaryOperator<JsonNode> outputTransformer;
   private final Function<Map<String, Object>, PlannedAction> plannedActionExtractor;
   private final String model;
-  private final Duration timeout;
 
   public WorkerAgentInvoker(
-      AgentProvider agentProvider,
+      ChatModel chatModel,
       String systemPrompt,
       String userMessageTemplate,
       UnaryOperator<JsonNode> inputTransformer,
@@ -54,14 +51,13 @@ public final class WorkerAgentInvoker {
       Function<Map<String, Object>, PlannedAction> plannedActionExtractor,
       String model,
       Duration timeout) {
-    this.agentProvider = agentProvider;
+    this.chatModel = chatModel;
     this.systemPrompt = systemPrompt;
     this.userMessageTemplate = userMessageTemplate;
     this.inputTransformer = inputTransformer;
     this.outputTransformer = outputTransformer;
     this.plannedActionExtractor = plannedActionExtractor;
     this.model = model;
-    this.timeout = timeout;
   }
 
   static String applyTemplate(String template, Map<String, Object> variables) {
@@ -104,15 +100,9 @@ public final class WorkerAgentInvoker {
       userText = transformed.toString();
     }
 
-    AgentSessionConfig config = AgentSessionConfig.of(systemPrompt, userText);
-    if (model != null) {
-      config = config.withModel(model);
-    }
     AgentInvocation invocationResult;
     try {
-      invocationResult =
-          AgentInvocation.invoke(
-              agentProvider, config, timeout != null ? timeout : DEFAULT_TIMEOUT);
+      invocationResult = AgentInvocation.invoke(chatModel, systemPrompt, userText, model);
     } catch (Exception e) {
       throw new AgentException("LLM invocation failed: " + e.getMessage(), e);
     }
@@ -131,7 +121,7 @@ public final class WorkerAgentInvoker {
       workerResult = WorkerResult.of(output);
     }
 
-    return new WorkerAgentResponse(workerResult, invocationResult.completion());
+    return new WorkerAgentResponse(workerResult, invocationResult.chatResponse());
   }
 
   public String model() {
