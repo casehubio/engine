@@ -184,7 +184,7 @@ hand-coded deserializers and post-processor.
 
 - `ym` (`YamlMilestone`)
 
-### `private static io.casehub.engine.plan.monitoring.MonitoringConfig convertMonitoring(YamlMonitoringConfig ym)`
+### `private static io.casehub.engine.planning.monitoring.MonitoringConfig convertMonitoring(YamlMonitoringConfig ym)`
 
 #### Parameters
 

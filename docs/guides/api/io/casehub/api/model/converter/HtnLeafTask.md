@@ -44,12 +44,12 @@
 
 - `o` (`java.lang.Object`)
 
-### `public io.casehub.api.model.ExecutorRef executor()`
+### `public ExecutorRef executor()`
 
 ### `public final int hashCode()`
 
 ### `public java.lang.String id()`
 
-### `public io.casehub.api.model.TaskStatus status()`
+### `public TaskStatus status()`
 
 ### `public final java.lang.String toString()`

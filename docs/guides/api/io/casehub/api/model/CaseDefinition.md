@@ -88,7 +88,7 @@
 
 ### `milestones` (`java.util.List<io.casehub.api.model.Milestone>`)
 
-### `monitoringConfig` (`io.casehub.engine.plan.monitoring.MonitoringConfig`)
+### `monitoringConfig` (`io.casehub.engine.planning.monitoring.MonitoringConfig`)
 
 ### `name` (`java.lang.String`)
 
@@ -102,7 +102,7 @@
 
 ### `planningStrategy` (`java.lang.String`)
 
-### `portfolioConfig` (`io.casehub.engine.plan.PortfolioConfig`)
+### `portfolioConfig` (`io.casehub.engine.planning.PortfolioConfig`)
 
 ### `recoveryPolicy` (`io.casehub.api.model.RecoveryPolicy`)
 
@@ -254,7 +254,7 @@
 
 ### `public java.util.List<io.casehub.api.model.Milestone> getMilestones()`
 
-### `public io.casehub.engine.plan.monitoring.MonitoringConfig getMonitoringConfig()`
+### `public io.casehub.engine.planning.monitoring.MonitoringConfig getMonitoringConfig()`
 
 ### `public java.lang.String getName()`
 
@@ -268,7 +268,7 @@
 
 ### `public java.lang.String getPlanningStrategy()`
 
-### `public io.casehub.engine.plan.PortfolioConfig getPortfolioConfig()`
+### `public io.casehub.engine.planning.PortfolioConfig getPortfolioConfig()`
 
 ### `public io.casehub.api.model.RecoveryPolicy getRecoveryPolicy()`
 
@@ -534,11 +534,11 @@
 
 - `memoryRetrieval` (`io.casehub.api.model.MemoryRetrievalConfig`)
 
-### `public void setMonitoringConfig(io.casehub.engine.plan.monitoring.MonitoringConfig monitoringConfig)`
+### `public void setMonitoringConfig(io.casehub.engine.planning.monitoring.MonitoringConfig monitoringConfig)`
 
 #### Parameters
 
-- `monitoringConfig` (`io.casehub.engine.plan.monitoring.MonitoringConfig`)
+- `monitoringConfig` (`io.casehub.engine.planning.monitoring.MonitoringConfig`)
 
 ### `public void setObservationConfig(io.casehub.api.spi.observation.ObservationConfig observationConfig)`
 
@@ -564,11 +564,11 @@
 
 - `planningStrategy` (`java.lang.String`)
 
-### `public void setPortfolioConfig(io.casehub.engine.plan.PortfolioConfig portfolioConfig)`
+### `public void setPortfolioConfig(io.casehub.engine.planning.PortfolioConfig portfolioConfig)`
 
 #### Parameters
 
-- `portfolioConfig` (`io.casehub.engine.plan.PortfolioConfig`)
+- `portfolioConfig` (`io.casehub.engine.planning.PortfolioConfig`)
 
 ### `public void setRecoveryPolicy(io.casehub.api.model.RecoveryPolicy recoveryPolicy)`
 
