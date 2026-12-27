@@ -71,6 +71,12 @@ hand-coded deserializers and post-processor.
 - `yad` (`YamlAgentDescriptor`)
 - `workerName` (`java.lang.String`)
 
+### `private static io.casehub.api.model.AgentTaskTarget convertAgentTask(io.casehub.api.model.converter.yaml.YamlAgentTaskTarget ya)`
+
+#### Parameters
+
+- `ya` (`io.casehub.api.model.converter.yaml.YamlAgentTaskTarget`)
+
 ### `private static void convertBindings(java.util.List<YamlBinding> yamlBindings, io.casehub.api.model.CaseDefinition def, java.util.Map<java.lang.String,io.casehub.api.model.CapabilityTarget> capTargetMap)`
 
 #### Parameters
