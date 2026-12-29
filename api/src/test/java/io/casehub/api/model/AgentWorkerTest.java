@@ -19,17 +19,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import io.casehub.api.model.ai.StubChatModel;
 import io.casehub.api.model.ai.WorkerAgentInvoker;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
 import io.casehub.platform.api.governance.BackoffStrategy;
 import io.casehub.platform.api.governance.ExecutionPolicy;
 import io.casehub.platform.api.governance.RetryPolicy;
 import io.casehub.worker.api.Worker;
-import io.smallrye.mutiny.Multi;
 import java.time.Duration;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -38,24 +33,8 @@ import org.junit.jupiter.api.Test;
 class AgentWorkerTest {
 
   private WorkerAgentInvoker stubInvoker(String jsonResponse) {
-    AgentProvider provider =
-        new AgentProvider() {
-          @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-            return Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta(jsonResponse),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
-          }
-        };
     return new WorkerAgentInvoker(
-        provider,
+        new StubChatModel(jsonResponse),
         "test system prompt",
         null,
         UnaryOperator.identity(),

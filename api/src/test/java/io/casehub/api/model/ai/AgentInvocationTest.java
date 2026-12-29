@@ -18,62 +18,31 @@ package io.casehub.api.model.ai;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
-import io.smallrye.mutiny.Multi;
-import java.time.Duration;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.Test;
 
 class AgentInvocationTest {
-  private AgentProvider provider(Multi<AgentEvent> events) {
-    return new AgentProvider() {
-      public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-        return events;
-      }
 
-      public AgentSession openSession(AgentSessionInit init) {
-        throw new UnsupportedOperationException();
-      }
-    };
+  @Test
+  void invokeReturnsTextFromChatModel() {
+    var chatModel = new StubChatModel("hello world");
+    var result = AgentInvocation.invoke(chatModel, "system", "user");
+    assertEquals("hello world", result.text());
+    assertNotNull(result.chatResponse());
   }
 
   @Test
-  void combinesTextAndPreservesCompletion() {
-    var completion =
-        new AgentEvent.InvocationComplete(3, 4, 0, 0, 0, null, 1, 0, null, 0, false, null, null);
-    var events =
-        Multi.createFrom()
-            .<AgentEvent>items(
-                new AgentEvent.TextDelta("hel"), new AgentEvent.TextDelta("lo"), completion);
-    var result =
-        AgentInvocation.invoke(
-            provider(events), AgentSessionConfig.of("system", "user"), Duration.ofSeconds(1));
-    assertEquals("hello", result.text());
-    assertEquals(completion, result.completion());
+  void invokeWithModelName() {
+    var chatModel = new StubChatModel("response");
+    var result = AgentInvocation.invoke(chatModel, "system", "user", "claude-sonnet-5-5");
+    assertEquals("response", result.text());
   }
 
   @Test
-  void rejectsErrorCompletion() {
-    var completion =
-        new AgentEvent.InvocationComplete(0, 0, 0, 0, 0, null, 1, 0, null, 0, true, null, null);
-    var events = Multi.createFrom().<AgentEvent>items(completion);
+  void invokeThrowsOnEmptyResponse() {
+    var chatModel = new StubChatModel("");
     assertThrows(
         AgentException.class,
-        () ->
-            AgentInvocation.invoke(
-                provider(events), AgentSessionConfig.of("system", "user"), Duration.ofSeconds(1)));
-  }
-
-  @Test
-  void timesOutWhenStreamDoesNotComplete() {
-    var events = Multi.createFrom().<AgentEvent>nothing();
-    assertThrows(
-        RuntimeException.class,
-        () ->
-            AgentInvocation.invoke(
-                provider(events), AgentSessionConfig.of("system", "user"), Duration.ofMillis(50)));
+        () -> AgentInvocation.invoke(chatModel, "system", "user"));
   }
 }

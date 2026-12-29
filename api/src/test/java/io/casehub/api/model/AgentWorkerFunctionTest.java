@@ -19,14 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.casehub.api.model.ai.StubChatModel;
 import io.casehub.api.model.ai.WorkerAgentInvoker;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
 import io.casehub.worker.api.WorkerFunction;
-import io.smallrye.mutiny.Multi;
 import java.time.Duration;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
@@ -89,20 +84,8 @@ class AgentWorkerFunctionTest {
   }
 
   private WorkerAgentInvoker testInvoker() {
-    AgentProvider stubProvider =
-        new AgentProvider() {
-          @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-            return Multi.createFrom().empty();
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
-          }
-        };
     return new WorkerAgentInvoker(
-        stubProvider,
+        new StubChatModel("{}"),
         "test",
         null,
         UnaryOperator.identity(),

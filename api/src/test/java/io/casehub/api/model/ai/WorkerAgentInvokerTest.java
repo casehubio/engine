@@ -22,13 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.worker.api.WorkerResult;
-import io.smallrye.mutiny.Multi;
 import java.time.Duration;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -39,30 +34,16 @@ class WorkerAgentInvokerTest {
   private static final ObjectMapper MAPPER = new ObjectMapper();
   private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
-  private AgentProvider stubProvider(String responseText) {
-    return new AgentProvider() {
-      @Override
-      public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-        return Multi.createFrom()
-            .items(
-                new AgentEvent.TextDelta(responseText),
-                new AgentEvent.InvocationComplete(
-                    10, 20, 0, 0, 0, null, 100L, 0L, null, 0, false, null, null));
-      }
-
-      @Override
-      public AgentSession openSession(AgentSessionInit init) {
-        throw new UnsupportedOperationException();
-      }
-    };
+  private ChatModel stubChatModel(String responseText) {
+    return new StubChatModel(responseText);
   }
 
   @Test
   void executeWithSimplePrompt() {
-    var provider = stubProvider("{\"answer\": \"hello\"}");
+    var chatModel = stubChatModel("{\"answer\": \"hello\"}");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "You are helpful.",
             null,
             UnaryOperator.identity(),
@@ -78,10 +59,10 @@ class WorkerAgentInvokerTest {
 
   @Test
   void templateSubstitution() {
-    var provider = stubProvider("{\"result\": \"ok\"}");
+    var chatModel = stubChatModel("{\"result\": \"ok\"}");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             "Hello {{name}}, you are {{role}}",
             UnaryOperator.identity(),
@@ -95,10 +76,10 @@ class WorkerAgentInvokerTest {
 
   @Test
   void templateSubstitutionThrowsOnMissingKey() {
-    var provider = stubProvider("{\"result\": \"ok\"}");
+    var chatModel = stubChatModel("{\"result\": \"ok\"}");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             "Hello {{name}}, you are {{role}}",
             UnaryOperator.identity(),
@@ -112,11 +93,11 @@ class WorkerAgentInvokerTest {
 
   @Test
   void inputProjectionApplied() {
-    var provider = stubProvider("{\"out\": \"projected\"}");
+    var chatModel = stubChatModel("{\"out\": \"projected\"}");
     var jqTransformer = new JqTransformer(".data");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             null,
             jqTransformer::apply,
@@ -133,11 +114,11 @@ class WorkerAgentInvokerTest {
 
   @Test
   void outputProjectionApplied() {
-    var provider = stubProvider("{\"wrapper\": {\"inner\": \"deep\"}}");
+    var chatModel = stubChatModel("{\"wrapper\": {\"inner\": \"deep\"}}");
     var jqTransformer = new JqTransformer(".wrapper");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             null,
             UnaryOperator.identity(),
@@ -153,10 +134,10 @@ class WorkerAgentInvokerTest {
 
   @Test
   void emptyResponseThrows() {
-    var provider = stubProvider("");
+    var chatModel = stubChatModel("");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             null,
             UnaryOperator.identity(),
@@ -172,10 +153,10 @@ class WorkerAgentInvokerTest {
 
   @Test
   void invalidJsonResponseThrows() {
-    var provider = stubProvider("not json at all");
+    var chatModel = stubChatModel("not json at all");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             null,
             UnaryOperator.identity(),
@@ -191,10 +172,10 @@ class WorkerAgentInvokerTest {
 
   @Test
   void plannedActionExtracted() {
-    var provider = stubProvider("{\"action\": \"deploy\", \"target\": \"prod\"}");
+    var chatModel = stubChatModel("{\"action\": \"deploy\", \"target\": \"prod\"}");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             null,
             UnaryOperator.identity(),
@@ -216,10 +197,10 @@ class WorkerAgentInvokerTest {
 
   @Test
   void executeWithNullTimeoutUsesDefault() {
-    var provider = stubProvider("{\"result\": \"ok\"}");
+    var chatModel = stubChatModel("{\"result\": \"ok\"}");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             null,
             UnaryOperator.identity(),
@@ -235,10 +216,10 @@ class WorkerAgentInvokerTest {
 
   @Test
   void fencedJsonResponseIsParsed() {
-    var provider = stubProvider("```json\n{\"answer\": \"fenced\"}\n```");
+    var chatModel = stubChatModel("```json\n{\"answer\": \"fenced\"}\n```");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             null,
             UnaryOperator.identity(),
@@ -253,10 +234,10 @@ class WorkerAgentInvokerTest {
 
   @Test
   void fencedResponseWithoutLangTag() {
-    var provider = stubProvider("```\n{\"answer\": \"nolang\"}\n```");
+    var chatModel = stubChatModel("```\n{\"answer\": \"nolang\"}\n```");
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             null,
             UnaryOperator.identity(),
@@ -285,7 +266,7 @@ class WorkerAgentInvokerTest {
         };
     var invoker =
         new WorkerAgentInvoker(
-            provider,
+            chatModel,
             "system",
             null,
             UnaryOperator.identity(),
