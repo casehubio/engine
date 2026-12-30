@@ -16,7 +16,6 @@
 package io.casehub.engine.planning.control;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import io.casehub.api.context.CaseContext;
@@ -103,17 +102,5 @@ class CompoundBlackboardPlanConfigurerTest {
     var compounds = plan.getAllCompounds();
     assertThat(compounds).hasSize(1);
     assertThat(compounds.get(0).completion()).isInstanceOf(CompletionSemantics.All.class);
-  }
-
-  @Test
-  void parsesFirstWins() {
-    assertThat(CompoundBlackboardPlanConfigurer.parseCompletionSemantics("firstWins"))
-        .isInstanceOf(CompletionSemantics.FirstWins.class);
-  }
-
-  @Test
-  void rejectsUnrecognizedSemantics() {
-    assertThatThrownBy(() -> CompoundBlackboardPlanConfigurer.parseCompletionSemantics("invalid"))
-        .isInstanceOf(IllegalArgumentException.class);
   }
 }

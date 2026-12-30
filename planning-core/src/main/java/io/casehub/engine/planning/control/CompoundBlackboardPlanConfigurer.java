@@ -18,8 +18,6 @@ package io.casehub.engine.planning.control;
 import io.casehub.api.engine.PlanExecutionContext;
 import io.casehub.api.model.CompoundDeclaration;
 import io.casehub.engine.planning.plan.CasePlanModel;
-import io.casehub.engine.planning.plan.CompletionSemantics;
-import io.casehub.engine.planning.plan.DispatchMode;
 import io.casehub.engine.planning.plan.PlanItemDefinition;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -28,38 +26,11 @@ public class CompoundBlackboardPlanConfigurer implements BlackboardPlanConfigure
 
   @Override
   public void configure(CasePlanModel plan, PlanExecutionContext context) {
-    if (context.definition().getCompounds() == null) return;
+    if (context.definition().getCompounds() == null) {
+      return;
+    }
     for (CompoundDeclaration cd : context.definition().getCompounds()) {
-      CompletionSemantics completion = parseCompletionSemantics(cd.completionSemantics());
-      DispatchMode dispatch = parseDispatchMode(cd.dispatchMode());
-      var builder =
-          PlanItemDefinition.Compound.builder(cd.name())
-              .completion(completion)
-              .dispatchMode(dispatch)
-              .repeatable(cd.repeatable());
-      if (cd.entryCondition() != null) builder.entryCondition(cd.entryCondition());
-      if (cd.exitCondition() != null) builder.exitCondition(cd.exitCondition());
-      if (cd.planningStrategy() != null) builder.planningStrategy(cd.planningStrategy());
-      if (cd.scopedBindings() != null) {
-        cd.scopedBindings().forEach(builder::binding);
-      }
-      plan.registerDefinition(builder.build());
+      plan.registerDefinition(PlanItemDefinition.Compound.fromDeclaration(cd));
     }
-  }
-
-  static CompletionSemantics parseCompletionSemantics(String value) {
-    if (value == null || value.equalsIgnoreCase("all")) return CompletionSemantics.all();
-    if (value.equalsIgnoreCase("firstWins")) return CompletionSemantics.firstWins();
-    try {
-      int m = Integer.parseInt(value);
-      return CompletionSemantics.mOfN(m);
-    } catch (NumberFormatException e) {
-      throw new IllegalArgumentException("Unrecognized completionSemantics: '" + value + "'");
-    }
-  }
-
-  static DispatchMode parseDispatchMode(String value) {
-    if (value == null) return DispatchMode.CHOREOGRAPHED;
-    return DispatchMode.valueOf(value.toUpperCase());
   }
 }
