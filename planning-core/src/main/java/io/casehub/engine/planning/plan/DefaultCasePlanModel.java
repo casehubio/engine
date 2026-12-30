@@ -613,6 +613,31 @@ public class DefaultCasePlanModel implements CasePlanModel {
     }
   }
 
+  public void restoreDefinition(io.casehub.api.model.CompoundDeclaration cd) {
+    PlanItemDefinition.Compound compound = PlanItemDefinition.Compound.fromDeclaration(cd);
+    definitions.put(compound.id(), compound);
+    definitionStates.put(compound.id(), new PlanItemExecutionState(compound.id()));
+    var childIds = java.util.concurrent.ConcurrentHashMap.<String>newKeySet();
+    for (PlanItemDefinition child : compound.children()) {
+      childIds.add(child.id());
+      parentIndex.put(child.id(), compound.id());
+    }
+    childrenIndex.put(compound.id(), childIds);
+    for (String bindingName : compound.scopedBindings().keySet()) {
+      parentIndex.put(bindingName, compound.id());
+    }
+
+    for (String bindingName : compound.scopedBindings().keySet()) {
+      PlanItem pi = latestByBinding.get(bindingName);
+      if (pi != null && pi.status() != io.casehub.api.model.coordination.TaskStatus.PENDING) {
+        definitionStates
+            .get(compound.id())
+            .forceTransition(io.casehub.api.model.coordination.TaskStatus.RUNNING);
+        break;
+      }
+    }
+  }
+
   private void persistCompound(PlanItemDefinition.Compound compound, int generation) {
     if (planModelStore == null) {
       return;
