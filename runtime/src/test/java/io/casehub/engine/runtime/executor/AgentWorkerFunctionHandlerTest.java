@@ -807,12 +807,12 @@ class AgentWorkerFunctionHandlerTest {
             new io.casehub.eidos.api.AgentSelection.Selected(
                 candidates.get(0).descriptor(), null, 1.0, 1.0, "ok");
 
-    var capturedConfig = new java.util.concurrent.atomic.AtomicReference<AgentSessionConfig>();
+    var capturedConfig = new java.util.concurrent.atomic.AtomicReference<ChatRequest>();
     ChatModel capturingProvider =
         new ChatModel() {
           @Override
           public ChatResponse chat(ChatRequest request) {
-            capturedConfig.set(config);
+            capturedConfig.set(request);
             return ChatResponse.builder().aiMessage(AiMessage.from("{\"result\": \"ok\"}")).build();
           }
         };
@@ -849,7 +849,7 @@ class AgentWorkerFunctionHandlerTest {
         new ExecutionMetadata("w", "h", null, null, "t1"));
 
     assertThat(capturedConfig.get()).isNotNull();
-    assertThat(capturedConfig.get().model())
+    assertThat(capturedConfig.get().modelName())
         .as("Config model should override descriptor modelFamily")
         .isEqualTo("claude-opus-4-6");
   }
@@ -881,12 +881,12 @@ class AgentWorkerFunctionHandlerTest {
             new io.casehub.eidos.api.AgentSelection.Selected(
                 candidates.get(0).descriptor(), null, 1.0, 1.0, "ok");
 
-    var capturedConfig = new java.util.concurrent.atomic.AtomicReference<AgentSessionConfig>();
+    var capturedConfig = new java.util.concurrent.atomic.AtomicReference<ChatRequest>();
     ChatModel capturingProvider =
         new ChatModel() {
           @Override
           public ChatResponse chat(ChatRequest request) {
-            capturedConfig.set(config);
+            capturedConfig.set(request);
             return ChatResponse.builder().aiMessage(AiMessage.from("{\"result\": \"ok\"}")).build();
           }
         };
@@ -923,7 +923,7 @@ class AgentWorkerFunctionHandlerTest {
         new ExecutionMetadata("w", "h", null, null, "t1"));
 
     assertThat(capturedConfig.get()).isNotNull();
-    assertThat(capturedConfig.get().model())
+    assertThat(capturedConfig.get().modelName())
         .as("Null config model should fall back to descriptor modelFamily")
         .isEqualTo("claude-sonnet-5-5");
   }
