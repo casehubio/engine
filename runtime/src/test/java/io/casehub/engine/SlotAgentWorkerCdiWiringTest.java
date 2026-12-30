@@ -93,13 +93,11 @@ public class SlotAgentWorkerCdiWiringTest {
             .build();
     agentRegistry.register(descriptor);
 
-    Mockito.when(agentProvider.invoke(Mockito.any()))
+    Mockito.when(chatModel.chat(Mockito.any(dev.langchain4j.model.chat.request.ChatRequest.class)))
         .thenReturn(
-            Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta("{\"sentiment\": \"POSITIVE\"}"),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null)));
+            dev.langchain4j.model.chat.response.ChatResponse.builder()
+                .aiMessage(dev.langchain4j.data.message.AiMessage.from("{\"sentiment\": \"POSITIVE\"}"))
+                .build());
   }
 
   @Test

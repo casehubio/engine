@@ -66,13 +66,11 @@ public class AgentTaskDispatchPipelineTest {
 
   @BeforeEach
   void setUp() {
-    Mockito.when(agentProvider.invoke(Mockito.any()))
+    Mockito.when(chatModel.chat(Mockito.any(dev.langchain4j.model.chat.request.ChatRequest.class)))
         .thenReturn(
-            Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta("{\"analysis\": \"done\"}"),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null)));
+            dev.langchain4j.model.chat.response.ChatResponse.builder()
+                .aiMessage(dev.langchain4j.data.message.AiMessage.from("{\"analysis\": \"done\"}"))
+                .build());
   }
 
   @Test
