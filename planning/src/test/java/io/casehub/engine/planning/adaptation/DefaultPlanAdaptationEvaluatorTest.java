@@ -220,6 +220,7 @@ class DefaultPlanAdaptationEvaluatorTest {
     evaluator.evaluateAdaptation(caseId, TENANT, "cap-a", TaskStatus.COMPLETED);
 
     assertThat(runningItem.getStatus()).isEqualTo(TaskStatus.OBSOLETE);
+    verify(planModelStore).updateStatus(runningItem.id(), TaskStatus.OBSOLETE, TENANT);
   }
 
   @Test

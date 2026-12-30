@@ -116,36 +116,41 @@ class CasePlanModelReplaceCompoundTest {
   }
 
   @Test
-  void replaceCompoundObsoletesPendingPlanItems() {
+  void replaceCompoundReturnsDisplacedPendingPlanItems() {
     var compound = buildCompound("goal", "cap-a", "cap-b");
     plan.registerDefinition(compound);
-    plan.addPlanItem(createPlanItem("goal-step-0", "cap-a"));
-    plan.addPlanItem(createPlanItem("goal-step-1", "cap-b"));
+    var itemA = createPlanItem("goal-step-0", "cap-a");
+    var itemB = createPlanItem("goal-step-1", "cap-b");
+    plan.addPlanItem(itemA);
+    plan.addPlanItem(itemB);
 
     var newCompound = buildCompound("goal", "cap-d");
-    plan.replaceCompound("goal", newCompound, 1);
+    var displaced = plan.replaceCompound("goal", newCompound, 1);
 
-    assertTrue(plan.findPlanItemByBindingName("cap-a").isPresent());
-    assertEquals(TaskStatus.OBSOLETE, plan.findPlanItemByBindingName("cap-a").get().getStatus());
-    assertTrue(plan.findPlanItemByBindingName("cap-b").isPresent());
-    assertEquals(TaskStatus.OBSOLETE, plan.findPlanItemByBindingName("cap-b").get().getStatus());
+    assertEquals(2, displaced.size());
+    assertTrue(displaced.contains(itemA));
+    assertTrue(displaced.contains(itemB));
+    assertEquals(TaskStatus.PENDING, itemA.getStatus());
+    assertEquals(TaskStatus.PENDING, itemB.getStatus());
   }
 
   @Test
-  void replaceCompoundPreservesCompletedPlanItems() {
+  void replaceCompoundExcludesCompletedFromDisplaced() {
     var compound = buildCompound("goal", "cap-a", "cap-b");
     plan.registerDefinition(compound);
     var itemA = createPlanItem("goal-step-0", "cap-a");
     itemA.tryMarkRunning();
     itemA.markCompleted();
     plan.addPlanItem(itemA);
-    plan.addPlanItem(createPlanItem("goal-step-1", "cap-b"));
+    var itemB = createPlanItem("goal-step-1", "cap-b");
+    plan.addPlanItem(itemB);
 
     var newCompound = buildCompound("goal", "cap-d");
-    plan.replaceCompound("goal", newCompound, 1);
+    var displaced = plan.replaceCompound("goal", newCompound, 1);
 
-    assertTrue(plan.findPlanItemByBindingName("cap-a").isPresent());
-    assertEquals(TaskStatus.COMPLETED, plan.findPlanItemByBindingName("cap-a").get().getStatus());
+    assertFalse(displaced.contains(itemA));
+    assertTrue(displaced.contains(itemB));
+    assertEquals(TaskStatus.COMPLETED, itemA.getStatus());
   }
 
   @Test

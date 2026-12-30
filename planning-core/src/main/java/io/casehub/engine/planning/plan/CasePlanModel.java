@@ -159,7 +159,7 @@ public interface CasePlanModel {
     return java.util.List.of();
   }
 
-  default void replaceCompound(
+  default java.util.List<PlanItem> replaceCompound(
       String compoundId, PlanItemDefinition.Compound newCompound, int newGeneration) {
     throw new UnsupportedOperationException("replaceCompound not supported");
   }

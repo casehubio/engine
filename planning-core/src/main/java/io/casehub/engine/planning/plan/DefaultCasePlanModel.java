@@ -17,6 +17,7 @@ package io.casehub.engine.planning.plan;
 
 import io.casehub.api.model.SubCase;
 import io.casehub.api.model.coordination.TaskStatus;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -453,7 +454,7 @@ public class DefaultCasePlanModel implements CasePlanModel {
   }
 
   @Override
-  public void replaceCompound(
+  public List<PlanItem> replaceCompound(
       String compoundId, PlanItemDefinition.Compound newCompound, int newGeneration) {
     planLock.writeLock().lock();
     try {
@@ -471,11 +472,12 @@ public class DefaultCasePlanModel implements CasePlanModel {
       // 2. Recursively remove old children's definitions
       removeChildDefinitionsRecursively(compoundId);
 
-      // 3. Obsolete all non-terminal PlanItems for displaced scoped bindings
+      // 3. Collect non-terminal PlanItems for displaced scoped bindings
+      var displaced = new ArrayList<PlanItem>();
       for (String bindingName : oldCompound.scopedBindings().keySet()) {
         PlanItem item = latestByBinding.get(bindingName);
         if (item != null && !item.getStatus().isTerminal()) {
-          item.markObsolete();
+          displaced.add(item);
         }
         parentIndex.remove(bindingName);
       }
@@ -501,8 +503,9 @@ public class DefaultCasePlanModel implements CasePlanModel {
       persistCompound(newCompound, newGeneration);
 
       LOG.debugf(
-          "Compound '%s' replaced with %d children (generation %d)",
-          compoundId, newCompound.children().size(), newGeneration);
+          "Compound '%s' replaced with %d children (generation %d), %d displaced items",
+          compoundId, newCompound.children().size(), newGeneration, displaced.size());
+      return List.copyOf(displaced);
     } finally {
       planLock.writeLock().unlock();
     }

@@ -63,7 +63,7 @@ class ReplaceCompoundAtomicityTest {
   }
 
   @Test
-  void replaceCompound_obsoletesDisplacedItems() {
+  void replaceCompound_returnsDisplacedItems() {
     var original = compound("goal", "binding-a", "binding-b");
     plan.registerDefinition(original);
     plan.tryDefinitionTransition("goal", TaskStatus.PENDING, TaskStatus.RUNNING);
@@ -78,14 +78,17 @@ class ReplaceCompoundAtomicityTest {
     running.markRunning();
 
     var replacement = compound("goal", "binding-c");
-    plan.replaceCompound("goal", replacement, 1);
+    var displaced = plan.replaceCompound("goal", replacement, 1);
 
+    assertThat(displaced)
+        .as("Displaced non-terminal items must be returned for caller to transition")
+        .containsExactlyInAnyOrder(delegated, running);
     assertThat(delegated.getStatus())
-        .as("Displaced DELEGATED items must be transitioned to OBSOLETE")
-        .isEqualTo(TaskStatus.OBSOLETE);
+        .as("Displaced items are not auto-transitioned — caller must do it")
+        .isEqualTo(TaskStatus.DELEGATED);
     assertThat(running.getStatus())
-        .as("Displaced RUNNING items must be transitioned to OBSOLETE")
-        .isEqualTo(TaskStatus.OBSOLETE);
+        .as("Displaced items are not auto-transitioned — caller must do it")
+        .isEqualTo(TaskStatus.RUNNING);
   }
 
   @Test
@@ -115,7 +118,7 @@ class ReplaceCompoundAtomicityTest {
   }
 
   @Test
-  void replaceCompound_preservesCompletedItems() {
+  void replaceCompound_excludesTerminalItemsFromDisplaced() {
     var original = compound("goal", "binding-a", "binding-b");
     plan.registerDefinition(original);
     plan.tryDefinitionTransition("goal", TaskStatus.PENDING, TaskStatus.RUNNING);
@@ -129,8 +132,11 @@ class ReplaceCompoundAtomicityTest {
     plan.addPlanItem(pending);
 
     var replacement = compound("goal", "binding-c");
-    plan.replaceCompound("goal", replacement, 1);
+    var displaced = plan.replaceCompound("goal", replacement, 1);
 
+    assertThat(displaced)
+        .as("Terminal items must not be in the displaced list")
+        .containsExactly(pending);
     assertThat(completed.getStatus())
         .as("Already COMPLETED items must not be changed")
         .isEqualTo(TaskStatus.COMPLETED);

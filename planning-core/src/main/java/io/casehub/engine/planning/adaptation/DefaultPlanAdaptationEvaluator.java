@@ -381,7 +381,11 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
 
     int newGeneration = currentGeneration + 1;
     var newCompound = compoundBuilder.build();
-    plan.replaceCompound(compoundId, newCompound, newGeneration);
+    var displacedItems = plan.replaceCompound(compoundId, newCompound, newGeneration);
+    for (var displaced : displacedItems) {
+      displaced.markObsolete();
+      planModelStore.updateStatus(displaced.id(), TaskStatus.OBSOLETE, tenancyId);
+    }
 
     for (int i = 0; i < revisedPlan.steps().size(); i++) {
       var step = revisedPlan.steps().get(i);
