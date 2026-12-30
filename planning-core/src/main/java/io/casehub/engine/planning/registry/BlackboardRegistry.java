@@ -207,6 +207,25 @@ public class BlackboardRegistry implements io.casehub.engine.common.spi.Resettab
         if (state.configured()) {
           entry.configured.set(true);
         }
+
+        if (definition != null && definition.getCompounds() != null && state.configured()) {
+          java.util.Set<String> restoredCompoundIds =
+              compoundRecords.stream()
+                  .map(cr -> cr.compoundId())
+                  .collect(java.util.stream.Collectors.toSet());
+          for (io.casehub.api.model.CompoundDeclaration cd : definition.getCompounds()) {
+            String deterministicId =
+                java.util
+                    .UUID
+                    .nameUUIDFromBytes(cd.name().getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .toString();
+            if (!restoredCompoundIds.contains(deterministicId)) {
+              if (entry.planModel instanceof DefaultCasePlanModel dcpmRestore) {
+                dcpmRestore.restoreDefinition(cd);
+              }
+            }
+          }
+        }
       }
     }
 
