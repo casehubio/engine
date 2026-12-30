@@ -63,6 +63,45 @@ public sealed interface PlanItemDefinition
       return new Builder(name);
     }
 
+    public static Compound fromDeclaration(io.casehub.api.model.CompoundDeclaration cd) {
+      return new Compound(
+          java.util
+              .UUID
+              .nameUUIDFromBytes(cd.name().getBytes(java.nio.charset.StandardCharsets.UTF_8))
+              .toString(),
+          cd.name(),
+          java.util.List.of(),
+          cd.planningStrategy(),
+          parseCompletionSemanticsFromDsl(cd.completionSemantics()),
+          parseDispatchModeFromDsl(cd.dispatchMode()),
+          cd.entryCondition(),
+          cd.exitCondition(),
+          cd.repeatable(),
+          cd.scopedBindings());
+    }
+
+    private static CompletionSemantics parseCompletionSemanticsFromDsl(String value) {
+      if (value == null || value.equalsIgnoreCase("all")) {
+        return CompletionSemantics.all();
+      }
+      if (value.equalsIgnoreCase("firstWins")) {
+        return CompletionSemantics.firstWins();
+      }
+      try {
+        int m = Integer.parseInt(value);
+        return CompletionSemantics.mOfN(m);
+      } catch (NumberFormatException e) {
+        throw new IllegalArgumentException("Unrecognized completionSemantics: '" + value + "'");
+      }
+    }
+
+    private static DispatchMode parseDispatchModeFromDsl(String value) {
+      if (value == null) {
+        return DispatchMode.CHOREOGRAPHED;
+      }
+      return DispatchMode.valueOf(value.toUpperCase());
+    }
+
     public static final class Builder {
       private String id = java.util.UUID.randomUUID().toString();
       private final String name;
