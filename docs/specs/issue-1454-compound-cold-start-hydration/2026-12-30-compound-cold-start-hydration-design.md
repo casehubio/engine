@@ -102,7 +102,9 @@ Match non-adapted compounds by `compoundId`, not by name. Adaptation mutates the
 3. **Unit test:** State inference rule — compound with active binding PlanItems transitions to RUNNING
 4. **Integration test:** Cold start with `configured=true` and non-adapted compounds — verify they appear in `getAllCompounds()` with entry/exit conditions and scoped bindings
 5. **Integration test:** Cold start with mix of adapted and non-adapted compounds — verify adapted state is preserved, non-adapted are restored from definition
-6. **Regression test:** First-ever case creation still works via configurer path (no behavioral change)
+6. **Unit test:** Deterministic ID stability — same name produces same UUID across calls; different names produce different UUIDs
+7. **Unit test:** Compound with no scoped bindings — state inference rule iterates empty set, compound stays PENDING (correct: no evidence of activation)
+8. **Regression test:** First-ever case creation still works via configurer path (no behavioral change)
 
 ## References
 
