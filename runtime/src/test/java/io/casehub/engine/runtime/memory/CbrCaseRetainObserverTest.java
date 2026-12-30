@@ -46,14 +46,12 @@ import io.casehub.neocortex.memory.cbr.CbrRecord;
 import io.casehub.neocortex.memory.cbr.CbrRecordSchema;
 import io.casehub.neocortex.memory.cbr.CbrRecordStore;
 import io.casehub.neocortex.memory.cbr.FeatureValue;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
-import io.smallrye.mutiny.Multi;
 import jakarta.enterprise.inject.Instance;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -412,20 +410,11 @@ class CbrCaseRetainObserverTest {
 
   @Test
   void resolution_step_parameters_contain_modelId_for_agent_worker() {
-    AgentProvider stubProvider =
-        new AgentProvider() {
+    ChatModel stubProvider =
+        new ChatModel() {
           @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-            return Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta("{}"),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
+          public ChatResponse chat(ChatRequest request) {
+            return ChatResponse.builder().aiMessage(AiMessage.from("{}")).build();
           }
         };
     WorkerAgentInvoker invoker =

@@ -34,13 +34,14 @@ import io.casehub.eidos.api.AgentDescriptor;
 import io.casehub.eidos.api.AgentRegistry;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.platform.api.identity.TenancyConstants;
 import io.casehub.worker.api.Capability;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
-import io.smallrye.mutiny.Multi;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +54,7 @@ import org.mockito.Mockito;
 @QuarkusTest
 public class AgentTaskDispatchPipelineTest {
 
-  @InjectMock AgentProvider agentProvider;
+  @InjectMock ChatModel chatModel;
 
   @Inject AgentRegistry agentRegistry;
 

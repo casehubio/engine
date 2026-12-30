@@ -26,12 +26,10 @@ import io.casehub.eidos.api.AgentGoal;
 import io.casehub.eidos.api.GoalOutcomeCounts;
 import io.casehub.eidos.api.GoalPriority;
 import io.casehub.eidos.api.Visibility;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
-import io.smallrye.mutiny.Multi;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -171,21 +169,12 @@ class LlmGoalRevisionStrategyTest {
 
     AtomicReference<AgentSessionConfig> capturedConfig = new AtomicReference<>();
 
-    AgentProvider provider =
-        new AgentProvider() {
+    ChatModel provider =
+        new ChatModel() {
           @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
+          public ChatResponse chat(ChatRequest request) {
             capturedConfig.set(config);
-            return Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta(jsonResponse),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
+            return ChatResponse.builder().aiMessage(AiMessage.from(jsonResponse)).build();
           }
         };
     LlmGoalRevisionStrategy strategy = new LlmGoalRevisionStrategy(Optional.of(provider));
@@ -224,20 +213,11 @@ class LlmGoalRevisionStrategyTest {
 
   @SuppressWarnings("unchecked")
   private LlmGoalRevisionStrategy strategyWithResponse(String response) {
-    AgentProvider provider =
-        new AgentProvider() {
+    ChatModel provider =
+        new ChatModel() {
           @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-            return Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta(response),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
+          public ChatResponse chat(ChatRequest request) {
+            return ChatResponse.builder().aiMessage(AiMessage.from(response)).build();
           }
         };
     return new LlmGoalRevisionStrategy(Optional.of(provider));

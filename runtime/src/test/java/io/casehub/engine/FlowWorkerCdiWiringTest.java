@@ -25,7 +25,10 @@ import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.converter.CaseDefinitionYamlMapper;
 import io.casehub.api.spi.WorkerFunctionProviderRegistry;
 import io.casehub.engine.flow.FlowWorkerFunction;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.worker.api.Worker;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -47,7 +50,7 @@ public class FlowWorkerCdiWiringTest {
 
   @Inject WorkerFunctionProviderRegistry workerFunctionProviderRegistry;
 
-  @Inject AgentProvider agentProvider;
+  @Inject ChatModel chatModel;
 
   @Test
   void yamlDoBlockWorker_producesFlowWorkerFunction() throws Exception {
@@ -60,7 +63,7 @@ public class FlowWorkerCdiWiringTest {
               yamlMapper,
               expressionEngineRegistry,
               workerFunctionProviderRegistry,
-              agentProvider);
+              chatModel);
 
       Worker worker =
           definition.getWorkers().stream()

@@ -15,6 +15,10 @@
  */
 package io.casehub.engine.planning.adaptation;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.casehub.api.model.coordination.TaskStatus;
@@ -32,25 +36,15 @@ class ForwardReplanRevisionTest {
   void includesConstraintTextInRevisionPrompt() {
     var capturedPrompt = new java.util.concurrent.atomic.AtomicReference<String>();
 
-    io.casehub.platform.agent.AgentProvider provider =
-        new io.casehub.platform.agent.AgentProvider() {
+    ChatModel provider =
+        new ChatModel() {
           @Override
           public io.smallrye.mutiny.Multi<io.casehub.platform.agent.AgentEvent> invoke(
               io.casehub.platform.agent.AgentSessionConfig config) {
             capturedPrompt.set(config.userPrompt());
             String responseJson =
                 "{\"steps\": [{\"id\": \"s1\", \"description\": \"step\", \"capabilityName\": \"analysis\"}]}";
-            return io.smallrye.mutiny.Multi.createFrom()
-                .items(
-                    new io.casehub.platform.agent.AgentEvent.TextDelta(responseJson),
-                    new io.casehub.platform.agent.AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public io.casehub.platform.agent.AgentSession openSession(
-              io.casehub.platform.agent.AgentSessionInit init) {
-            throw new UnsupportedOperationException();
+            return ChatResponse.builder().aiMessage(AiMessage.from(responseJson)).build();
           }
         };
 
@@ -105,25 +99,15 @@ class ForwardReplanRevisionTest {
   void includesCritiqueInPromptOnStepFailed() {
     var capturedPrompt = new java.util.concurrent.atomic.AtomicReference<String>();
 
-    io.casehub.platform.agent.AgentProvider provider =
-        new io.casehub.platform.agent.AgentProvider() {
+    ChatModel provider =
+        new ChatModel() {
           @Override
           public io.smallrye.mutiny.Multi<io.casehub.platform.agent.AgentEvent> invoke(
               io.casehub.platform.agent.AgentSessionConfig config) {
             capturedPrompt.set(config.userPrompt());
             String responseJson =
                 "{\"steps\": [{\"id\": \"s1\", \"description\": \"retry\", \"capabilityName\": \"analysis\"}]}";
-            return io.smallrye.mutiny.Multi.createFrom()
-                .items(
-                    new io.casehub.platform.agent.AgentEvent.TextDelta(responseJson),
-                    new io.casehub.platform.agent.AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public io.casehub.platform.agent.AgentSession openSession(
-              io.casehub.platform.agent.AgentSessionInit init) {
-            throw new UnsupportedOperationException();
+            return ChatResponse.builder().aiMessage(AiMessage.from(responseJson)).build();
           }
         };
 
@@ -177,25 +161,15 @@ class ForwardReplanRevisionTest {
   void noCritiqueBlockWhenStepCompleted() {
     var capturedPrompt = new java.util.concurrent.atomic.AtomicReference<String>();
 
-    io.casehub.platform.agent.AgentProvider provider =
-        new io.casehub.platform.agent.AgentProvider() {
+    ChatModel provider =
+        new ChatModel() {
           @Override
           public io.smallrye.mutiny.Multi<io.casehub.platform.agent.AgentEvent> invoke(
               io.casehub.platform.agent.AgentSessionConfig config) {
             capturedPrompt.set(config.userPrompt());
             String responseJson =
                 "{\"steps\": [{\"id\": \"s1\", \"description\": \"next\", \"capabilityName\": \"analysis\"}]}";
-            return io.smallrye.mutiny.Multi.createFrom()
-                .items(
-                    new io.casehub.platform.agent.AgentEvent.TextDelta(responseJson),
-                    new io.casehub.platform.agent.AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public io.casehub.platform.agent.AgentSession openSession(
-              io.casehub.platform.agent.AgentSessionInit init) {
-            throw new UnsupportedOperationException();
+            return ChatResponse.builder().aiMessage(AiMessage.from(responseJson)).build();
           }
         };
 

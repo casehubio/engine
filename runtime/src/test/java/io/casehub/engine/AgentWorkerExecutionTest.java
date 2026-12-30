@@ -32,15 +32,13 @@ import io.casehub.api.model.StandardGoalKind;
 import io.casehub.api.model.ai.WorkerAgentInvoker;
 import io.casehub.api.model.evaluator.JQExpressionEvaluator;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
 import io.quarkus.test.junit.QuarkusTest;
-import io.smallrye.mutiny.Multi;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
@@ -92,20 +90,11 @@ public class AgentWorkerExecutionTest {
 
     private static CaseDefinition createDefinition() {
       // Stub AgentProvider that returns fixed sentiment
-      AgentProvider stubProvider =
-          new AgentProvider() {
+      ChatModel stubProvider =
+          new ChatModel() {
             @Override
-            public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-              return Multi.createFrom()
-                  .items(
-                      new AgentEvent.TextDelta("{\"sentiment\": \"POSITIVE\"}"),
-                      new AgentEvent.InvocationComplete(
-                          0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-            }
-
-            @Override
-            public AgentSession openSession(AgentSessionInit init) {
-              throw new UnsupportedOperationException();
+            public ChatResponse chat(ChatRequest request) {
+              return ChatResponse.builder().aiMessage(AiMessage.from("{\"sentiment\": \"POSITIVE\"}")).build();
             }
           };
 

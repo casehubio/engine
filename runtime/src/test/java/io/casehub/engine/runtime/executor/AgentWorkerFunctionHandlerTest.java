@@ -23,18 +23,16 @@ import io.casehub.api.model.ai.WorkerAgentInvoker;
 import io.casehub.engine.common.internal.executor.ExecutionMetadata;
 import io.casehub.engine.common.internal.executor.HandlerResult;
 import io.casehub.engine.common.internal.executor.WorkerFunctionHandler;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.platform.api.governance.ExecutionPolicy;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
 import io.casehub.worker.api.WorkerFunction;
 import io.casehub.worker.api.WorkerOutcome;
 import io.casehub.worker.api.WorkerResult;
-import io.smallrye.mutiny.Multi;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
@@ -134,30 +132,20 @@ class AgentWorkerFunctionHandlerTest {
 
   @Test
   void timeout_produces_expired_outcome() {
-    AgentProvider slowProvider =
-        new AgentProvider() {
+    ChatModel slowModel = new ChatModel() {
           @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
+          public ChatResponse chat(ChatRequest request) {
             try {
               Thread.sleep(5000);
             } catch (InterruptedException e) {
               Thread.currentThread().interrupt();
             }
-            return Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta("{\"result\": \"late\"}"),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
+            return ChatResponse.builder().aiMessage(AiMessage.from("{\"result\": \"late\"}")).build();
           }
         };
     WorkerAgentInvoker slowInvoker =
         new WorkerAgentInvoker(
-            slowProvider,
+            slowModel,
             "Slow agent",
             null,
             UnaryOperator.identity(),
@@ -232,14 +220,14 @@ class AgentWorkerFunctionHandlerTest {
                 "h2",
                 false);
 
-    AgentProvider agentProvider = stubAgentProvider("{\"result\": \"resolved\"}");
+    ChatModel chatModel = stubChatModel("{\"result\": \"resolved\"}");
 
     var deferredHandler =
         new AgentWorkerFunctionHandler(
             Executors.newVirtualThreadPerTaskExecutor(),
             registry,
             renderer,
-            agentProvider,
+            chatModel,
             null,
             null,
             null,
@@ -294,14 +282,14 @@ class AgentWorkerFunctionHandlerTest {
         (desc, ctx) ->
             new io.casehub.eidos.api.SystemPromptRenderer.RenderedPrompt(
                 "", io.casehub.eidos.api.SystemPromptRenderer.RenderFormat.MARKDOWN, "", "", false);
-    AgentProvider agentProvider = stubAgentProvider("{}");
+    ChatModel chatModel = stubChatModel("{}");
 
     var deferredHandler =
         new AgentWorkerFunctionHandler(
             Executors.newVirtualThreadPerTaskExecutor(),
             registry,
             renderer,
-            agentProvider,
+            chatModel,
             null,
             null,
             null,
@@ -359,14 +347,14 @@ class AgentWorkerFunctionHandlerTest {
             new io.casehub.eidos.api.AgentSelection.Selected(
                 candidates.get(0).descriptor(), null, 0.9, 0.9, "trust");
 
-    AgentProvider agentProvider = stubAgentProvider("{\"risk\": \"low\"}");
+    ChatModel chatModel = stubChatModel("{\"risk\": \"low\"}");
 
     var capHandler =
         new AgentWorkerFunctionHandler(
             Executors.newVirtualThreadPerTaskExecutor(),
             registry,
             renderer,
-            agentProvider,
+            chatModel,
             selector,
             null,
             null,
@@ -414,7 +402,7 @@ class AgentWorkerFunctionHandlerTest {
             Executors.newVirtualThreadPerTaskExecutor(),
             registry,
             renderer,
-            stubAgentProvider("{}"),
+            stubChatModel("{}"),
             selector,
             null,
             null,
@@ -465,7 +453,7 @@ class AgentWorkerFunctionHandlerTest {
             Executors.newVirtualThreadPerTaskExecutor(),
             registry,
             renderer,
-            stubAgentProvider("{}"),
+            stubChatModel("{}"),
             selector,
             null,
             null,
@@ -521,21 +509,13 @@ class AgentWorkerFunctionHandlerTest {
     };
   }
 
-  private AgentProvider stubAgentProvider(String jsonResponse) {
-    return new AgentProvider() {
+  private ChatModel stubChatModel(String jsonResponse) {
+    return new ChatModel() {
       @Override
-      public io.smallrye.mutiny.Multi<AgentEvent> invoke(AgentSessionConfig config) {
-        return io.smallrye.mutiny.Multi.createFrom()
-            .items(
-                new AgentEvent.TextDelta(jsonResponse),
-                new AgentEvent.InvocationComplete(
-                    0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-      }
-
-      @Override
-      public io.casehub.platform.agent.AgentSession openSession(
-          io.casehub.platform.agent.AgentSessionInit init) {
-        throw new UnsupportedOperationException();
+      public ChatResponse chat(ChatRequest request) {
+        return ChatResponse.builder()
+            .aiMessage(AiMessage.from(jsonResponse))
+            .build();
       }
     };
   }
@@ -692,7 +672,7 @@ class AgentWorkerFunctionHandlerTest {
             new io.casehub.eidos.api.AgentSelection.Selected(
                 candidates.get(0).descriptor(), null, 1.0, 1.0, "ok");
 
-    AgentProvider capturingProvider = stubAgentProvider("{\"transformed\": true}");
+    ChatModel capturingProvider = stubChatModel("{\"transformed\": true}");
 
     io.casehub.platform.api.expression.ExpressionEvaluator inputEval =
         new io.casehub.platform.api.expression.ExpressionEvaluator() {
@@ -828,21 +808,12 @@ class AgentWorkerFunctionHandlerTest {
                 candidates.get(0).descriptor(), null, 1.0, 1.0, "ok");
 
     var capturedConfig = new java.util.concurrent.atomic.AtomicReference<AgentSessionConfig>();
-    AgentProvider capturingProvider =
-        new AgentProvider() {
+    ChatModel capturingProvider =
+        new ChatModel() {
           @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
+          public ChatResponse chat(ChatRequest request) {
             capturedConfig.set(config);
-            return Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta("{\"result\": \"ok\"}"),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
+            return ChatResponse.builder().aiMessage(AiMessage.from("{\"result\": \"ok\"}")).build();
           }
         };
 
@@ -911,21 +882,12 @@ class AgentWorkerFunctionHandlerTest {
                 candidates.get(0).descriptor(), null, 1.0, 1.0, "ok");
 
     var capturedConfig = new java.util.concurrent.atomic.AtomicReference<AgentSessionConfig>();
-    AgentProvider capturingProvider =
-        new AgentProvider() {
+    ChatModel capturingProvider =
+        new ChatModel() {
           @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
+          public ChatResponse chat(ChatRequest request) {
             capturedConfig.set(config);
-            return Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta("{\"result\": \"ok\"}"),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
+            return ChatResponse.builder().aiMessage(AiMessage.from("{\"result\": \"ok\"}")).build();
           }
         };
 
@@ -967,24 +929,9 @@ class AgentWorkerFunctionHandlerTest {
   }
 
   private WorkerAgentInvoker stubInvoker(String jsonResponse) {
-    AgentProvider provider =
-        new AgentProvider() {
-          @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-            return Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta(jsonResponse),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
-          }
-        };
+    ChatModel chatModel = stubChatModel(jsonResponse);
     return new WorkerAgentInvoker(
-        provider,
+        chatModel,
         "Test agent",
         null,
         UnaryOperator.identity(),

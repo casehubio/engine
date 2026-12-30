@@ -22,13 +22,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.api.model.ai.AgentException;
 import io.casehub.engine.plan.TaskNode;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.worker.api.Capability;
-import io.smallrye.mutiny.Multi;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -101,21 +99,16 @@ class LlmDecompositionStrategyTest {
   void includesConstraintsInPromptWhenPresent() {
     var capturedPrompt = new java.util.concurrent.atomic.AtomicReference<String>();
 
-    AgentProvider capturingProvider =
-        new AgentProvider() {
+    ChatModel capturingProvider =
+        new ChatModel() {
           @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
+          public ChatResponse chat(ChatRequest request) {
             capturedPrompt.set(config.userPrompt());
             return Multi.createFrom()
                 .items(
                     new AgentEvent.TextDelta(sequentialResponse()),
                     new AgentEvent.InvocationComplete(
                         0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
           }
         };
 
@@ -346,20 +339,11 @@ class LlmDecompositionStrategyTest {
         + "]}";
   }
 
-  private static AgentProvider stubProvider(String cannedResponse) {
-    return new AgentProvider() {
+  private static ChatModel stubProvider(String cannedResponse) {
+    return new ChatModel() {
       @Override
-      public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-        return Multi.createFrom()
-            .items(
-                new AgentEvent.TextDelta(cannedResponse),
-                new AgentEvent.InvocationComplete(
-                    0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-      }
-
-      @Override
-      public AgentSession openSession(AgentSessionInit init) {
-        throw new UnsupportedOperationException();
+      public ChatResponse chat(ChatRequest request) {
+        return ChatResponse.builder().aiMessage(AiMessage.from(cannedResponse)).build();
       }
     };
   }
@@ -368,22 +352,13 @@ class LlmDecompositionStrategyTest {
     return new LlmDecompositionStrategy(Optional.of(stubProvider(cannedResponse)));
   }
 
-  private static AgentProvider capturingProvider(
+  private static ChatModel capturingProvider(
       String cannedResponse, java.util.concurrent.atomic.AtomicReference<String> capturedPrompt) {
-    return new AgentProvider() {
+    return new ChatModel() {
       @Override
-      public Multi<AgentEvent> invoke(AgentSessionConfig config) {
+      public ChatResponse chat(ChatRequest request) {
         capturedPrompt.set(config.userPrompt());
-        return Multi.createFrom()
-            .items(
-                new AgentEvent.TextDelta(cannedResponse),
-                new AgentEvent.InvocationComplete(
-                    0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
-      }
-
-      @Override
-      public AgentSession openSession(AgentSessionInit init) {
-        throw new UnsupportedOperationException();
+        return ChatResponse.builder().aiMessage(AiMessage.from(cannedResponse)).build();
       }
     };
   }

@@ -40,13 +40,14 @@ import io.casehub.eidos.api.AgentSelector;
 import io.casehub.eidos.api.SelectionContext;
 import io.casehub.eidos.api.SystemPromptRenderer;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
-import io.smallrye.mutiny.Multi;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
@@ -76,7 +77,7 @@ public class SlotAgentWorkerCdiWiringTest {
 
   @Inject TestSlotAgentRegistry agentRegistry;
 
-  @InjectMock AgentProvider agentProvider;
+  @InjectMock ChatModel chatModel;
 
   @Inject SlotTestCaseHub caseHub;
   @Inject CaseInstanceCache caseInstanceCache;
