@@ -28,6 +28,14 @@ public sealed interface CompletionSemantics
 
   record FirstWins() implements CompletionSemantics {}
 
+  default String toDbString() {
+    return switch (this) {
+      case All a -> "ALL";
+      case FirstWins fw -> "FIRST_WINS";
+      case MOfN mOfN -> "M_OF_N:" + mOfN.m();
+    };
+  }
+
   static CompletionSemantics all() {
     return new All();
   }

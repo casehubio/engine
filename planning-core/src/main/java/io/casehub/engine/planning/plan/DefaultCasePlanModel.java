@@ -662,7 +662,7 @@ public class DefaultCasePlanModel implements CasePlanModel {
               state != null ? state.getStatus() : TaskStatus.PENDING,
               generation,
               parentIndex.get(compound.id()),
-              compound.completion() != null ? compound.completion().toString() : null,
+              compound.completion() != null ? compound.completion().toDbString() : null,
               compound.dispatchMode() != null ? compound.dispatchMode().name() : null,
               compound.planningStrategy(),
               compound.repeatable(),
