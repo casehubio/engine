@@ -18,40 +18,25 @@ package io.casehub.api.model.converter;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.casehub.platform.agent.AgentEvent;
-import io.casehub.platform.agent.AgentProvider;
-import io.casehub.platform.agent.AgentSession;
-import io.casehub.platform.agent.AgentSessionConfig;
-import io.casehub.platform.agent.AgentSessionInit;
-import io.smallrye.mutiny.Multi;
+import dev.langchain4j.model.chat.ChatModel;
+import io.casehub.api.model.ai.StubChatModel;
 import org.junit.jupiter.api.Test;
 
 class AgentConverterTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  private static final AgentProvider MOCK_PROVIDER =
-      new AgentProvider() {
-        @Override
-        public Multi<AgentEvent> invoke(AgentSessionConfig c) {
-          return Multi.createFrom().empty();
-        }
-
-        @Override
-        public AgentSession openSession(AgentSessionInit i) {
-          throw new UnsupportedOperationException();
-        }
-      };
+  private static final ChatModel MOCK_MODEL = new StubChatModel("{}");
 
   @Test
   void toWorkerInvoker_nullInput_returnsNull() {
-    var result = AgentConverter.toWorkerInvoker(null, MOCK_PROVIDER);
+    var result = AgentConverter.toWorkerInvoker(null, MOCK_MODEL);
     assertThat(result).isNull();
   }
 
   @Test
   void toWorkerInvoker_nullJsonNode_returnsNull() throws Exception {
-    var result = AgentConverter.toWorkerInvoker(JSON.readTree("null"), MOCK_PROVIDER);
+    var result = AgentConverter.toWorkerInvoker(JSON.readTree("null"), MOCK_MODEL);
     assertThat(result).isNull();
   }
 
@@ -65,7 +50,7 @@ class AgentConverterTest {
     agentNode.put("outputProjection", ".result");
     agentNode.put("userMessageTemplate", "Process: {{input}}");
 
-    var invoker = AgentConverter.toWorkerInvoker(agentNode, MOCK_PROVIDER);
+    var invoker = AgentConverter.toWorkerInvoker(agentNode, MOCK_MODEL);
     assertThat(invoker).isNotNull();
     assertThat(invoker.model()).isEqualTo("claude-3-5-sonnet");
   }
@@ -77,7 +62,7 @@ class AgentConverterTest {
     agentNode.put("model", "anthropic");
     agentNode.put("modelName", "claude-3-haiku");
 
-    var invoker = AgentConverter.toWorkerInvoker(agentNode, MOCK_PROVIDER);
+    var invoker = AgentConverter.toWorkerInvoker(agentNode, MOCK_MODEL);
     assertThat(invoker).isNotNull();
     assertThat(invoker.model()).isEqualTo("claude-3-haiku");
   }
@@ -88,7 +73,7 @@ class AgentConverterTest {
     agentNode.put("systemPrompt", "test");
     agentNode.put("model", "gpt-4o-mini");
 
-    var invoker = AgentConverter.toWorkerInvoker(agentNode, MOCK_PROVIDER);
+    var invoker = AgentConverter.toWorkerInvoker(agentNode, MOCK_MODEL);
     assertThat(invoker).isNotNull();
     assertThat(invoker.model()).isEqualTo("gpt-4o-mini");
   }
