@@ -24,13 +24,13 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.eidos.api.AgentDescriptor;
 import io.casehub.eidos.api.AgentPromptContext;
 import io.casehub.eidos.api.AgentRegistry;
 import io.casehub.eidos.api.SystemPromptRenderer;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
-import dev.langchain4j.model.chat.ChatModel;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;

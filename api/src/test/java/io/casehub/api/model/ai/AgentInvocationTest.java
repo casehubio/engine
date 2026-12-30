@@ -16,9 +16,9 @@
 package io.casehub.api.model.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.Test;
 
 class AgentInvocationTest {
@@ -41,8 +41,6 @@ class AgentInvocationTest {
   @Test
   void invokeThrowsOnEmptyResponse() {
     var chatModel = new StubChatModel("");
-    assertThrows(
-        AgentException.class,
-        () -> AgentInvocation.invoke(chatModel, "system", "user"));
+    assertThrows(AgentException.class, () -> AgentInvocation.invoke(chatModel, "system", "user"));
   }
 }

@@ -55,9 +55,10 @@ public class FlowWorkerFunctionProvider implements WorkerFunctionProvider {
       copyIfPresent(rawWorkerNode, workflowFields, "timeout");
 
       if (!workflowFields.has("document")) {
-        String name = rawWorkerNode.has("_workerName")
-            ? rawWorkerNode.get("_workerName").asText()
-            : "generated";
+        String name =
+            rawWorkerNode.has("_workerName")
+                ? rawWorkerNode.get("_workerName").asText()
+                : "generated";
         workflowFields
             .putObject("document")
             .put("dsl", "1.0.0")
