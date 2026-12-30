@@ -30,7 +30,7 @@ import io.casehub.eidos.api.AgentRegistry;
 import io.casehub.eidos.api.SystemPromptRenderer;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
-import io.casehub.platform.agent.AgentProvider;
+import dev.langchain4j.model.chat.ChatModel;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,7 +49,7 @@ class CasehubAgentDispatchTest {
   CasehubAgentDispatch dispatch;
   AgentRegistry agentRegistry;
   SystemPromptRenderer systemPromptRenderer;
-  AgentProvider agentProvider;
+  ChatModel chatModel;
   FlowExecutionRegistry flowExecutionRegistry;
   CaseInstanceCache caseInstanceCache;
   CallableDispatchRegistry callableDispatchRegistry;
@@ -58,7 +58,7 @@ class CasehubAgentDispatchTest {
   void setUp() {
     agentRegistry = mock(AgentRegistry.class);
     systemPromptRenderer = mock(SystemPromptRenderer.class);
-    agentProvider = mock(AgentProvider.class);
+    chatModel = mock(ChatModel.class);
     flowExecutionRegistry = mock(FlowExecutionRegistry.class);
     caseInstanceCache = mock(CaseInstanceCache.class);
     callableDispatchRegistry = new CallableDispatchRegistry();
@@ -67,7 +67,7 @@ class CasehubAgentDispatchTest {
         new CasehubAgentDispatch(
             agentRegistry,
             systemPromptRenderer,
-            agentProvider,
+            chatModel,
             flowExecutionRegistry,
             caseInstanceCache,
             callableDispatchRegistry,
@@ -128,7 +128,7 @@ class CasehubAgentDispatchTest {
         new CasehubAgentDispatch(
             agentRegistry,
             systemPromptRenderer,
-            agentProvider,
+            chatModel,
             flowExecutionRegistry,
             caseInstanceCache,
             callableDispatchRegistry,
