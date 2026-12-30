@@ -252,18 +252,7 @@ class WorkerAgentInvokerTest {
 
   @Test
   void nullCompletionDoesNotThrow() {
-    AgentProvider provider =
-        new AgentProvider() {
-          @Override
-          public Multi<AgentEvent> invoke(AgentSessionConfig config) {
-            return Multi.createFrom().items(new AgentEvent.TextDelta("{\"ok\": true}"));
-          }
-
-          @Override
-          public AgentSession openSession(AgentSessionInit init) {
-            throw new UnsupportedOperationException();
-          }
-        };
+    var chatModel = stubChatModel("{\"ok\": true}");
     var invoker =
         new WorkerAgentInvoker(
             chatModel,
@@ -277,6 +266,5 @@ class WorkerAgentInvokerTest {
 
     WorkerAgentResponse response = invoker.executeDetailed(Map.of("input", "test"));
     assertNotNull(response.result());
-    // completion can be null — no NPE
   }
 }
