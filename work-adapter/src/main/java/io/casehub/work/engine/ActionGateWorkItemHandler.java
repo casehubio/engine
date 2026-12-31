@@ -25,6 +25,7 @@ import io.casehub.work.api.ParentRole;
 import io.casehub.work.api.WorkItemCreateRequest;
 import io.casehub.work.api.spi.WorkItemCreator;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.logging.Logger;
 
@@ -104,17 +105,26 @@ public class ActionGateWorkItemHandler implements ActionGateScheduler {
 
     if (event.gateRequired().quorum() != null) {
       final var q = event.gateRequired().quorum();
+      String strategy = q.assignmentStrategy() != null ? q.assignmentStrategy() : "pool";
+      List<String> explicitAssignees = null;
+      int instanceCount = q.instances();
+
+      if ("per-group".equals(strategy) && groups != null && !groups.isEmpty()) {
+        explicitAssignees = groups.stream().sorted().toList();
+        instanceCount = explicitAssignees.size();
+      }
+
       final var config =
           new MultiInstanceConfig(
-              q.instances(),
+              instanceCount,
               q.required(),
               ParentRole.COORDINATOR,
-              "pool",
+              strategy,
               q.onThresholdReached() != null
                   ? io.casehub.work.api.OnThresholdReached.valueOf(q.onThresholdReached().name())
                   : null,
               q.allowSameAssignee(),
-              null);
+              explicitAssignees);
       workItemCreator.createMultiInstance(request, config);
       LOG.info(
           "Gate multi-instance group created: caseId="

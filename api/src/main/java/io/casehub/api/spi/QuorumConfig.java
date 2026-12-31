@@ -22,7 +22,8 @@ public record QuorumConfig(
     int instances,
     int required,
     @Nullable OnThresholdReached onThresholdReached,
-    boolean allowSameAssignee) {
+    boolean allowSameAssignee,
+    @Nullable String assignmentStrategy) {
 
   public QuorumConfig {
     if (instances < 2) {
@@ -31,6 +32,14 @@ public record QuorumConfig(
     if (required < 1 || required > instances) {
       throw new IllegalArgumentException("required must be 1.." + instances + ", got " + required);
     }
+  }
+
+  public QuorumConfig(
+      int instances,
+      int required,
+      @Nullable OnThresholdReached onThresholdReached,
+      boolean allowSameAssignee) {
+    this(instances, required, onThresholdReached, allowSameAssignee, null);
   }
 
   public static QuorumConfig majority(int candidateCount) {
@@ -43,5 +52,9 @@ public record QuorumConfig(
 
   public static QuorumConfig atLeast(int candidateCount, int required) {
     return new QuorumConfig(candidateCount, required, null, false);
+  }
+
+  public static QuorumConfig perGroup(int groupCount) {
+    return new QuorumConfig(groupCount, groupCount, null, false, "per-group");
   }
 }
