@@ -32,3 +32,4 @@
 | [2026-12-30-mdp01-compound-cold-start-hydration.md](2026-12-30-mdp01-compound-cold-start-hydration.md) | 2026-12-30 | The persistence trap in compound cold-start hydration — why the obvious fix silently corrupts data on second restart |
 | [2026-12-30-mdp02-two-persistence-traps.md](2026-12-30-mdp02-two-persistence-traps.md) | 2026-12-30 | Two pre-existing persistence bugs in compound lifecycle — CompletionSemantics format mismatch and displaced items bypassing PlanModelStore |
 | [2026-12-31-mdp01-two-namespaces-one-pipeline.md](2026-12-31-mdp01-two-namespaces-one-pipeline.md) | 2026-12-31 | Six bugs in the adaptation pipeline's binding/capability namespace translation — GOAP blacklist, buildCause, phantom bindings |
+| [2026-12-31-mdp02-budget-fences-audit-trails.md](2026-12-31-mdp02-budget-fences-audit-trails.md) | 2026-12-31 | Dispatch budget pre-filter to prevent CAS stranding, plus four ActionGate audit trail enrichments for MiFID II compliance |
