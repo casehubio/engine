@@ -19,6 +19,10 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.api.engine.CaseHub;
 import io.casehub.api.model.AgentWorkerFunction;
 import io.casehub.api.model.Binding;
@@ -32,10 +36,6 @@ import io.casehub.api.model.StandardGoalKind;
 import io.casehub.api.model.ai.WorkerAgentInvoker;
 import io.casehub.api.model.evaluator.JQExpressionEvaluator;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
 import io.quarkus.test.junit.QuarkusTest;
@@ -94,7 +94,9 @@ public class AgentWorkerExecutionTest {
           new ChatModel() {
             @Override
             public ChatResponse chat(ChatRequest request) {
-              return ChatResponse.builder().aiMessage(AiMessage.from("{\"sentiment\": \"POSITIVE\"}")).build();
+              return ChatResponse.builder()
+                  .aiMessage(AiMessage.from("{\"sentiment\": \"POSITIVE\"}"))
+                  .build();
             }
           };
 

@@ -18,6 +18,7 @@ package io.casehub.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.engine.CaseHub;
 import io.casehub.api.model.AgentWorkerFunction;
 import io.casehub.api.model.Binding;
@@ -40,10 +41,6 @@ import io.casehub.eidos.api.AgentSelector;
 import io.casehub.eidos.api.SelectionContext;
 import io.casehub.eidos.api.SystemPromptRenderer;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
 import io.quarkus.test.InjectMock;
@@ -96,7 +93,8 @@ public class SlotAgentWorkerCdiWiringTest {
     Mockito.when(chatModel.chat(Mockito.any(dev.langchain4j.model.chat.request.ChatRequest.class)))
         .thenReturn(
             dev.langchain4j.model.chat.response.ChatResponse.builder()
-                .aiMessage(dev.langchain4j.data.message.AiMessage.from("{\"sentiment\": \"POSITIVE\"}"))
+                .aiMessage(
+                    dev.langchain4j.data.message.AiMessage.from("{\"sentiment\": \"POSITIVE\"}"))
                 .build());
   }
 

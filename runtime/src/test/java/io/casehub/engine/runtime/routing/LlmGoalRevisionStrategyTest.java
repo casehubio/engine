@@ -18,6 +18,10 @@ package io.casehub.engine.runtime.routing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.api.model.ai.AgentException;
 import io.casehub.api.spi.routing.GoalRevisionAction;
 import io.casehub.api.spi.routing.GoalRevisionContext;
@@ -26,10 +30,6 @@ import io.casehub.eidos.api.AgentGoal;
 import io.casehub.eidos.api.GoalOutcomeCounts;
 import io.casehub.eidos.api.GoalPriority;
 import io.casehub.eidos.api.Visibility;
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -181,10 +181,12 @@ class LlmGoalRevisionStrategyTest {
 
     strategy.revise(buildContext());
 
-    String systemPrompt = capturedConfig.get().messages().stream()
-        .filter(m -> m instanceof dev.langchain4j.data.message.SystemMessage)
-        .map(m -> ((dev.langchain4j.data.message.SystemMessage) m).text())
-        .findFirst().orElse("");
+    String systemPrompt =
+        capturedConfig.get().messages().stream()
+            .filter(m -> m instanceof dev.langchain4j.data.message.SystemMessage)
+            .map(m -> ((dev.langchain4j.data.message.SystemMessage) m).text())
+            .findFirst()
+            .orElse("");
     assertThat(systemPrompt).contains("ABANDON");
     assertThat(systemPrompt).contains("COMPLETE");
     assertThat(systemPrompt).contains("REVISE");

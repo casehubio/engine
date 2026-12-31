@@ -19,16 +19,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.model.chat.ChatModel;
 import io.casehub.api.engine.ExpressionEngineRegistry;
 import io.casehub.api.marshaller.YamlMapper;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.converter.CaseDefinitionYamlMapper;
 import io.casehub.api.spi.WorkerFunctionProviderRegistry;
 import io.casehub.engine.flow.FlowWorkerFunction;
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.worker.api.Worker;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
