@@ -143,25 +143,34 @@ private static Optional<String> resolveBindingName(
 }
 ```
 
-**`applyRevision`** — skip unknown capabilities in revised steps:
+**`applyRevision`** — resolve bindings up front, skip unknowns:
 
-The two loops over `revisedPlan.steps()` (compound building at line
-371-379 and plan item saving at line 390-429) must both skip steps
-whose capability name cannot be resolved to a binding. Log a warning
-for each skipped step.
+Pre-resolve all revised step capability names to binding names before
+entering the compound-building and plan-item-saving loops. If a
+capability name cannot be resolved, log a warning and exclude it. If
+no steps survive resolution, log a warning and return early — do not
+rebuild the compound or write an event log for an empty revision.
 
 ```java
-for (int i = 0; i < revisedPlan.steps().size(); i++) {
-  var step = revisedPlan.steps().get(i);
+record ResolvedRevisedStep(PlanStepDescriptor step, String bindingName) {}
+
+var resolvedRevised = new ArrayList<ResolvedRevisedStep>();
+for (var step : revisedPlan.steps()) {
   Optional<String> resolvedOpt = resolveBindingName(step.capabilityName(), definition);
   if (resolvedOpt.isEmpty()) {
     LOG.warnf("Unknown capability '%s' in revised plan — skipping", step.capabilityName());
     continue;
   }
-  String resolvedBindingName = resolvedOpt.get();
-  // ... rest of loop
+  resolvedRevised.add(new ResolvedRevisedStep(step, resolvedOpt.get()));
+}
+if (resolvedRevised.isEmpty()) {
+  LOG.warnf("All revised steps reference unknown capabilities — existing plan continues");
+  return;
 }
 ```
+
+The two loops then iterate `resolvedRevised` instead of
+`revisedPlan.steps()`.
 
 **`applyRevision`** — use `bindingName` from input descriptors:
 
