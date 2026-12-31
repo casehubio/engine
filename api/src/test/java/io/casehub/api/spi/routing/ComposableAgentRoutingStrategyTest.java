@@ -216,6 +216,159 @@ class ComposableAgentRoutingStrategyTest {
 
   // --- helpers ---
 
+  @Test
+  void cascade_shortCircuitsWhenMechanicalExceedsThreshold() {
+    var mechanical =
+        tieredProvider(
+            "workload",
+            RoutingTier.MECHANICAL,
+            Map.of(
+                "agent-a", new RoutingSignal.CandidateSignal.Score(0.9, "low load"),
+                "agent-b", new RoutingSignal.CandidateSignal.Score(0.3, "high load")));
+    var llmInvoked = new boolean[] {false};
+    var llm =
+        new RoutingSignalProvider() {
+          @Override
+          public String id() {
+            return "semantic";
+          }
+
+          @Override
+          public RoutingTier tier() {
+            return RoutingTier.LLM;
+          }
+
+          @Override
+          public RoutingSignal evaluate(AgentRoutingContext c, List<AgentCandidate> e) {
+            llmInvoked[0] = true;
+            return new RoutingSignal(
+                Map.of("agent-b", new RoutingSignal.CandidateSignal.Score(1.0, "perfect match")));
+          }
+        };
+    var strategy = composable(mechanical, llm);
+
+    var result =
+        strategy.select(cascadeCtx(null, 0.8), List.of(candidate("agent-a"), candidate("agent-b")));
+
+    assertThat(result).isInstanceOf(RoutingResult.Selected.class);
+    assertThat(((RoutingResult.Selected) result).single().executorId()).isEqualTo("agent-a");
+    assertThat(llmInvoked[0]).isFalse();
+
+    RoutingSelection rs = ((RoutingResult.Selected) result).selectionContext();
+    assertThat(rs.selected().phase()).isEqualTo("mechanical");
+    assertThat(rs.skippedTiers()).containsExactly("llm");
+  }
+
+  @Test
+  void cascade_fallsThroughToLlmWhenMechanicalBelowThreshold() {
+    var mechanical =
+        tieredProvider(
+            "workload",
+            RoutingTier.MECHANICAL,
+            Map.of(
+                "agent-a", new RoutingSignal.CandidateSignal.Score(0.5, "medium load"),
+                "agent-b", new RoutingSignal.CandidateSignal.Score(0.4, "higher load")));
+    var llm =
+        tieredProvider(
+            "semantic",
+            RoutingTier.LLM,
+            Map.of(
+                "agent-a", new RoutingSignal.CandidateSignal.Score(0.3, "poor match"),
+                "agent-b", new RoutingSignal.CandidateSignal.Score(0.95, "excellent match")));
+    var strategy = composable(mechanical, llm);
+
+    var result =
+        strategy.select(cascadeCtx(null, 0.8), List.of(candidate("agent-a"), candidate("agent-b")));
+
+    assertThat(result).isInstanceOf(RoutingResult.Selected.class);
+    assertThat(((RoutingResult.Selected) result).single().executorId()).isEqualTo("agent-b");
+
+    RoutingSelection rs = ((RoutingResult.Selected) result).selectionContext();
+    assertThat(rs.skippedTiers()).isNull();
+  }
+
+  @Test
+  void cascade_allNullMechanicalTierFallsThroughToLlm() {
+    var mechanical =
+        new RoutingSignalProvider() {
+          @Override
+          public String id() {
+            return "workload";
+          }
+
+          @Override
+          public RoutingSignal evaluate(AgentRoutingContext c, List<AgentCandidate> e) {
+            return null;
+          }
+        };
+    var llm =
+        tieredProvider(
+            "semantic",
+            RoutingTier.LLM,
+            Map.of("agent-a", new RoutingSignal.CandidateSignal.Score(0.9, "good match")));
+    var strategy = composable(mechanical, llm);
+
+    var result = strategy.select(cascadeCtx(null, 0.8), List.of(candidate("agent-a")));
+
+    assertThat(result).isInstanceOf(RoutingResult.Selected.class);
+    assertThat(((RoutingResult.Selected) result).single().executorId()).isEqualTo("agent-a");
+  }
+
+  @Test
+  void explicitBlendEvaluatesAllTiersRegardlessOfScore() {
+    var mechanical =
+        tieredProvider(
+            "workload",
+            RoutingTier.MECHANICAL,
+            Map.of("agent-a", new RoutingSignal.CandidateSignal.Score(0.95, "very low load")));
+    var llmInvoked = new boolean[] {false};
+    var llm =
+        new RoutingSignalProvider() {
+          @Override
+          public String id() {
+            return "semantic";
+          }
+
+          @Override
+          public RoutingTier tier() {
+            return RoutingTier.LLM;
+          }
+
+          @Override
+          public RoutingSignal evaluate(AgentRoutingContext c, List<AgentCandidate> e) {
+            llmInvoked[0] = true;
+            return new RoutingSignal(
+                Map.of("agent-a", new RoutingSignal.CandidateSignal.Score(0.9, "match")));
+          }
+        };
+    var strategy = composable(mechanical, llm);
+
+    strategy.select(cascadeCtx(CompositionMode.BLEND, null), List.of(candidate("agent-a")));
+
+    assertThat(llmInvoked[0]).isTrue();
+  }
+
+  @Test
+  void autoDetectsBlendWhenOnlyMechanicalTier() {
+    var p1 =
+        tieredProvider(
+            "workload",
+            RoutingTier.MECHANICAL,
+            Map.of("agent-a", new RoutingSignal.CandidateSignal.Score(0.9, "x")));
+    var p2 =
+        tieredProvider(
+            "trust",
+            RoutingTier.MECHANICAL,
+            Map.of("agent-a", new RoutingSignal.CandidateSignal.Score(0.8, "x")));
+    var strategy = composable(p1, p2);
+
+    var result = strategy.select(cascadeCtx(null, null), List.of(candidate("agent-a")));
+
+    RoutingSelection rs = ((RoutingResult.Selected) result).selectionContext();
+    assertThat(rs.selected().phase()).isEqualTo("blended");
+    assertThat(rs.skippedTiers()).isNull();
+  }
+
   private static ComposableAgentRoutingStrategy composable(RoutingSignalProvider... providers) {
     return new ComposableAgentRoutingStrategy(new RoutingSignalAssembler(List.of(providers)));
   }
@@ -250,5 +403,38 @@ class ComposableAgentRoutingStrategyTest {
         weights,
         null,
         null);
+  }
+
+  private static RoutingSignalProvider tieredProvider(
+      String id, RoutingTier tier, Map<String, RoutingSignal.CandidateSignal> signals) {
+    return new RoutingSignalProvider() {
+      @Override
+      public String id() {
+        return id;
+      }
+
+      @Override
+      public RoutingTier tier() {
+        return tier;
+      }
+
+      @Override
+      public RoutingSignal evaluate(AgentRoutingContext c, List<AgentCandidate> e) {
+        return new RoutingSignal(signals);
+      }
+    };
+  }
+
+  private static AgentRoutingContext cascadeCtx(CompositionMode mode, Double threshold) {
+    return new AgentRoutingContext(
+        UUID.randomUUID(),
+        "test-capability",
+        NullNode.getInstance(),
+        "tenant-1",
+        List.of(),
+        null,
+        null,
+        mode,
+        threshold);
   }
 }
