@@ -33,4 +33,8 @@ public interface RoutingSignalProvider extends NamedStrategy {
    *     contribute
    */
   @Nullable RoutingSignal evaluate(AgentRoutingContext context, List<AgentCandidate> eligible);
+
+  default RoutingTier tier() {
+    return RoutingTier.MECHANICAL;
+  }
 }
