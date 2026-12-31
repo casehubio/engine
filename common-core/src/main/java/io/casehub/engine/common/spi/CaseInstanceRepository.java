@@ -36,12 +36,20 @@ public interface CaseInstanceRepository {
   /** Persist a new CaseInstance scoped to tenancyId. Sets {@code instance.id} on completion. */
   CaseInstance save(CaseInstance instance, String tenancyId);
 
-  /** Update mutable fields. tenancyId is included in the WHERE clause. */
+  /**
+   * Update mutable fields. tenancyId is included in the WHERE clause.
+   *
+   * @throws StaleVersionException if instance.version does not match the stored version
+   */
   CaseInstance update(CaseInstance instance, String tenancyId);
 
   java.util.Optional<CaseInstance> findByUuid(UUID uuid, String tenancyId);
 
-  /** Atomically update state and append event log entry within the same tenant. */
+  /**
+   * Atomically update state and append event log entry within the same tenant.
+   *
+   * @throws StaleVersionException if instance.version does not match the stored version
+   */
   void updateStateAndAppendEvent(CaseInstance instance, EventLog eventLog, String tenancyId);
 
   /** List instances by status within the given tenant. */
