@@ -6,6 +6,8 @@
 
 ## Fields
 
+### `bindingName` (`java.lang.String`)
+
 ### `capabilityName` (`java.lang.String`)
 
 ### `completedAt` (`java.time.Instant`)
@@ -13,11 +15,11 @@
 ### `description` (`java.lang.String`)
 
 ### `output` (`java.util.Map<java.lang.String,java.lang.Object>`)
-
-### `stepId` (`java.lang.String`)
 
 ## Record Components
 
+### `bindingName` (`java.lang.String`)
+
 ### `capabilityName` (`java.lang.String`)
 
 ### `completedAt` (`java.time.Instant`)
@@ -26,21 +28,21 @@
 
 ### `output` (`java.util.Map<java.lang.String,java.lang.Object>`)
 
-### `stepId` (`java.lang.String`)
-
 ## Constructors
 
-### `public CompletedStep(java.lang.String stepId, java.lang.String capabilityName, java.lang.String description, java.util.Map<java.lang.String,java.lang.Object> output, java.time.Instant completedAt)`
+### `public CompletedStep(java.lang.String bindingName, java.lang.String capabilityName, java.lang.String description, java.util.Map<java.lang.String,java.lang.Object> output, java.time.Instant completedAt)`
 
 #### Parameters
 
-- `stepId` (`java.lang.String`)
+- `bindingName` (`java.lang.String`)
 - `capabilityName` (`java.lang.String`)
 - `description` (`java.lang.String`)
 - `output` (`java.util.Map<java.lang.String,java.lang.Object>`)
 - `completedAt` (`java.time.Instant`)
 
 ## Methods
+
+### `public java.lang.String bindingName()`
 
 ### `public java.lang.String capabilityName()`
 
@@ -57,7 +59,5 @@
 ### `public final int hashCode()`
 
 ### `public java.util.Map<java.lang.String,java.lang.Object> output()`
-
-### `public java.lang.String stepId()`
 
 ### `public final java.lang.String toString()`

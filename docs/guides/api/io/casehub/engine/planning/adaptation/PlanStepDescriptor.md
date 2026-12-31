@@ -6,6 +6,8 @@
 
 ## Fields
 
+### `bindingName` (`java.lang.String`)
+
 ### `capabilityName` (`java.lang.String`)
 
 ### `description` (`java.lang.String`)
@@ -13,6 +15,8 @@
 ### `id` (`java.lang.String`)
 
 ## Record Components
+
+### `bindingName` (`java.lang.String`)
 
 ### `capabilityName` (`java.lang.String`)
 
@@ -30,7 +34,18 @@
 - `description` (`java.lang.String`)
 - `capabilityName` (`java.lang.String`)
 
+### `public PlanStepDescriptor(java.lang.String id, java.lang.String description, java.lang.String capabilityName, java.lang.String bindingName)`
+
+#### Parameters
+
+- `id` (`java.lang.String`)
+- `description` (`java.lang.String`)
+- `capabilityName` (`java.lang.String`)
+- `bindingName` (`java.lang.String`)
+
 ## Methods
+
+### `public java.lang.String bindingName()`
 
 ### `public java.lang.String capabilityName()`
 
