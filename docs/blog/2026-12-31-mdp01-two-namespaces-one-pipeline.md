@@ -110,4 +110,4 @@ namespace it actually operates in.
 Every existing test used binding name == capability name, so none of
 these bugs were caught. The new tests set up definitions with explicit
 binding-to-capability mappings — `do-analysis` bound to
-`document-analysis` — so the namespace separation is verified.
+`document-analysis` — so the namespace separation is verified.if "m"
