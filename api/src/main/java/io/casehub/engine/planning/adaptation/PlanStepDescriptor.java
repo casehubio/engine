@@ -17,11 +17,16 @@ package io.casehub.engine.planning.adaptation;
 
 import java.util.Objects;
 
-public record PlanStepDescriptor(String id, String description, String capabilityName) {
+public record PlanStepDescriptor(
+    String id, String description, String capabilityName, String bindingName) {
 
   public PlanStepDescriptor {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(description, "description");
     Objects.requireNonNull(capabilityName, "capabilityName");
+  }
+
+  public PlanStepDescriptor(String id, String description, String capabilityName) {
+    this(id, description, capabilityName, null);
   }
 }

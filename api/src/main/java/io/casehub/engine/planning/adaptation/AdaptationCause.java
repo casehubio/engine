@@ -20,18 +20,20 @@ import java.util.Objects;
 
 public sealed interface AdaptationCause {
 
-  record StepCompleted(String stepId, String capabilityName, Map<String, Object> output)
+  record StepCompleted(String bindingName, String capabilityName, Map<String, Object> output)
       implements AdaptationCause {
     public StepCompleted {
-      Objects.requireNonNull(stepId, "stepId");
+      Objects.requireNonNull(bindingName, "bindingName");
       Objects.requireNonNull(capabilityName, "capabilityName");
       output = output == null ? Map.of() : Map.copyOf(output);
     }
   }
 
-  record StepFailed(String stepId, String reason) implements AdaptationCause {
+  record StepFailed(String bindingName, String capabilityName, String reason)
+      implements AdaptationCause {
     public StepFailed {
-      Objects.requireNonNull(stepId, "stepId");
+      Objects.requireNonNull(bindingName, "bindingName");
+      Objects.requireNonNull(capabilityName, "capabilityName");
       Objects.requireNonNull(reason, "reason");
     }
   }

@@ -18,6 +18,7 @@ package io.casehub.engine.planning.adaptation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
@@ -43,10 +44,19 @@ class AdaptationTypesTest {
     assertEquals("s1", step.id());
     assertEquals("gather data", step.description());
     assertEquals("data-gathering", step.capabilityName());
+    assertNull(step.bindingName());
   }
 
   @Test
-  void completedStepRejectsNullStepId() {
+  void planStepDescriptorFourArgStoresBindingName() {
+    var step = new PlanStepDescriptor("id", "desc", "cap", "binding");
+    assertEquals("id", step.id());
+    assertEquals("cap", step.capabilityName());
+    assertEquals("binding", step.bindingName());
+  }
+
+  @Test
+  void completedStepRejectsNullBindingName() {
     assertThrows(
         NullPointerException.class,
         () -> new CompletedStep(null, "cap", "desc", Map.of(), Instant.now()));
@@ -56,6 +66,13 @@ class AdaptationTypesTest {
   void completedStepRejectsNullCompletedAt() {
     assertThrows(
         NullPointerException.class, () -> new CompletedStep("id", "cap", "desc", Map.of(), null));
+  }
+
+  @Test
+  void completedStepStoresBindingName() {
+    var step = new CompletedStep("my-binding", "my-cap", "desc", Map.of(), Instant.now());
+    assertEquals("my-binding", step.bindingName());
+    assertEquals("my-cap", step.capabilityName());
   }
 
   @Test
@@ -83,28 +100,36 @@ class AdaptationTypesTest {
 
   @Test
   void adaptationCauseStepCompleted() {
-    var cause = new AdaptationCause.StepCompleted("s1", "cap", Map.of("r", "v"));
-    assertEquals("s1", cause.stepId());
+    var cause = new AdaptationCause.StepCompleted("bind", "cap", Map.of("r", "v"));
+    assertEquals("bind", cause.bindingName());
     assertEquals("cap", cause.capabilityName());
     assertEquals(Map.of("r", "v"), cause.output());
   }
 
   @Test
   void adaptationCauseStepFailed() {
-    var cause = new AdaptationCause.StepFailed("s1", "timeout");
-    assertEquals("s1", cause.stepId());
+    var cause = new AdaptationCause.StepFailed("bind", "cap", "timeout");
+    assertEquals("bind", cause.bindingName());
+    assertEquals("cap", cause.capabilityName());
     assertEquals("timeout", cause.reason());
   }
 
   @Test
-  void adaptationCauseStepCompletedRejectsNullStepId() {
+  void adaptationCauseStepCompletedRejectsNullBindingName() {
     assertThrows(
         NullPointerException.class, () -> new AdaptationCause.StepCompleted(null, "cap", Map.of()));
   }
 
   @Test
+  void adaptationCauseStepFailedRejectsNullCapabilityName() {
+    assertThrows(
+        NullPointerException.class, () -> new AdaptationCause.StepFailed("bind", null, "reason"));
+  }
+
+  @Test
   void adaptationCauseStepFailedRejectsNullReason() {
-    assertThrows(NullPointerException.class, () -> new AdaptationCause.StepFailed("s1", null));
+    assertThrows(
+        NullPointerException.class, () -> new AdaptationCause.StepFailed("s1", "cap", null));
   }
 
   @Test

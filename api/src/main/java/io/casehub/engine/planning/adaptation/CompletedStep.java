@@ -20,14 +20,14 @@ import java.util.Map;
 import java.util.Objects;
 
 public record CompletedStep(
-    String stepId,
+    String bindingName,
     String capabilityName,
     String description,
     Map<String, Object> output,
     Instant completedAt) {
 
   public CompletedStep {
-    Objects.requireNonNull(stepId, "stepId");
+    Objects.requireNonNull(bindingName, "bindingName");
     Objects.requireNonNull(capabilityName, "capabilityName");
     Objects.requireNonNull(description, "description");
     Objects.requireNonNull(completedAt, "completedAt");
