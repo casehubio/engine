@@ -82,6 +82,12 @@ public final class EventBusAddresses {
    */
   public static final String ACTION_GATE_CANCELLED = "casehub.action.gate.cancelled";
 
+  /**
+   * Published by ActionGateCompletionApplier (work-adapter) when a group gate reaches quorum.
+   * Distinct from ACTION_GATE_APPROVED which fires for both individual and group approvals.
+   */
+  public static final String ACTION_GATE_QUORUM_REACHED = "casehub.action.gate.quorum.reached";
+
   // --- Worker outcome lifecycle (semantic DECLINED/FAILED) ---
 
   /**

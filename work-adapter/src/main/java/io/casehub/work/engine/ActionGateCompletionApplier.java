@@ -18,6 +18,7 @@ package io.casehub.work.engine;
 import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.ActionGateApprovedEvent;
 import io.casehub.engine.common.internal.event.ActionGateExpiredEvent;
+import io.casehub.engine.common.internal.event.ActionGateQuorumReachedEvent;
 import io.casehub.engine.common.internal.event.ActionGateRejectedEvent;
 import io.casehub.work.api.WorkItemRef;
 import io.casehub.work.api.WorkItemStatus;
@@ -74,6 +75,9 @@ public class ActionGateCompletionApplier {
                 null,
                 approvedBy,
                 resolutionTypeName));
+        eventDispatcher.dispatch(
+            new ActionGateQuorumReachedEvent(
+                gateRef.caseId(), tenancyId, gateRef.gateId(), approvedBy, resolutionTypeName));
         LOG.infof(
             "Gate approved (group quorum): caseId=%s gateId=%d approvedBy=%s",
             gateRef.caseId(), gateRef.gateId(), approvedBy);

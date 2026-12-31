@@ -21,6 +21,7 @@ import io.casehub.api.spi.event.EventDispatcher;
 import io.casehub.engine.common.internal.event.ActionGateApprovedEvent;
 import io.casehub.engine.common.internal.event.ActionGateCancelledEvent;
 import io.casehub.engine.common.internal.event.ActionGateExpiredEvent;
+import io.casehub.engine.common.internal.event.ActionGateQuorumReachedEvent;
 import io.casehub.engine.common.internal.event.ActionGateRejectedEvent;
 import io.casehub.engine.common.internal.event.ActionGateWorkerFaultedEvent;
 import io.casehub.engine.common.internal.event.AgentRoutingEscalationEvent;
@@ -94,6 +95,7 @@ public class VertxEventDispatcher implements EventDispatcher {
               Map.entry(ActionGateApprovedEvent.class, EventBusAddresses.ACTION_GATE_APPROVED),
               Map.entry(ActionGateRejectedEvent.class, EventBusAddresses.ACTION_GATE_REJECTED),
               Map.entry(ActionGateExpiredEvent.class, EventBusAddresses.ACTION_GATE_EXPIRED),
+              Map.entry(ActionGateQuorumReachedEvent.class, EventBusAddresses.ACTION_GATE_QUORUM_REACHED),
               Map.entry(
                   io.casehub.platform.api.governance.CoordinationExhaustedEvent.class,
                   EventBusAddresses.COORDINATION_EXHAUSTED)));
