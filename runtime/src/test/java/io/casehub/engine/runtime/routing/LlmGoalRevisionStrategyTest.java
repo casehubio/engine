@@ -167,13 +167,13 @@ class LlmGoalRevisionStrategyTest {
   void systemPromptIncludesActionVocabulary() {
     String jsonResponse = "{\"revisions\": [], \"rationale\": \"ok\"}";
 
-    AtomicReference<AgentSessionConfig> capturedConfig = new AtomicReference<>();
+    AtomicReference<ChatRequest> capturedConfig = new AtomicReference<>();
 
     ChatModel provider =
         new ChatModel() {
           @Override
           public ChatResponse chat(ChatRequest request) {
-            capturedConfig.set(config);
+            capturedConfig.set(request);
             return ChatResponse.builder().aiMessage(AiMessage.from(jsonResponse)).build();
           }
         };
@@ -181,7 +181,10 @@ class LlmGoalRevisionStrategyTest {
 
     strategy.revise(buildContext());
 
-    String systemPrompt = capturedConfig.get().systemPrompt();
+    String systemPrompt = capturedConfig.get().messages().stream()
+        .filter(m -> m instanceof dev.langchain4j.data.message.SystemMessage)
+        .map(m -> ((dev.langchain4j.data.message.SystemMessage) m).text())
+        .findFirst().orElse("");
     assertThat(systemPrompt).contains("ABANDON");
     assertThat(systemPrompt).contains("COMPLETE");
     assertThat(systemPrompt).contains("REVISE");
