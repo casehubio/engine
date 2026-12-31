@@ -1271,6 +1271,19 @@ $defs:
         type: object
         additionalProperties:
           type: number
+      compositionMode:
+        type: string
+        enum:
+        - blend
+        - cascade
+        description: Signal composition mode. 'blend' evaluates all providers;
+          'cascade' evaluates tier-by-tier with early exit on confident result.
+      cascadeThreshold:
+        type: number
+        minimum: 0
+        maximum: 1
+        description: Minimum best-candidate score to skip remaining tiers in cascade
+          mode. Default 0.8.
       watchdogPolicy:
         type: object
         description: "Per-condition watchdog response policy. Keys are WatchdogConditionType\
