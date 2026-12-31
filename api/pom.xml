@@ -94,6 +94,10 @@
             <artifactId>casehub-platform-yaml-jackson</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.mvel</groupId>
+            <artifactId>mvel3-imperfect</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.casehub</groupId>
             <artifactId>casehub-desiredstate-goal-resolver</artifactId>
             <version>${project.version}</version>
