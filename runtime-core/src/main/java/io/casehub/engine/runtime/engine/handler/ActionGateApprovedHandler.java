@@ -122,7 +122,7 @@ public class ActionGateApprovedHandler {
     instance.setPendingActionGate(null);
     caseInstanceRepository.update(instance, instance.tenancyId);
 
-    writeResolutionEventLog(instance, gate);
+    writeResolutionEventLog(instance, gate, event.approvedBy());
     refireCompletion(instance, gate);
   }
 
@@ -156,13 +156,17 @@ public class ActionGateApprovedHandler {
         .orElse(null);
   }
 
-  private void writeResolutionEventLog(final CaseInstance instance, final PendingActionGate gate) {
+  private void writeResolutionEventLog(
+      final CaseInstance instance, final PendingActionGate gate, final String approvedBy) {
     final EventLog log = new EventLog();
     log.setCaseId(instance.getUuid());
     log.setWorkerId(gate.workerId());
     log.setStreamType(EventStreamType.CASE);
     log.setTimestamp(Instant.now());
     log.setEventType(CaseHubEventType.ACTION_GATE_APPROVED);
+    var metadata = OBJECT_MAPPER.createObjectNode();
+    metadata.put("approvedBy", approvedBy);
+    log.setMetadata(metadata);
     eventLogRepository.append(log, instance.tenancyId);
   }
 }
