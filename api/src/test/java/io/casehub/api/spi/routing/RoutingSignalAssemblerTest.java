@@ -239,6 +239,75 @@ class RoutingSignalAssemblerTest {
     assertThat(assembler.assemble(context(), candidates())).isEmpty();
   }
 
+  @Test
+  void assembleTier_filtersToMatchingTierOnly() {
+    var mechanical =
+        tieredProvider(
+            "workload",
+            RoutingTier.MECHANICAL,
+            Map.of("agent-1", new RoutingSignal.CandidateSignal.Score(0.8, "low load")));
+    var llm =
+        tieredProvider(
+            "semantic",
+            RoutingTier.LLM,
+            Map.of("agent-1", new RoutingSignal.CandidateSignal.Score(0.6, "semantic match")));
+    var assembler = new RoutingSignalAssembler(List.of(mechanical, llm));
+
+    var result = assembler.assembleTier(context(), candidates(), RoutingTier.MECHANICAL);
+
+    assertThat(result).containsKey("workload");
+    assertThat(result).doesNotContainKey("semantic");
+  }
+
+  @Test
+  void assembleTier_emptyWhenNoProvidersMatchTier() {
+    var mechanical =
+        tieredProvider(
+            "workload",
+            RoutingTier.MECHANICAL,
+            Map.of("agent-1", new RoutingSignal.CandidateSignal.Score(0.8, "low load")));
+    var assembler = new RoutingSignalAssembler(List.of(mechanical));
+
+    var result = assembler.assembleTier(context(), candidates(), RoutingTier.LLM);
+
+    assertThat(result).isEmpty();
+  }
+
+  @Test
+  void discoveredTiers_returnsAllDeclaredTiers() {
+    var mechanical =
+        tieredProvider(
+            "workload",
+            RoutingTier.MECHANICAL,
+            Map.of("agent-1", new RoutingSignal.CandidateSignal.Score(0.8, "x")));
+    var llm =
+        tieredProvider(
+            "semantic",
+            RoutingTier.LLM,
+            Map.of("agent-1", new RoutingSignal.CandidateSignal.Score(0.6, "x")));
+    var assembler = new RoutingSignalAssembler(List.of(mechanical, llm));
+
+    assertThat(assembler.discoveredTiers())
+        .containsExactlyInAnyOrder(RoutingTier.MECHANICAL, RoutingTier.LLM);
+  }
+
+  @Test
+  void discoveredTiers_singletonWhenAllMechanical() {
+    var p1 =
+        tieredProvider(
+            "workload",
+            RoutingTier.MECHANICAL,
+            Map.of("agent-1", new RoutingSignal.CandidateSignal.Score(0.8, "x")));
+    var p2 =
+        tieredProvider(
+            "trust",
+            RoutingTier.MECHANICAL,
+            Map.of("agent-1", new RoutingSignal.CandidateSignal.Score(0.7, "x")));
+    var assembler = new RoutingSignalAssembler(List.of(p1, p2));
+
+    assertThat(assembler.discoveredTiers()).containsExactly(RoutingTier.MECHANICAL);
+  }
+
   private static AgentRoutingContext context() {
     return new AgentRoutingContext(
         UUID.randomUUID(),
@@ -343,5 +412,25 @@ class RoutingSignalAssemblerTest {
     var result = assembler.assemble(context(), List.of());
 
     assertThat(result).containsOnlyKeys("trust");
+  }
+
+  private static RoutingSignalProvider tieredProvider(
+      String id, RoutingTier tier, Map<String, RoutingSignal.CandidateSignal> signals) {
+    return new RoutingSignalProvider() {
+      @Override
+      public String id() {
+        return id;
+      }
+
+      @Override
+      public RoutingTier tier() {
+        return tier;
+      }
+
+      @Override
+      public RoutingSignal evaluate(AgentRoutingContext c, List<AgentCandidate> e) {
+        return new RoutingSignal(signals);
+      }
+    };
   }
 }

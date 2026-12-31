@@ -16,9 +16,12 @@
 package io.casehub.api.spi.routing;
 
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.jboss.logging.Logger;
 
 /**
@@ -58,6 +61,31 @@ public class RoutingSignalAssembler {
       }
     }
     return result;
+  }
+
+  public Map<String, RoutingSignal> assembleTier(
+      AgentRoutingContext context, List<AgentCandidate> eligible, RoutingTier tier) {
+    var result = new LinkedHashMap<String, RoutingSignal>();
+    for (var provider : providers) {
+      if (provider.tier() != tier) {
+        continue;
+      }
+      try {
+        RoutingSignal signal = provider.evaluate(context, eligible);
+        if (signal != null) {
+          result.put(provider.id(), clampScores(signal, provider.id()));
+        }
+      } catch (Exception e) {
+        LOG.warnf(e, "RoutingSignalProvider threw — skipping: %s", provider.getClass().getName());
+      }
+    }
+    return result;
+  }
+
+  public Set<RoutingTier> discoveredTiers() {
+    return providers.stream()
+        .map(RoutingSignalProvider::tier)
+        .collect(Collectors.toCollection(() -> EnumSet.noneOf(RoutingTier.class)));
   }
 
   private static RoutingSignal clampScores(RoutingSignal signal, String providerId) {
