@@ -21,6 +21,7 @@ import io.casehub.api.spi.routing.CandidateSetStrategy;
 import io.casehub.worker.api.PlannedAction;
 import java.time.Duration;
 import org.jspecify.annotations.Nullable;
+import org.mvel3.imperfect.Probability;
 
 /**
  * The outcome of {@link ActionRiskClassifier#classify(PlannedAction)}.
@@ -39,7 +40,11 @@ import org.jspecify.annotations.Nullable;
 })
 public sealed interface RiskDecision permits RiskDecision.Autonomous, RiskDecision.GateRequired {
 
-  record Autonomous() implements RiskDecision {}
+  record Autonomous(@Nullable Probability riskProbability) implements RiskDecision {
+    public Autonomous() {
+      this(null);
+    }
+  }
 
   record GateRequired(
       String reason,
@@ -48,6 +53,18 @@ public sealed interface RiskDecision permits RiskDecision.Autonomous, RiskDecisi
       Duration expiresIn,
       String scope,
       @Nullable Class<?> resolutionType,
-      @Nullable QuorumConfig quorum)
-      implements RiskDecision {}
+      @Nullable QuorumConfig quorum,
+      @Nullable Probability riskProbability)
+      implements RiskDecision {
+    public GateRequired(
+        String reason,
+        boolean reversible,
+        CandidateSetStrategy candidateGroups,
+        Duration expiresIn,
+        String scope,
+        @Nullable Class<?> resolutionType,
+        @Nullable QuorumConfig quorum) {
+      this(reason, reversible, candidateGroups, expiresIn, scope, resolutionType, quorum, null);
+    }
+  }
 }
