@@ -79,12 +79,28 @@ public class ChainedActionRiskClassifier implements ActionRiskClassifier {
 
   public static RiskDecision mostRestrictive(final RiskDecision a, final RiskDecision b) {
     if (!(b instanceof GateRequired gb)) {
+      if (!(a instanceof GateRequired)) {
+        return higherRisk((Autonomous) a, (Autonomous) b);
+      }
       return a;
     }
     if (!(a instanceof GateRequired ga)) {
       return b;
     }
     return narrower(ga, gb);
+  }
+
+  private static Autonomous higherRisk(final Autonomous a, final Autonomous b) {
+    if (a.riskProbability() == null && b.riskProbability() == null) {
+      return a;
+    }
+    if (a.riskProbability() == null) {
+      return b;
+    }
+    if (b.riskProbability() == null) {
+      return a;
+    }
+    return a.riskProbability().compareTo(b.riskProbability()) >= 0 ? a : b;
   }
 
   private static GateRequired narrower(final GateRequired a, final GateRequired b) {
@@ -113,6 +129,18 @@ public class ChainedActionRiskClassifier implements ActionRiskClassifier {
       return a;
     }
     if (b.expiresIn() != null) {
+      return b;
+    }
+    if (a.riskProbability() != null && b.riskProbability() != null) {
+      int cmp = a.riskProbability().compareTo(b.riskProbability());
+      if (cmp != 0) {
+        return cmp > 0 ? a : b;
+      }
+    }
+    if (a.riskProbability() != null) {
+      return a;
+    }
+    if (b.riskProbability() != null) {
       return b;
     }
     return a;

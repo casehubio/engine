@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mvel3.imperfect.Probability;
 
 class ChainedActionRiskClassifierTest {
 
@@ -357,5 +358,79 @@ class ChainedActionRiskClassifierTest {
 
     assertThat(result.quorum().instances()).isEqualTo(2);
     assertThat(result.reason()).isEqualTo("2-of-2 unanimous");
+  }
+
+  @Test
+  void bothAutonomous_higherRiskScoreWins() {
+    var low = new Autonomous(Probability.probability(0.1));
+    var high = new Autonomous(Probability.probability(0.4));
+
+    RiskDecision result = ChainedActionRiskClassifier.mostRestrictive(low, high);
+
+    assertThat(result).isInstanceOf(Autonomous.class);
+    assertThat(((Autonomous) result).riskProbability().value()).isEqualTo(0.4);
+  }
+
+  @Test
+  void bothAutonomous_scoredBeatsNull() {
+    var scored = new Autonomous(Probability.probability(0.2));
+    var unscored = new Autonomous();
+
+    RiskDecision result = ChainedActionRiskClassifier.mostRestrictive(unscored, scored);
+
+    assertThat(((Autonomous) result).riskProbability()).isNotNull();
+    assertThat(((Autonomous) result).riskProbability().value()).isEqualTo(0.2);
+  }
+
+  @Test
+  void bothGateRequired_equalCriteria_higherRiskScoreWins() {
+    var low =
+        new GateRequired("low", false, null, null, null, null, null, Probability.probability(0.5));
+    var high =
+        new GateRequired("high", false, null, null, null, null, null, Probability.probability(0.9));
+
+    GateRequired result = (GateRequired) ChainedActionRiskClassifier.mostRestrictive(low, high);
+
+    assertThat(result.riskProbability().value()).isEqualTo(0.9);
+    assertThat(result.reason()).isEqualTo("high");
+  }
+
+  @Test
+  void gateVsAutonomous_gateStillWins_regardlessOfScores() {
+    var auto = new Autonomous(Probability.probability(0.9));
+    var gate =
+        new GateRequired("gate", false, null, null, null, null, null, Probability.probability(0.3));
+
+    RiskDecision result = ChainedActionRiskClassifier.mostRestrictive(auto, gate);
+
+    assertThat(result).isInstanceOf(GateRequired.class);
+  }
+
+  @Test
+  void bothGateRequired_narrowingCriteriaTakePriorityOverScore() {
+    var narrow =
+        new GateRequired(
+            "narrow",
+            false,
+            StaticSetStrategy.of("mlro"),
+            null,
+            null,
+            null,
+            null,
+            Probability.probability(0.3));
+    var wide =
+        new GateRequired(
+            "wide",
+            false,
+            StaticSetStrategy.of("mlro", "analyst"),
+            null,
+            null,
+            null,
+            null,
+            Probability.probability(0.9));
+
+    GateRequired result = (GateRequired) ChainedActionRiskClassifier.mostRestrictive(narrow, wide);
+
+    assertThat(result.reason()).isEqualTo("narrow");
   }
 }
