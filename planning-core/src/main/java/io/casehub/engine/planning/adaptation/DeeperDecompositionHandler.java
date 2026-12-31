@@ -52,6 +52,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jboss.logging.Logger;
 
@@ -182,7 +183,13 @@ public class DeeperDecompositionHandler {
       return false;
     }
 
-    var resolvedSteps = resolveBindings(dagPlan, definition, bindingName);
+    Set<String> compoundScope = Set.of();
+    PlanItemDefinition parentDef = plan.getDefinition(parentOpt.get());
+    if (parentDef instanceof PlanItemDefinition.Compound parentCompound) {
+      compoundScope = parentCompound.scopedBindings().keySet();
+    }
+
+    var resolvedSteps = resolveBindings(dagPlan, definition, bindingName, compoundScope);
     if (resolvedSteps.isEmpty()) {
       LOG.warnf(
           "No resolved bindings for deeper decomposition of '%s' — faulting instead", bindingName);
@@ -298,12 +305,15 @@ public class DeeperDecompositionHandler {
   private List<ResolvedStep> resolveBindings(
       DagPlan<TaskNode.LeafTask<com.fasterxml.jackson.databind.JsonNode>> dagPlan,
       CaseDefinition definition,
-      String parentBindingName) {
+      String parentBindingName,
+      Set<String> compoundScope) {
     var resolved = new ArrayList<ResolvedStep>();
     int index = 0;
     for (var entry : dagPlan.nodes().entrySet()) {
       var node = entry.getValue();
-      if (!(node.task() instanceof GoalStep step)) continue;
+      if (!(node.task() instanceof GoalStep step)) {
+        continue;
+      }
 
       var bindings = definition.findBindingsByCapability(step.capabilityName());
       if (bindings.isEmpty()) {
@@ -312,13 +322,18 @@ public class DeeperDecompositionHandler {
             step.capabilityName());
         continue;
       }
-      if (bindings.size() > 1) {
-        LOG.warnf(
-            "Capability '%s' has %d bindings — using first ('%s')",
-            step.capabilityName(), bindings.size(), bindings.get(0).getName());
+
+      Binding binding;
+      if (bindings.size() > 1 && !compoundScope.isEmpty()) {
+        binding =
+            bindings.stream()
+                .filter(b -> compoundScope.contains(b.getName()))
+                .findFirst()
+                .orElse(bindings.get(0));
+      } else {
+        binding = bindings.get(0);
       }
 
-      Binding binding = bindings.get(0);
       String primitiveId = parentBindingName + "-sub-" + index;
       resolved.add(
           new ResolvedStep(

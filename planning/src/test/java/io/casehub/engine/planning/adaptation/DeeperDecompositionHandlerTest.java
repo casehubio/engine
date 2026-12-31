@@ -183,6 +183,75 @@ class DeeperDecompositionHandlerTest {
   }
 
   @Test
+  @SuppressWarnings("unchecked")
+  void tryDecompose_prefers_compound_scoped_binding_over_global() {
+    var caseId = UUID.randomUUID();
+    var instance = buildInstance(caseId);
+
+    var plan = new DefaultCasePlanModel(caseId);
+    var primitive =
+        new PlanItemDefinition.Primitive(
+            "analyse", "Step analyse", ExecutorRef.of("analyse", null), null);
+    var compound =
+        PlanItemDefinition.Compound.builder("root")
+            .id("root")
+            .child(primitive)
+            .binding("analyse")
+            .binding("scoped-sub-a")
+            .binding("scoped-sub-b")
+            .completion(CompletionSemantics.all())
+            .build();
+    plan.registerDefinition(compound);
+    var item = addRunningPlanItem(plan, "analyse");
+
+    when(caseDefinitionRegistry.getCaseDefinition(any())).thenReturn(definition);
+    when(definition.getDecompositionStrategy()).thenReturn("goap");
+    when(definition.getMaxDecompositionDepth()).thenReturn(3);
+    when(definition.getCapabilities())
+        .thenReturn(List.of(Capability.of("sub-a", ".", "."), Capability.of("sub-b", ".", ".")));
+    when(definition.getPlanningConstraints()).thenReturn(null);
+
+    var globalBindingA = mock(Binding.class);
+    when(globalBindingA.getName()).thenReturn("other-sub-a");
+    var scopedBindingA = mock(Binding.class);
+    when(scopedBindingA.getName()).thenReturn("scoped-sub-a");
+    var globalBindingB = mock(Binding.class);
+    when(globalBindingB.getName()).thenReturn("other-sub-b");
+    var scopedBindingB = mock(Binding.class);
+    when(scopedBindingB.getName()).thenReturn("scoped-sub-b");
+
+    when(definition.findBindingsByCapability("sub-a"))
+        .thenReturn(List.of(globalBindingA, scopedBindingA));
+    when(definition.findBindingsByCapability("sub-b"))
+        .thenReturn(List.of(globalBindingB, scopedBindingB));
+
+    when(strategyResolver.resolve(eq(DecompositionStrategy.class), eq("goap")))
+        .thenReturn(decompositionStrategy);
+
+    TaskNode.LeafTask<JsonNode> step1 =
+        new GoalStep(UUID.randomUUID(), "Extract metadata", "sub-a", Instant.now());
+    TaskNode.LeafTask<JsonNode> step2 =
+        new GoalStep(UUID.randomUUID(), "Evaluate risk", "sub-b", Instant.now());
+    DagPlan<TaskNode.LeafTask<JsonNode>> dagPlan =
+        DagPlan.fromNodes(
+            List.of(
+                new DagNode<>("n1", step1, Set.of(), JoinType.ALL_OF),
+                new DagNode<>("n2", step2, Set.of("n1"), JoinType.ALL_OF)));
+    when(decompositionStrategy.decompose(any(), any())).thenReturn(dagPlan);
+
+    var category = new FailureCategory.Knowledge("task too coarse", "missing sub-steps");
+
+    boolean result = handler.tryDecompose(instance, plan, item, category);
+
+    assertThat(result).isTrue();
+    var newCompound = (PlanItemDefinition.Compound) plan.getDefinition("analyse");
+    assertThat(newCompound.scopedBindings()).containsKey("scoped-sub-a");
+    assertThat(newCompound.scopedBindings()).containsKey("scoped-sub-b");
+    assertThat(newCompound.scopedBindings()).doesNotContainKey("other-sub-a");
+    assertThat(newCompound.scopedBindings()).doesNotContainKey("other-sub-b");
+  }
+
+  @Test
   void tryDecompose_returns_false_when_not_in_compound() {
     var caseId = UUID.randomUUID();
     var instance = buildInstance(caseId);

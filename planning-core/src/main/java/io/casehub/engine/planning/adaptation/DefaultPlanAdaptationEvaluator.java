@@ -18,6 +18,7 @@ package io.casehub.engine.planning.adaptation;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.casehub.api.context.ContextLayer;
 import io.casehub.api.model.AdaptationConfig;
+import io.casehub.api.model.Binding;
 import io.casehub.api.model.CapabilityTarget;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.SubCaseTarget;
@@ -49,6 +50,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
@@ -353,11 +355,18 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
               });
     }
 
+    Set<String> compoundScope = Set.of();
+    PlanItemDefinition compoundDef = plan.getDefinition(compoundId);
+    if (compoundDef instanceof PlanItemDefinition.Compound c) {
+      compoundScope = c.scopedBindings().keySet();
+    }
+
     record ResolvedRevisedStep(PlanStepDescriptor step, String resolvedBindingName) {}
 
     var resolvedRevised = new ArrayList<ResolvedRevisedStep>();
     for (var step : revisedPlan.steps()) {
-      Optional<String> resolvedOpt = resolveBindingName(step.capabilityName(), definition);
+      Optional<String> resolvedOpt =
+          resolveBindingName(step.capabilityName(), definition, compoundScope);
       if (resolvedOpt.isEmpty()) {
         LOG.warnf("Unknown capability '%s' in revised plan — skipping", step.capabilityName());
         continue;
@@ -599,9 +608,19 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
   }
 
   private static Optional<String> resolveBindingName(
-      String capabilityName, CaseDefinition definition) {
+      String capabilityName, CaseDefinition definition, Set<String> compoundScope) {
     var bindings = definition.findBindingsByCapability(capabilityName);
-    return bindings.isEmpty() ? Optional.empty() : Optional.of(bindings.get(0).getName());
+    if (bindings.isEmpty()) {
+      return Optional.empty();
+    }
+    if (bindings.size() > 1 && !compoundScope.isEmpty()) {
+      return bindings.stream()
+          .filter(b -> compoundScope.contains(b.getName()))
+          .findFirst()
+          .or(() -> Optional.of(bindings.get(0)))
+          .map(Binding::getName);
+    }
+    return Optional.of(bindings.get(0).getName());
   }
 
   private void writeEventLog(
