@@ -171,6 +171,8 @@ public class DefaultWorkOrchestrator implements WorkOrchestrator {
             instance.tenancyId,
             experiences,
             null,
+            null,
+            null,
             null);
     final RoutingResult assignment = agentRoutingStrategy.select(ctx, candidates);
 

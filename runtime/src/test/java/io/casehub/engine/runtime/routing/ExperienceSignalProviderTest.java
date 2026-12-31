@@ -54,6 +54,14 @@ class ExperienceSignalProviderTest {
 
   private static AgentRoutingContext ctx(List<RetrievedExperience> experiences) {
     return new AgentRoutingContext(
-        UUID.randomUUID(), "cap", NullNode.getInstance(), "t1", experiences, null, null);
+        UUID.randomUUID(),
+        "cap",
+        NullNode.getInstance(),
+        "t1",
+        experiences,
+        null,
+        null,
+        null,
+        null);
   }
 }

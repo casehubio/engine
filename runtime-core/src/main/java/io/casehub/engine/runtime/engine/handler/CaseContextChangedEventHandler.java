@@ -746,6 +746,8 @@ public class CaseContextChangedEventHandler {
             caseInstance.tenancyId,
             experiences,
             null,
+            null,
+            null,
             null);
 
     final AgentRoutingStrategy routingStrategy =

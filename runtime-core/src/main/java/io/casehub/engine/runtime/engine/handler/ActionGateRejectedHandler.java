@@ -130,6 +130,8 @@ public class ActionGateRejectedHandler {
                     instance.tenancyId,
                     List.of(),
                     null,
+                    null,
+                    null,
                     null);
             try {
               recorder.record(

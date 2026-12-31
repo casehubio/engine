@@ -126,7 +126,15 @@ public class EngineAwareAgentSelector implements AgentSelector {
 
   private AgentRoutingContext toRoutingContext(SelectionContext context) {
     return new AgentRoutingContext(
-        null, context.capabilityName(), null, context.tenancyId(), List.of(), null, null);
+        null,
+        context.capabilityName(),
+        null,
+        context.tenancyId(),
+        List.of(),
+        null,
+        null,
+        null,
+        null);
   }
 
   private AgentSelection toAgentSelection(

@@ -120,6 +120,8 @@ public class ActionGateExpiredHandler {
                     instance.tenancyId,
                     List.of(),
                     null,
+                    null,
+                    null,
                     null);
             try {
               recorder.record(

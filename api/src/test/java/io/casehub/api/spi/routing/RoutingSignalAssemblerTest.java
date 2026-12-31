@@ -241,7 +241,15 @@ class RoutingSignalAssemblerTest {
 
   private static AgentRoutingContext context() {
     return new AgentRoutingContext(
-        UUID.randomUUID(), "analysis", NullNode.instance, "test-tenant", List.of(), null, null);
+        UUID.randomUUID(),
+        "analysis",
+        NullNode.instance,
+        "test-tenant",
+        List.of(),
+        null,
+        null,
+        null,
+        null);
   }
 
   private static List<AgentCandidate> candidates() {

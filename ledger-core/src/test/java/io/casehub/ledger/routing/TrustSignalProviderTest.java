@@ -157,6 +157,6 @@ class TrustSignalProviderTest {
 
   private static AgentRoutingContext ctx() {
     return new AgentRoutingContext(
-        UUID.randomUUID(), "cap", NullNode.getInstance(), "t1", List.of(), null, null);
+        UUID.randomUUID(), "cap", NullNode.getInstance(), "t1", List.of(), null, null, null, null);
   }
 }

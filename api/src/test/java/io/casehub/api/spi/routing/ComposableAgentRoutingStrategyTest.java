@@ -247,6 +247,8 @@ class ComposableAgentRoutingStrategyTest {
         "tenant-1",
         List.of(),
         null,
-        weights);
+        weights,
+        null,
+        null);
   }
 }

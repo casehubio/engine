@@ -50,7 +50,7 @@ class AgentRoutingStrategyContractTest {
     final var caseContext = NullNode.instance;
     final AgentRoutingContext ctx =
         new AgentRoutingContext(
-            caseId, "data-analysis", caseContext, "test-tenant", List.of(), null, null);
+            caseId, "data-analysis", caseContext, "test-tenant", List.of(), null, null, null, null);
 
     assertThat(ctx.caseId()).isEqualTo(caseId);
     assertThat(ctx.capabilityName()).isEqualTo("data-analysis");
@@ -102,7 +102,15 @@ class AgentRoutingStrategyContractTest {
     final UUID caseId = UUID.randomUUID();
     final AgentRoutingContext ctx =
         new AgentRoutingContext(
-            caseId, "research", NullNode.instance, "test-tenant", List.of(), null, null);
+            caseId,
+            "research",
+            NullNode.instance,
+            "test-tenant",
+            List.of(),
+            null,
+            null,
+            null,
+            null);
     final AgentCandidate candidate =
         new AgentCandidate("agent-x", Set.of("research"), 0, AgentHealth.READY, null, null, null);
 
@@ -130,7 +138,15 @@ class AgentRoutingStrategyContractTest {
         };
     final AgentRoutingContext ctx =
         new AgentRoutingContext(
-            UUID.randomUUID(), "research", NullNode.instance, "test-tenant", List.of(), null, null);
+            UUID.randomUUID(),
+            "research",
+            NullNode.instance,
+            "test-tenant",
+            List.of(),
+            null,
+            null,
+            null,
+            null);
 
     final RoutingResult result = strategy.select(ctx, List.of());
 
@@ -163,6 +179,8 @@ class AgentRoutingStrategyContractTest {
             NullNode.instance,
             "test-tenant",
             List.of(),
+            null,
+            null,
             null,
             null);
 

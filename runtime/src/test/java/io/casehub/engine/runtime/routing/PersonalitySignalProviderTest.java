@@ -147,6 +147,14 @@ class PersonalitySignalProviderTest {
 
   private static AgentRoutingContext ctx(CognitiveDemand demand) {
     return new AgentRoutingContext(
-        UUID.randomUUID(), "cap", NullNode.getInstance(), "t1", List.of(), demand, null);
+        UUID.randomUUID(),
+        "cap",
+        NullNode.getInstance(),
+        "t1",
+        List.of(),
+        demand,
+        null,
+        null,
+        null);
   }
 }

@@ -15,6 +15,7 @@
  */
 package io.casehub.api.spi.routing;
 
+import jakarta.annotation.Nullable;
 import java.util.List;
 
 /**
@@ -26,9 +27,17 @@ import java.util.List;
  * @param strategyId which strategy made the selection
  * @param selected the chosen candidate
  * @param alternatives other candidates considered (may be empty)
+ * @param skippedTiers tiers not evaluated due to cascade short-circuit (null in BLEND mode)
  */
 public record RoutingSelection(
-    String strategyId, Candidate selected, List<Candidate> alternatives) {
+    String strategyId,
+    Candidate selected,
+    List<Candidate> alternatives,
+    @Nullable List<String> skippedTiers) {
+
+  public RoutingSelection(String strategyId, Candidate selected, List<Candidate> alternatives) {
+    this(strategyId, selected, alternatives, null);
+  }
 
   public record Candidate(String workerId, double score, String phase, String reason) {}
 }

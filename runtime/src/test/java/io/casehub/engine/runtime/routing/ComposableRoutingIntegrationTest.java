@@ -211,7 +211,9 @@ class ComposableRoutingIntegrationTest {
         "tenant-aml",
         List.of(),
         demand,
-        weights);
+        weights,
+        null,
+        null);
   }
 
   private static void assertSelected(RoutingResult result, String expectedWorkerId) {

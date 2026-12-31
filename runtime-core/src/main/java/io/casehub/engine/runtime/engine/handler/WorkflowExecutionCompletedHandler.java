@@ -1186,6 +1186,8 @@ public class WorkflowExecutionCompletedHandler {
             caseInstance.tenancyId,
             List.of(),
             null,
+            null,
+            null,
             null);
     try {
       outcomeRecorder.get().record(ctx, worker.name(), bindingName, outcome, null);

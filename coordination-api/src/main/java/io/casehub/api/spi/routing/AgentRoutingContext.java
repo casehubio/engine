@@ -29,4 +29,6 @@ public record AgentRoutingContext(
     String tenancyId,
     List<RetrievedExperience> experiences,
     @Nullable CognitiveDemand cognitiveDemand,
-    @Nullable Map<String, Double> routingSignalWeights) {}
+    @Nullable Map<String, Double> routingSignalWeights,
+    @Nullable CompositionMode compositionMode,
+    @Nullable Double cascadeThreshold) {}
