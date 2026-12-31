@@ -35,7 +35,6 @@ import io.casehub.engine.common.internal.model.GroupStatus;
 import io.casehub.engine.common.internal.model.SubCaseGroup;
 import io.casehub.engine.common.internal.utils.EngineMappers;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
 import io.casehub.engine.common.spi.SubCaseGroupRepository;
 import io.casehub.engine.common.spi.cache.CaseInstanceCache;
@@ -84,13 +83,13 @@ public class SubCaseCompletionService {
   private final io.casehub.engine.common.spi.CaseDefinitionRegistry caseDefinitionRegistry;
   private final io.casehub.api.engine.ExpressionEngineRegistry expressionEngineRegistry;
   private final PlanItemTransitionService transitionService;
-  private final CaseInstanceRepository caseInstanceRepository;
+  private final io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader;
 
   public SubCaseCompletionService(
       EventLogRepository eventLogRepository,
       JQEvaluator jqEvaluator,
       CaseInstanceCache caseInstanceCache,
-      CaseInstanceRepository caseInstanceRepository,
+      io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader,
       CaseResumptionService caseResumptionService,
       SubCaseGroupRepository subCaseGroupRepository,
       CaseHubRuntime caseHubRuntime,
@@ -103,7 +102,7 @@ public class SubCaseCompletionService {
     this.eventLogRepository = eventLogRepository;
     this.jqEvaluator = jqEvaluator;
     this.caseInstanceCache = caseInstanceCache;
-    this.caseInstanceRepository = caseInstanceRepository;
+    this.caseInstanceLoader = caseInstanceLoader;
     this.caseResumptionService = caseResumptionService;
     this.subCaseGroupRepository = subCaseGroupRepository;
     this.caseHubRuntime = caseHubRuntime;
@@ -143,24 +142,12 @@ public class SubCaseCompletionService {
   }
 
   private CaseInstance loadParent(UUID parentCaseId, String tenancyId) {
-    CaseInstance parent = caseInstanceCache.get(parentCaseId);
-    if (parent != null) {
-      return parent;
+    CaseInstance parent = caseInstanceLoader.load(parentCaseId, tenancyId);
+    if (parent == null) {
+      LOG.errorf(
+          "SubCaseCompletionService: parent %s not found in cache or repository", parentCaseId);
     }
-    if (tenancyId == null) {
-      LOG.warnf(
-          "SubCaseCompletionService: parent %s not in cache and no tenancyId for repository fallback",
-          parentCaseId);
-      return null;
-    }
-    parent = caseInstanceRepository.findByUuid(parentCaseId, tenancyId).orElse(null);
-    if (parent != null) {
-      caseInstanceCache.put(parent);
-      return parent;
-    }
-    LOG.errorf(
-        "SubCaseCompletionService: parent %s not found in cache or repository", parentCaseId);
-    return null;
+    return parent;
   }
 
   private void handleGroupedCompletion(

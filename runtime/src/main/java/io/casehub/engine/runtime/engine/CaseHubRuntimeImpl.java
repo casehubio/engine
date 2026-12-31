@@ -31,7 +31,6 @@ import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.internal.model.CaseMetaModel;
 import io.casehub.engine.common.spi.CaseDefinitionRegistry;
-import io.casehub.engine.common.spi.cache.CaseInstanceCache;
 import io.casehub.engine.runtime.context.CaseContextImpl;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -50,11 +49,8 @@ class CaseHubRuntimeImpl implements CaseHubRuntime {
 
   @Inject CaseHubReactor reactor;
   @Inject CaseDefinitionRegistry caseDefinitionRegistry;
-  @Inject CaseInstanceCache caseInstanceCache;
+  @Inject io.casehub.engine.common.spi.loader.CaseInstanceLoader caseInstanceLoader;
   @Inject io.casehub.platform.api.routing.StrategyResolver strategyResolver;
-
-  @Inject @io.casehub.engine.common.qualifier.CrossTenant
-  io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository crossTenantCaseInstanceRepository;
 
   @Override
   public UUID startCase(CaseDefinition definition) {
@@ -189,13 +185,9 @@ class CaseHubRuntimeImpl implements CaseHubRuntime {
   @Override
   public <T> void signal(UUID caseId, SignalType<T> signalType, T payload) {
     Objects.requireNonNull(payload, "Typed signal payload must not be null");
-    CaseInstance instance = caseInstanceCache.get(caseId);
+    CaseInstance instance = caseInstanceLoader.load(caseId, null);
     if (instance == null) {
-      instance =
-          crossTenantCaseInstanceRepository
-              .findByUuid(caseId)
-              .orElseThrow(() -> new IllegalArgumentException("CaseInstance not found: " + caseId));
-      caseInstanceCache.put(instance);
+      throw new IllegalArgumentException("CaseInstance not found: " + caseId);
     }
     CaseStatus state = instance.getState();
     if (state.isTerminal()) {
@@ -310,13 +302,9 @@ class CaseHubRuntimeImpl implements CaseHubRuntime {
    * @throws IllegalArgumentException if the case is not found or the tenancyId does not match
    */
   private void validateTenancy(UUID caseId, String tenancyId) {
-    CaseInstance instance = caseInstanceCache.get(caseId);
+    CaseInstance instance = caseInstanceLoader.load(caseId, null);
     if (instance == null) {
-      instance =
-          crossTenantCaseInstanceRepository
-              .findByUuid(caseId)
-              .orElseThrow(() -> new IllegalArgumentException("CaseInstance not found: " + caseId));
-      caseInstanceCache.put(instance);
+      throw new IllegalArgumentException("CaseInstance not found: " + caseId);
     }
     java.util.Objects.requireNonNull(tenancyId, "tenancyId must not be null");
     if (!tenancyId.equals(instance.tenancyId)) {
