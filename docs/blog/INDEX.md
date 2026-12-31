@@ -35,3 +35,4 @@
 | [2026-12-31-mdp02-budget-fences-audit-trails.md](2026-12-31-mdp02-budget-fences-audit-trails.md) | 2026-12-31 | Dispatch budget pre-filter to prevent CAS stranding, plus four ActionGate audit trail enrichments for MiFID II compliance |
 | [2026-12-31-mdp03-graduating-binaries.md](2026-12-31-mdp03-graduating-binaries.md) | 2026-12-31 | Optimistic locking for CaseInstance and graduated risk scoring with MVEL Probability |
 | [2026-12-31-mdp04-cascade-routing.md](2026-12-31-mdp04-cascade-routing.md) | 2026-12-31 | Cascade composition mode for routing — try cheap mechanical strategies first, skip LLM when confidence is high |
+| [2026-12-31-mdp05-zombie-items-and-binding-scope.md](2026-12-31-mdp05-zombie-items-and-binding-scope.md) | 2026-12-31 | Two planning adaptation fixes: persist displaced item status across restarts, scope binding resolution to the adapted compound |
