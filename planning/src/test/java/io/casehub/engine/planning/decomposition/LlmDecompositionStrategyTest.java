@@ -20,12 +20,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.casehub.api.model.ai.AgentException;
-import io.casehub.engine.plan.TaskNode;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import io.casehub.api.model.ai.AgentException;
+import io.casehub.engine.plan.TaskNode;
 import io.casehub.worker.api.Capability;
 import java.util.List;
 import java.util.Optional;
@@ -103,12 +103,16 @@ class LlmDecompositionStrategyTest {
         new ChatModel() {
           @Override
           public ChatResponse chat(ChatRequest request) {
-            capturedPrompt.set(config.userPrompt());
-            return Multi.createFrom()
-                .items(
-                    new AgentEvent.TextDelta(sequentialResponse()),
-                    new AgentEvent.InvocationComplete(
-                        0, 0, 0, 0, 0, null, 0L, 0L, null, 0, false, null, null));
+            capturedPrompt.set(
+                request.messages().stream()
+                    .filter(m -> m instanceof dev.langchain4j.data.message.UserMessage)
+                    .map(m -> ((dev.langchain4j.data.message.UserMessage) m).singleText())
+                    .findFirst()
+                    .orElse(""));
+            return ChatResponse.builder()
+                .aiMessage(AiMessage.from(sequentialResponse()))
+                .tokenUsage(new dev.langchain4j.model.output.TokenUsage(10, 20))
+                .build();
           }
         };
 
@@ -357,7 +361,12 @@ class LlmDecompositionStrategyTest {
     return new ChatModel() {
       @Override
       public ChatResponse chat(ChatRequest request) {
-        capturedPrompt.set(config.userPrompt());
+        capturedPrompt.set(
+            request.messages().stream()
+                .filter(m -> m instanceof dev.langchain4j.data.message.UserMessage)
+                .map(m -> ((dev.langchain4j.data.message.UserMessage) m).singleText())
+                .findFirst()
+                .orElse(""));
         return ChatResponse.builder().aiMessage(AiMessage.from(cannedResponse)).build();
       }
     };

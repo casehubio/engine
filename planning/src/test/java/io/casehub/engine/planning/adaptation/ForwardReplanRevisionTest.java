@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.api.model.coordination.TaskStatus;
 import java.util.Optional;
@@ -38,9 +39,13 @@ class ForwardReplanRevisionTest {
     ChatModel provider =
         new ChatModel() {
           @Override
-          public io.smallrye.mutiny.Multi<io.casehub.platform.agent.AgentEvent> invoke(
-              io.casehub.platform.agent.AgentSessionConfig config) {
-            capturedPrompt.set(config.userPrompt());
+          public ChatResponse chat(ChatRequest request) {
+            capturedPrompt.set(
+                request.messages().stream()
+                    .filter(m -> m instanceof dev.langchain4j.data.message.UserMessage)
+                    .map(m -> ((dev.langchain4j.data.message.UserMessage) m).singleText())
+                    .findFirst()
+                    .orElse(""));
             String responseJson =
                 "{\"steps\": [{\"id\": \"s1\", \"description\": \"step\", \"capabilityName\": \"analysis\"}]}";
             return ChatResponse.builder().aiMessage(AiMessage.from(responseJson)).build();
@@ -101,9 +106,13 @@ class ForwardReplanRevisionTest {
     ChatModel provider =
         new ChatModel() {
           @Override
-          public io.smallrye.mutiny.Multi<io.casehub.platform.agent.AgentEvent> invoke(
-              io.casehub.platform.agent.AgentSessionConfig config) {
-            capturedPrompt.set(config.userPrompt());
+          public ChatResponse chat(ChatRequest request) {
+            capturedPrompt.set(
+                request.messages().stream()
+                    .filter(m -> m instanceof dev.langchain4j.data.message.UserMessage)
+                    .map(m -> ((dev.langchain4j.data.message.UserMessage) m).singleText())
+                    .findFirst()
+                    .orElse(""));
             String responseJson =
                 "{\"steps\": [{\"id\": \"s1\", \"description\": \"retry\", \"capabilityName\": \"analysis\"}]}";
             return ChatResponse.builder().aiMessage(AiMessage.from(responseJson)).build();
@@ -163,9 +172,13 @@ class ForwardReplanRevisionTest {
     ChatModel provider =
         new ChatModel() {
           @Override
-          public io.smallrye.mutiny.Multi<io.casehub.platform.agent.AgentEvent> invoke(
-              io.casehub.platform.agent.AgentSessionConfig config) {
-            capturedPrompt.set(config.userPrompt());
+          public ChatResponse chat(ChatRequest request) {
+            capturedPrompt.set(
+                request.messages().stream()
+                    .filter(m -> m instanceof dev.langchain4j.data.message.UserMessage)
+                    .map(m -> ((dev.langchain4j.data.message.UserMessage) m).singleText())
+                    .findFirst()
+                    .orElse(""));
             String responseJson =
                 "{\"steps\": [{\"id\": \"s1\", \"description\": \"next\", \"capabilityName\": \"analysis\"}]}";
             return ChatResponse.builder().aiMessage(AiMessage.from(responseJson)).build();
