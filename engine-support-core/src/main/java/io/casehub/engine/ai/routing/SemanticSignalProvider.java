@@ -20,6 +20,7 @@ import io.casehub.api.spi.routing.AgentCandidate;
 import io.casehub.api.spi.routing.AgentRoutingContext;
 import io.casehub.api.spi.routing.RoutingSignal;
 import io.casehub.api.spi.routing.RoutingSignalProvider;
+import io.casehub.api.spi.routing.RoutingTier;
 import io.casehub.eidos.api.AgentCapability;
 import io.casehub.eidos.api.AgentDescriptor;
 import io.casehub.engine.ai.spi.AgentEmbeddingProvider;
@@ -58,6 +59,11 @@ public class SemanticSignalProvider implements RoutingSignalProvider {
   @Override
   public String id() {
     return "semantic";
+  }
+
+  @Override
+  public RoutingTier tier() {
+    return RoutingTier.LLM;
   }
 
   @Override

@@ -26,6 +26,7 @@ import io.casehub.api.spi.routing.AgentCandidate;
 import io.casehub.api.spi.routing.AgentHealth;
 import io.casehub.api.spi.routing.AgentRoutingContext;
 import io.casehub.api.spi.routing.RoutingSignal;
+import io.casehub.api.spi.routing.RoutingTier;
 import io.casehub.eidos.api.AgentDescriptor;
 import io.casehub.engine.ai.spi.AgentEmbeddingProvider;
 import io.casehub.engine.common.internal.jq.JQEvaluator;
@@ -54,6 +55,11 @@ class SemanticSignalProviderTest {
   @Test
   void id_isSemantic() {
     assertThat(provider.id()).isEqualTo("semantic");
+  }
+
+  @Test
+  void declaresLlmTier() {
+    assertThat(provider.tier()).isEqualTo(RoutingTier.LLM);
   }
 
   @Test
