@@ -4,9 +4,23 @@
 
 **Kind:** `record`
 
+## Fields
+
+### `riskProbability` (`Probability`)
+
+## Record Components
+
+### `riskProbability` (`Probability`)
+
 ## Constructors
 
 ### `public Autonomous()`
+
+### `public Autonomous(Probability riskProbability)`
+
+#### Parameters
+
+- `riskProbability` (`Probability`)
 
 ## Methods
 
@@ -17,5 +31,7 @@
 - `o` (`java.lang.Object`)
 
 ### `public final int hashCode()`
+
+### `public Probability riskProbability()`
 
 ### `public final java.lang.String toString()`

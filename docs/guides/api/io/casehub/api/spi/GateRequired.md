@@ -18,6 +18,8 @@
 
 ### `reversible` (`boolean`)
 
+### `riskProbability` (`Probability`)
+
 ### `scope` (`java.lang.String`)
 
 ## Record Components
@@ -34,6 +36,8 @@
 
 ### `reversible` (`boolean`)
 
+### `riskProbability` (`Probability`)
+
 ### `scope` (`java.lang.String`)
 
 ## Constructors
@@ -49,6 +53,19 @@
 - `scope` (`java.lang.String`)
 - `resolutionType` (`java.lang.Class<?>`)
 - `quorum` (`io.casehub.api.spi.QuorumConfig`)
+
+### `public GateRequired(java.lang.String reason, boolean reversible, CandidateSetStrategy candidateGroups, java.time.Duration expiresIn, java.lang.String scope, java.lang.Class<?> resolutionType, io.casehub.api.spi.QuorumConfig quorum, Probability riskProbability)`
+
+#### Parameters
+
+- `reason` (`java.lang.String`)
+- `reversible` (`boolean`)
+- `candidateGroups` (`CandidateSetStrategy`)
+- `expiresIn` (`java.time.Duration`)
+- `scope` (`java.lang.String`)
+- `resolutionType` (`java.lang.Class<?>`)
+- `quorum` (`io.casehub.api.spi.QuorumConfig`)
+- `riskProbability` (`Probability`)
 
 ## Methods
 
@@ -71,6 +88,8 @@
 ### `public java.lang.Class<?> resolutionType()`
 
 ### `public boolean reversible()`
+
+### `public Probability riskProbability()`
 
 ### `public java.lang.String scope()`
 

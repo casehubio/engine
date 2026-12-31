@@ -45,6 +45,13 @@ iteration order (first wins).
 - `action` (`PlannedAction`)
 - `context` (`io.casehub.api.spi.ClassificationContext`)
 
+### `private static io.casehub.api.spi.RiskDecision.Autonomous higherRisk(io.casehub.api.spi.RiskDecision.Autonomous a, io.casehub.api.spi.RiskDecision.Autonomous b)`
+
+#### Parameters
+
+- `a` (`io.casehub.api.spi.RiskDecision.Autonomous`)
+- `b` (`io.casehub.api.spi.RiskDecision.Autonomous`)
+
 ### `public static io.casehub.api.spi.RiskDecision mostRestrictive(io.casehub.api.spi.RiskDecision a, io.casehub.api.spi.RiskDecision b)`
 
 #### Parameters
