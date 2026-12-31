@@ -67,7 +67,7 @@ class LlmRepairStrategyTest {
             "step-a",
             0);
 
-    var cause = new AdaptationCause.StepFailed("step-a", "Knowledge failure");
+    var cause = new AdaptationCause.StepFailed("step-a", "step-a", "Knowledge failure");
     var revisionCtx = new RevisionContext(adaptCtx, cause, List.of(), List.of());
 
     assertThrows(UnsupportedOperationException.class, () -> strategy.revise(revisionCtx));

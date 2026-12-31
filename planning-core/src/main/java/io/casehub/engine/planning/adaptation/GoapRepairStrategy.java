@@ -67,7 +67,7 @@ public class GoapRepairStrategy implements RepairStrategy {
 
     String failedAction = null;
     if (context.cause() instanceof AdaptationCause.StepFailed failed) {
-      failedAction = failed.stepId();
+      failedAction = failed.capabilityName();
     }
 
     Set<String> blacklist = failedAction != null ? Set.of(failedAction) : Set.of();

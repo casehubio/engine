@@ -85,10 +85,14 @@ public class ForwardReplanRevision implements OptimizationStrategy {
       }
 
       if (context.cause() instanceof AdaptationCause.StepFailed failed) {
-        String critique = extractCritique(adaptCtx.currentContext(), failed.stepId());
+        String critique = extractCritique(adaptCtx.currentContext(), failed.bindingName());
         if (critique != null) {
           userPrompt =
-              userPrompt + "\n\nFailure analysis for step '" + failed.stepId() + "':\n" + critique;
+              userPrompt
+                  + "\n\nFailure analysis for step '"
+                  + failed.capabilityName()
+                  + "':\n"
+                  + critique;
         }
       }
 

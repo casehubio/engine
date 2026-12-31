@@ -15,12 +15,11 @@
  */
 package io.casehub.engine.planning.adaptation;
 
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.api.model.coordination.TaskStatus;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -141,7 +140,7 @@ class ForwardReplanRevisionTest {
             "binding-1",
             0);
 
-    var cause = new AdaptationCause.StepFailed("binding-1", "FAULTED");
+    var cause = new AdaptationCause.StepFailed("binding-1", "binding-1", "FAULTED");
 
     var context =
         new RevisionContext(

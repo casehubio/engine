@@ -85,7 +85,7 @@ class GoapRepairStrategyTest {
             "action-a",
             0);
 
-    var cause = new AdaptationCause.StepFailed("action-a", "Knowledge failure");
+    var cause = new AdaptationCause.StepFailed("action-a", "action-a", "Knowledge failure");
 
     var capabilities =
         List.of(
@@ -134,7 +134,7 @@ class GoapRepairStrategyTest {
             "only-action",
             0);
 
-    var cause = new AdaptationCause.StepFailed("only-action", "Failed");
+    var cause = new AdaptationCause.StepFailed("only-action", "only-action", "Failed");
     var revisionCtx =
         new RevisionContext(
             adaptCtx, cause, List.of(Capability.of("only-action", "", "")), List.of());

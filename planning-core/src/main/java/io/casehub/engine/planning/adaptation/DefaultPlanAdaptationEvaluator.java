@@ -273,7 +273,7 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
       }
     }
 
-    AdaptationCause cause = buildCause(completedBindingName, completedStatus);
+    AdaptationCause cause = buildCause(completedBindingName, completedStatus, definition);
 
     List<RetrievedExperience> experiences = retrieveExperiences(definition, instance);
 
@@ -343,15 +343,32 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
       List<CompletedStep> completedSteps,
       RefineScope revisionScope,
       String resolvedStrategyId) {
-
     var obsoletedPlanItemIds = new ArrayList<String>();
     for (var pending : pendingSteps) {
-      plan.getPlanItemByBindingName(pending.id())
+      plan.getPlanItemByBindingName(pending.bindingName())
           .ifPresent(
               item -> {
                 planModelStore.updateStatus(item.id(), TaskStatus.OBSOLETE, tenancyId);
                 obsoletedPlanItemIds.add(item.id());
               });
+    }
+
+    record ResolvedRevisedStep(PlanStepDescriptor step, String resolvedBindingName) {}
+
+    var resolvedRevised = new ArrayList<ResolvedRevisedStep>();
+    for (var step : revisedPlan.steps()) {
+      Optional<String> resolvedOpt = resolveBindingName(step.capabilityName(), definition);
+      if (resolvedOpt.isEmpty()) {
+        LOG.warnf("Unknown capability '%s' in revised plan — skipping", step.capabilityName());
+        continue;
+      }
+      resolvedRevised.add(new ResolvedRevisedStep(step, resolvedOpt.get()));
+    }
+    if (resolvedRevised.isEmpty()) {
+      LOG.warnf(
+          "All revised steps reference unknown capabilities for compound %s — existing plan continues",
+          compoundId);
+      return;
     }
 
     var compoundBuilder =
@@ -361,21 +378,21 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
             .dispatchMode(DispatchMode.CHOREOGRAPHED);
 
     for (var completed : completedSteps) {
-      compoundBuilder.binding(completed.stepId());
+      compoundBuilder.binding(completed.bindingName());
     }
     for (var running : runningSteps) {
-      compoundBuilder.binding(running.id());
+      compoundBuilder.binding(running.bindingName());
     }
 
     var materializedIds = new ArrayList<String>();
-    for (int i = 0; i < revisedPlan.steps().size(); i++) {
-      var step = revisedPlan.steps().get(i);
-      String resolvedBindingName = resolveBindingName(step.capabilityName(), definition);
+    for (int i = 0; i < resolvedRevised.size(); i++) {
+      var resolved = resolvedRevised.get(i);
+      var step = resolved.step();
       var primitiveId = compoundId + "-adapted-" + i;
       compoundBuilder.child(
           new PlanItemDefinition.Primitive(
               primitiveId, step.description(), ExecutorRef.of(step.capabilityName(), null), null));
-      compoundBuilder.binding(resolvedBindingName);
+      compoundBuilder.binding(resolved.resolvedBindingName());
       materializedIds.add(step.id());
     }
 
@@ -387,9 +404,9 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
       planModelStore.updateStatus(displaced.id(), TaskStatus.OBSOLETE, tenancyId);
     }
 
-    for (int i = 0; i < revisedPlan.steps().size(); i++) {
-      var step = revisedPlan.steps().get(i);
-      String resolvedBindingName = resolveBindingName(step.capabilityName(), definition);
+    for (var resolved : resolvedRevised) {
+      var step = resolved.step();
+      String resolvedBindingName = resolved.resolvedBindingName();
       TargetType resolvedType = TargetType.CAPABILITY;
       String capName = null;
       if (definition.getBindings() != null) {
@@ -443,11 +460,13 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
         resolvedStrategyId);
   }
 
-  private AdaptationCause buildCause(String bindingName, TaskStatus status) {
+  private AdaptationCause buildCause(
+      String bindingName, TaskStatus status, CaseDefinition definition) {
+    String capabilityName = resolveCapabilityName(bindingName, definition);
     if (status == TaskStatus.COMPLETED) {
-      return new AdaptationCause.StepCompleted(bindingName, bindingName, Map.of());
+      return new AdaptationCause.StepCompleted(bindingName, capabilityName, Map.of());
     } else {
-      return new AdaptationCause.StepFailed(bindingName, status.name());
+      return new AdaptationCause.StepFailed(bindingName, capabilityName, status.name());
     }
   }
 
@@ -554,7 +573,8 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
                       new PlanStepDescriptor(
                           bindingName,
                           item.getDescription() != null ? item.getDescription() : bindingName,
-                          capabilityName));
+                          capabilityName,
+                          bindingName));
                 }
               });
     }
@@ -566,16 +586,22 @@ public class DefaultPlanAdaptationEvaluator implements PlanAdaptationEvaluator {
       return bindingName;
     }
     for (var b : definition.getBindings()) {
-      if (b.getName().equals(bindingName) && b.target() instanceof CapabilityTarget ct) {
-        return ct.capability().name();
+      if (b.getName().equals(bindingName)) {
+        if (b.target() instanceof CapabilityTarget ct) {
+          return ct.capability().name();
+        }
+        if (b.target() instanceof SubCaseTarget st) {
+          return st.subCase().name();
+        }
       }
     }
     return bindingName;
   }
 
-  private static String resolveBindingName(String capabilityName, CaseDefinition definition) {
+  private static Optional<String> resolveBindingName(
+      String capabilityName, CaseDefinition definition) {
     var bindings = definition.findBindingsByCapability(capabilityName);
-    return bindings.isEmpty() ? capabilityName : bindings.get(0).getName();
+    return bindings.isEmpty() ? Optional.empty() : Optional.of(bindings.get(0).getName());
   }
 
   private void writeEventLog(

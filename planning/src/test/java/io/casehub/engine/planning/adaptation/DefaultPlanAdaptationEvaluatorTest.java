@@ -108,6 +108,30 @@ class DefaultPlanAdaptationEvaluatorTest {
             .name("test-case")
             .version("1.0")
             .adaptationConfig(AdaptationConfig.of("every-step", "forward-replan"))
+            .binding(
+                io.casehub.api.model.Binding.builder()
+                    .name("cap-a")
+                    .capability(io.casehub.worker.api.Capability.of("cap-a", "", ""))
+                    .on(new io.casehub.api.model.ContextChangeTrigger(".x"))
+                    .build())
+            .binding(
+                io.casehub.api.model.Binding.builder()
+                    .name("cap-b")
+                    .capability(io.casehub.worker.api.Capability.of("cap-b", "", ""))
+                    .on(new io.casehub.api.model.ContextChangeTrigger(".x"))
+                    .build())
+            .binding(
+                io.casehub.api.model.Binding.builder()
+                    .name("cap-c")
+                    .capability(io.casehub.worker.api.Capability.of("cap-c", "", ""))
+                    .on(new io.casehub.api.model.ContextChangeTrigger(".x"))
+                    .build())
+            .binding(
+                io.casehub.api.model.Binding.builder()
+                    .name("cap-d")
+                    .capability(io.casehub.worker.api.Capability.of("cap-d", "", ""))
+                    .on(new io.casehub.api.model.ContextChangeTrigger(".x"))
+                    .build())
             .build();
 
     when(caseInstanceRepository.findByUuid(caseId, TENANT))
@@ -366,7 +390,7 @@ class DefaultPlanAdaptationEvaluatorTest {
     var ctx = revisionCaptor.getValue();
     assertThat(ctx.cause()).isInstanceOf(AdaptationCause.StepFailed.class);
     var cause = (AdaptationCause.StepFailed) ctx.cause();
-    assertThat(cause.stepId()).isEqualTo("cap-a");
+    assertThat(cause.bindingName()).isEqualTo("cap-a");
   }
 
   @Test

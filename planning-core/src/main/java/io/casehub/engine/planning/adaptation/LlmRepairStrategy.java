@@ -60,12 +60,14 @@ public class LlmRepairStrategy implements RepairStrategy {
 
     String failedStep = "";
     String failureReason = "";
+    String failedBindingName = "";
     if (context.cause() instanceof AdaptationCause.StepFailed failed) {
-      failedStep = failed.stepId();
+      failedStep = failed.capabilityName();
       failureReason = failed.reason();
+      failedBindingName = failed.bindingName();
     }
 
-    String critique = extractCritique(adaptCtx.currentContext(), failedStep);
+    String critique = extractCritique(adaptCtx.currentContext(), failedBindingName);
 
     String capList =
         context.capabilities().stream()
