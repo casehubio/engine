@@ -150,6 +150,56 @@ public abstract class CaseInstanceRepositoryContractTest {
   }
 
   @Test
+  void save_assigns_initial_version() {
+    CaseInstance instance = createInstance("ns", "versioned", CaseStatus.RUNNING);
+    assertThat(instance.getVersion()).isEqualTo(1L);
+  }
+
+  @Test
+  void update_increments_version() {
+    CaseInstance instance = createInstance("ns", "versioned", CaseStatus.RUNNING);
+    long v1 = instance.getVersion();
+    instance.setState(CaseStatus.SUSPENDED);
+    repository().update(instance, tenancyId());
+    assertThat(instance.getVersion()).isEqualTo(v1 + 1);
+  }
+
+  @Test
+  void update_with_stale_version_throws() {
+    CaseInstance instance = createInstance("ns", "versioned", CaseStatus.RUNNING);
+    instance.setState(CaseStatus.SUSPENDED);
+    repository().update(instance, tenancyId());
+
+    instance.setVersion(0L);
+    instance.setState(CaseStatus.WAITING);
+    org.junit.jupiter.api.Assertions.assertThrows(
+        io.casehub.engine.common.spi.StaleVersionException.class,
+        () -> repository().update(instance, tenancyId()));
+  }
+
+  @Test
+  void findByUuid_returns_current_version() {
+    CaseInstance instance = createInstance("ns", "versioned", CaseStatus.RUNNING);
+    CaseInstance loaded = repository().findByUuid(instance.getUuid(), tenancyId()).orElseThrow();
+    assertThat(loaded.getVersion()).isEqualTo(instance.getVersion());
+  }
+
+  @Test
+  void version_survives_update_round_trip() {
+    CaseInstance instance = createInstance("ns", "versioned", CaseStatus.RUNNING);
+    instance.setState(CaseStatus.SUSPENDED);
+    repository().update(instance, tenancyId());
+    long v2 = instance.getVersion();
+
+    CaseInstance loaded = repository().findByUuid(instance.getUuid(), tenancyId()).orElseThrow();
+    assertThat(loaded.getVersion()).isEqualTo(v2);
+
+    loaded.setState(CaseStatus.WAITING);
+    repository().update(loaded, tenancyId());
+    assertThat(loaded.getVersion()).isEqualTo(v2 + 1);
+  }
+
+  @Test
   void updateLabels_persists_only_labels() {
     CaseInstance instance = createInstance("ns", "labelled", CaseStatus.RUNNING);
     instance.setLabels(new java.util.LinkedHashSet<>(java.util.Set.of("old-label")));

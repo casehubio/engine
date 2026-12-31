@@ -97,12 +97,17 @@ public class DataStoreCaseInstanceRepository
   public CaseInstance update(CaseInstance instance, String tenancyId) {
     instance.tenancyId = tenancyId;
     ObjectNode record = CaseInstanceMapper.toRecord(instance);
-    collection.update(
-        instance.getUuid().toString(),
-        record,
-        OptionalInt.of((int) instance.getVersion()),
-        MergeStrategy.REPLACE,
-        SYSTEM_CTX);
+    try {
+      collection.update(
+          instance.getUuid().toString(),
+          record,
+          OptionalInt.of((int) instance.getVersion()),
+          MergeStrategy.REPLACE,
+          SYSTEM_CTX);
+    } catch (io.casehub.platform.api.data.VersionConflictException e) {
+      throw new io.casehub.engine.common.spi.StaleVersionException(
+          instance.getUuid(), instance.getVersion(), -1);
+    }
     instance.setVersion(instance.getVersion() + 1);
     return instance;
   }

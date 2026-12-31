@@ -21,6 +21,7 @@ import io.casehub.engine.common.internal.model.CaseInstance;
 import io.casehub.engine.common.spi.CaseInstanceRepository;
 import io.casehub.engine.common.spi.CrossTenantCaseInstanceRepository;
 import io.casehub.engine.common.spi.EventLogRepository;
+import io.casehub.engine.common.spi.StaleVersionException;
 import io.casehub.engine.common.spi.query.CaseInstanceQuery;
 import java.util.List;
 import java.util.UUID;
@@ -64,6 +65,7 @@ public class InMemoryCaseInstanceRepository
         recoveryStrategy.onContextChanged(instance, instance.getCaseContext());
       }
       instance.tenancyId = tenancyId;
+      instance.setVersion(1L);
       store.put(instance.getUuid(), instance.deepCopy());
       return instance;
     } finally {
@@ -80,6 +82,11 @@ public class InMemoryCaseInstanceRepository
         throw new IllegalStateException(
             "CaseInstance not found or wrong tenant: " + instance.getUuid());
       }
+      if (instance.getVersion() != existing.getVersion()) {
+        throw new StaleVersionException(
+            instance.getUuid(), instance.getVersion(), existing.getVersion());
+      }
+      instance.setVersion(instance.getVersion() + 1);
       store.put(instance.getUuid(), instance.deepCopy());
       return instance;
     } finally {
@@ -134,11 +141,17 @@ public class InMemoryCaseInstanceRepository
       CaseInstance instance, EventLog eventLog, String tenancyId) {
     rwLock.writeLock().lock();
     try {
+      CaseInstance existing = store.get(instance.getUuid());
+      if (existing != null && instance.getVersion() != existing.getVersion()) {
+        throw new StaleVersionException(
+            instance.getUuid(), instance.getVersion(), existing.getVersion());
+      }
       if (recoveryStrategy != null && instance.getCaseContext() != null) {
         recoveryStrategy.onContextChanged(instance, instance.getCaseContext());
       }
+      instance.setVersion(instance.getVersion() + 1);
       instance.tenancyId = tenancyId;
-      store.put(instance.getUuid(), instance);
+      store.put(instance.getUuid(), instance.deepCopy());
       eventLogRepository.append(eventLog, tenancyId);
     } finally {
       rwLock.writeLock().unlock();
