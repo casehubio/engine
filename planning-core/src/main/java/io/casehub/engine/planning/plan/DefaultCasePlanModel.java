@@ -518,7 +518,8 @@ public class DefaultCasePlanModel implements CasePlanModel {
   }
 
   @Override
-  public void promoteToCompound(String bindingName, PlanItemDefinition.Compound newCompound) {
+  public Optional<PlanItem> promoteToCompound(
+      String bindingName, PlanItemDefinition.Compound newCompound) {
     planLock.writeLock().lock();
     try {
       String parentId = parentIndex.get(bindingName);
@@ -532,7 +533,6 @@ public class DefaultCasePlanModel implements CasePlanModel {
       }
 
       if (existing != null) {
-        // Primitive ID == binding name: remove the Primitive from all indices
         definitions.remove(bindingName);
         definitionStates.remove(bindingName);
         var parentChildren = childrenIndex.get(parentId);
@@ -542,24 +542,18 @@ public class DefaultCasePlanModel implements CasePlanModel {
       }
       parentIndex.remove(bindingName);
 
-      // Register new Compound — populates definitions, definitionStates, childrenIndex, parentIndex
       registerDefinition(newCompound);
 
-      // Re-establish parent link
       childrenIndex
           .computeIfAbsent(parentId, k -> ConcurrentHashMap.newKeySet())
           .add(newCompound.id());
       parentIndex.put(newCompound.id(), parentId);
       persistCompound(newCompound, 0);
 
-      // Mark old PlanItem OBSOLETE if present and not already terminal
-      getPlanItemByBindingName(bindingName)
-          .ifPresent(
-              item -> {
-                if (!item.getStatus().isTerminal()) {
-                  item.markObsolete();
-                }
-              });
+      Optional<PlanItem> displaced =
+          getPlanItemByBindingName(bindingName).filter(item -> !item.getStatus().isTerminal());
+      displaced.ifPresent(PlanItem::markObsolete);
+      return displaced;
     } finally {
       planLock.writeLock().unlock();
     }

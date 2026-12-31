@@ -29,6 +29,7 @@ import io.casehub.api.model.Binding;
 import io.casehub.api.model.CaseDefinition;
 import io.casehub.api.model.FailureCategory;
 import io.casehub.api.model.coordination.ExecutorRef;
+import io.casehub.api.model.coordination.TaskStatus;
 import io.casehub.api.model.event.CaseHubEventType;
 import io.casehub.engine.common.internal.history.EventLog;
 import io.casehub.engine.common.internal.model.CaseInstance;
@@ -135,6 +136,50 @@ class DeeperDecompositionHandlerTest {
     var logCaptor = ArgumentCaptor.forClass(EventLog.class);
     verify(eventLogRepository).append(logCaptor.capture(), eq("tenant-1"));
     assertThat(logCaptor.getValue().getEventType()).isEqualTo(CaseHubEventType.PLAN_DEEPENED);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void tryDecompose_persists_displaced_item_as_obsolete() {
+    var caseId = UUID.randomUUID();
+    var instance = buildInstance(caseId);
+    var plan = buildPlanWithPrimitive(caseId, "analyse");
+    var item = addRunningPlanItem(plan, "analyse");
+
+    when(caseDefinitionRegistry.getCaseDefinition(any())).thenReturn(definition);
+    when(definition.getDecompositionStrategy()).thenReturn("goap");
+    when(definition.getMaxDecompositionDepth()).thenReturn(3);
+    when(definition.getCapabilities())
+        .thenReturn(List.of(Capability.of("sub-a", ".", "."), Capability.of("sub-b", ".", ".")));
+    when(definition.getPlanningConstraints()).thenReturn(null);
+
+    var bindingA = mock(Binding.class);
+    when(bindingA.getName()).thenReturn("binding-sub-a");
+    var bindingB = mock(Binding.class);
+    when(bindingB.getName()).thenReturn("binding-sub-b");
+    when(definition.findBindingsByCapability("sub-a")).thenReturn(List.of(bindingA));
+    when(definition.findBindingsByCapability("sub-b")).thenReturn(List.of(bindingB));
+
+    when(strategyResolver.resolve(eq(DecompositionStrategy.class), eq("goap")))
+        .thenReturn(decompositionStrategy);
+
+    TaskNode.LeafTask<JsonNode> step1 =
+        new GoalStep(UUID.randomUUID(), "Extract metadata", "sub-a", Instant.now());
+    TaskNode.LeafTask<JsonNode> step2 =
+        new GoalStep(UUID.randomUUID(), "Evaluate risk", "sub-b", Instant.now());
+    DagPlan<TaskNode.LeafTask<JsonNode>> dagPlan =
+        DagPlan.fromNodes(
+            List.of(
+                new DagNode<>("n1", step1, Set.of(), JoinType.ALL_OF),
+                new DagNode<>("n2", step2, Set.of("n1"), JoinType.ALL_OF)));
+    when(decompositionStrategy.decompose(any(), any())).thenReturn(dagPlan);
+
+    var category = new FailureCategory.Knowledge("task too coarse", "missing sub-steps");
+
+    boolean result = handler.tryDecompose(instance, plan, item, category);
+
+    assertThat(result).isTrue();
+    verify(planModelStore).updateStatus(item.id(), TaskStatus.OBSOLETE, "tenant-1");
   }
 
   @Test

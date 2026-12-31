@@ -206,7 +206,11 @@ public class DeeperDecompositionHandler {
     }
 
     var compound = compoundBuilder.build();
-    plan.promoteToCompound(bindingName, compound);
+    plan.promoteToCompound(bindingName, compound)
+        .ifPresent(
+            displaced ->
+                planModelStore.updateStatus(
+                    displaced.id(), TaskStatus.OBSOLETE, instance.tenancyId));
 
     for (var resolved : resolvedSteps) {
       TargetType resolvedType = TargetType.CAPABILITY;

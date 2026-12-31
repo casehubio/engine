@@ -168,7 +168,8 @@ public interface CasePlanModel {
     return 0;
   }
 
-  default void promoteToCompound(String bindingName, PlanItemDefinition.Compound newCompound) {
+  default java.util.Optional<PlanItem> promoteToCompound(
+      String bindingName, PlanItemDefinition.Compound newCompound) {
     throw new UnsupportedOperationException(
         "promoteToCompound not supported by this implementation");
   }
