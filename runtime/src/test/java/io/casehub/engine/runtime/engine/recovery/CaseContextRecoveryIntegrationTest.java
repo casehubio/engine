@@ -65,7 +65,7 @@ class CaseContextRecoveryIntegrationTest {
 
     EventLogReplayRecoveryStrategy fallback =
         new EventLogReplayRecoveryStrategy(new InMemoryEventLogRepository());
-    SnapshotRecoveryStrategy snapshot = new SnapshotRecoveryStrategy(fallback);
+    SnapshotRecoveryStrategy snapshot = new SnapshotRecoveryStrategy(fallback, null, null);
     snapshot.onContextChanged(instance, context);
 
     CaseInstance loaded = new CaseInstance();

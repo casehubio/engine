@@ -37,7 +37,7 @@ class SnapshotRecoveryStrategyTest {
   void setUp() {
     EventLogReplayRecoveryStrategy fallback =
         new EventLogReplayRecoveryStrategy(new InMemoryEventLogRepository());
-    strategy = new SnapshotRecoveryStrategy(fallback);
+    strategy = new SnapshotRecoveryStrategy(fallback, null, null);
   }
 
   @Test
@@ -112,5 +112,163 @@ class SnapshotRecoveryStrategyTest {
     assertEquals("value", recovered.getString("key"));
     assertEquals("observed", recovered.layer("semantic").get("fact"));
     assertEquals("happened", recovered.layer("episodic").get("event"));
+  }
+
+  @Test
+  void recover_usesDurableFactory_whenDefinitionHasDurableStore() {
+    var definitionRegistry =
+        org.mockito.Mockito.mock(io.casehub.engine.common.spi.CaseDefinitionRegistry.class);
+    var strategyResolver =
+        org.mockito.Mockito.mock(io.casehub.platform.api.routing.StrategyResolver.class);
+    EventLogReplayRecoveryStrategy fallback =
+        new EventLogReplayRecoveryStrategy(new InMemoryEventLogRepository());
+    var durableStrategy =
+        new SnapshotRecoveryStrategy(fallback, definitionRegistry, strategyResolver);
+
+    var meta = new io.casehub.engine.common.internal.model.CaseMetaModel();
+    meta.setName("test-case");
+    meta.setNamespace("ns");
+    meta.setVersion("1.0");
+
+    var definition =
+        io.casehub.api.model.CaseDefinition.builder()
+            .namespace("ns")
+            .name("test-case")
+            .version("1.0")
+            .contextStoreFactory("durable-test")
+            .build();
+    org.mockito.Mockito.when(definitionRegistry.getCaseDefinition(meta)).thenReturn(definition);
+
+    var durableFactory =
+        new io.casehub.api.context.CaseContextStoreFactory() {
+          private final java.util.Map<String, java.util.Map<String, Object>> stores =
+              new java.util.HashMap<>();
+
+          @Override
+          public String id() {
+            return "durable-test";
+          }
+
+          @Override
+          public boolean isDurable() {
+            return true;
+          }
+
+          @Override
+          public io.casehub.api.context.CaseContextStore createStore(
+              String layerName, UUID caseId) {
+            var data = new java.util.concurrent.ConcurrentHashMap<String, Object>();
+            stores.put(layerName, data);
+            return io.casehub.engine.runtime.context.InMemoryCaseContextStoreFactory.INSTANCE
+                .createStore(layerName, caseId);
+          }
+
+          @Override
+          public io.casehub.api.context.CaseContextStore loadStore(String layerName, UUID caseId) {
+            var store =
+                io.casehub.engine.runtime.context.InMemoryCaseContextStoreFactory.INSTANCE
+                    .createStore(layerName, caseId);
+            if ("working".equals(layerName)) {
+              store.put("loaded-from", "durable-store");
+            }
+            return store;
+          }
+        };
+    org.mockito.Mockito.when(
+            strategyResolver.resolve(
+                io.casehub.api.context.CaseContextStoreFactory.class, "durable-test"))
+        .thenReturn(durableFactory);
+
+    CaseInstance instance = new CaseInstance();
+    instance.setUuid(UUID.randomUUID());
+    instance.setCaseMetaModel(meta);
+
+    CaseContext recovered = durableStrategy.recover(instance);
+
+    assertEquals("durable-store", recovered.getString("loaded-from"));
+  }
+
+  @Test
+  void recover_fallsToSnapshot_whenFactoryNotDurable() {
+    var definitionRegistry =
+        org.mockito.Mockito.mock(io.casehub.engine.common.spi.CaseDefinitionRegistry.class);
+    var strategyResolver =
+        org.mockito.Mockito.mock(io.casehub.platform.api.routing.StrategyResolver.class);
+    EventLogReplayRecoveryStrategy fallback =
+        new EventLogReplayRecoveryStrategy(new InMemoryEventLogRepository());
+    var testStrategy = new SnapshotRecoveryStrategy(fallback, definitionRegistry, strategyResolver);
+
+    var meta = new io.casehub.engine.common.internal.model.CaseMetaModel();
+    meta.setName("test-case");
+    meta.setNamespace("ns");
+    meta.setVersion("1.0");
+
+    var definition =
+        io.casehub.api.model.CaseDefinition.builder()
+            .namespace("ns")
+            .name("test-case")
+            .version("1.0")
+            .contextStoreFactory("volatile-factory")
+            .build();
+    org.mockito.Mockito.when(definitionRegistry.getCaseDefinition(meta)).thenReturn(definition);
+    org.mockito.Mockito.when(
+            strategyResolver.resolve(
+                io.casehub.api.context.CaseContextStoreFactory.class, "volatile-factory"))
+        .thenReturn(io.casehub.engine.runtime.context.InMemoryCaseContextStoreFactory.INSTANCE);
+
+    CaseContextImpl original = new CaseContextImpl();
+    original.set("from-snapshot", "yes");
+
+    CaseInstance instance = new CaseInstance();
+    instance.setUuid(UUID.randomUUID());
+    instance.setCaseMetaModel(meta);
+    instance.setContextSnapshot(original.asJsonNode());
+
+    CaseContext recovered = testStrategy.recover(instance);
+
+    assertEquals("yes", recovered.getString("from-snapshot"));
+  }
+
+  @Test
+  void recover_fallsToSnapshot_whenNoMetaModel() {
+    CaseContextImpl original = new CaseContextImpl();
+    original.set("key", "snapshot-value");
+
+    CaseInstance instance = new CaseInstance();
+    instance.setUuid(UUID.randomUUID());
+    instance.setContextSnapshot(original.asJsonNode());
+
+    CaseContext recovered = strategy.recover(instance);
+
+    assertEquals("snapshot-value", recovered.getString("key"));
+  }
+
+  @Test
+  void recover_fallsToSnapshot_whenNoDefinitionFound() {
+    var definitionRegistry =
+        org.mockito.Mockito.mock(io.casehub.engine.common.spi.CaseDefinitionRegistry.class);
+    var strategyResolver =
+        org.mockito.Mockito.mock(io.casehub.platform.api.routing.StrategyResolver.class);
+    EventLogReplayRecoveryStrategy fallback =
+        new EventLogReplayRecoveryStrategy(new InMemoryEventLogRepository());
+    var testStrategy = new SnapshotRecoveryStrategy(fallback, definitionRegistry, strategyResolver);
+
+    var meta = new io.casehub.engine.common.internal.model.CaseMetaModel();
+    meta.setName("unknown-case");
+    meta.setNamespace("ns");
+    meta.setVersion("1.0");
+    org.mockito.Mockito.when(definitionRegistry.getCaseDefinition(meta)).thenReturn(null);
+
+    CaseContextImpl original = new CaseContextImpl();
+    original.set("from-snapshot", "yes");
+
+    CaseInstance instance = new CaseInstance();
+    instance.setUuid(UUID.randomUUID());
+    instance.setCaseMetaModel(meta);
+    instance.setContextSnapshot(original.asJsonNode());
+
+    CaseContext recovered = testStrategy.recover(instance);
+
+    assertEquals("yes", recovered.getString("from-snapshot"));
   }
 }

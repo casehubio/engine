@@ -38,14 +38,26 @@ public class SnapshotRecoveryStrategy implements CaseContextRecoveryStrategy {
   private static final Logger LOG = Logger.getLogger(SnapshotRecoveryStrategy.class);
 
   private final EventLogReplayRecoveryStrategy fallback;
+  private final io.casehub.engine.common.spi.CaseDefinitionRegistry definitionRegistry;
+  private final io.casehub.platform.api.routing.StrategyResolver strategyResolver;
 
   @Inject
-  public SnapshotRecoveryStrategy(EventLogReplayRecoveryStrategy fallback) {
+  public SnapshotRecoveryStrategy(
+      EventLogReplayRecoveryStrategy fallback,
+      io.casehub.engine.common.spi.CaseDefinitionRegistry definitionRegistry,
+      io.casehub.platform.api.routing.StrategyResolver strategyResolver) {
     this.fallback = fallback;
+    this.definitionRegistry = definitionRegistry;
+    this.strategyResolver = strategyResolver;
   }
 
   @Override
   public CaseContext recover(CaseInstance instance) {
+    CaseContext durableContext = tryDurableRecovery(instance);
+    if (durableContext != null) {
+      return durableContext;
+    }
+
     var snapshot = instance.getContextSnapshot();
     if (snapshot == null || snapshot.isNull()) {
       LOG.warnf(
@@ -59,5 +71,40 @@ public class SnapshotRecoveryStrategy implements CaseContextRecoveryStrategy {
   @Override
   public void onContextChanged(CaseInstance instance, CaseContext context) {
     instance.setContextSnapshot(context.asJsonNode());
+  }
+
+  private CaseContext tryDurableRecovery(CaseInstance instance) {
+    if (definitionRegistry == null || strategyResolver == null) {
+      return null;
+    }
+    var meta = instance.getCaseMetaModel();
+    if (meta == null) {
+      return null;
+    }
+    var definition = definitionRegistry.getCaseDefinition(meta);
+    if (definition == null) {
+      return null;
+    }
+    String factoryName = definition.getContextStoreFactory();
+    if (factoryName == null) {
+      return null;
+    }
+    try {
+      var factory =
+          strategyResolver.resolve(
+              io.casehub.api.context.CaseContextStoreFactory.class, factoryName);
+      if (factory != null && factory.isDurable()) {
+        LOG.debugf(
+            "Using durable store recovery for caseId=%s factory=%s",
+            instance.getUuid(), factoryName);
+        return CaseContextImpl.loadFromStore(factory, instance.getUuid());
+      }
+    } catch (Exception e) {
+      LOG.warnf(
+          e,
+          "Failed durable store recovery for caseId=%s — falling back to snapshot",
+          instance.getUuid());
+    }
+    return null;
   }
 }
