@@ -107,6 +107,22 @@ class CaseInstanceMapperTest {
   }
 
   @Test
+  void toModel_maps_version() {
+    var entity = new CaseInstanceEntity();
+    entity.uuid = UUID.randomUUID();
+    entity.tenancyId = "t";
+    entity.state = CaseStatus.RUNNING;
+    entity.createdAt = Instant.now();
+    entity.labels = new LinkedHashSet<>();
+    entity.types = new LinkedHashSet<>();
+    entity.version = 5L;
+
+    CaseInstance model = CaseInstanceMapper.toModel(entity);
+
+    assertEquals(5L, model.getVersion());
+  }
+
+  @Test
   void toModel_handles_null_pendingActionGate() {
     var entity = new CaseInstanceEntity();
     entity.uuid = UUID.randomUUID();

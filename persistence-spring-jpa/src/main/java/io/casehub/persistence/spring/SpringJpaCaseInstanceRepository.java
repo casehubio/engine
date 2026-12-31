@@ -83,6 +83,7 @@ class SpringJpaCaseInstanceRepository implements CaseInstanceRepository {
     em.flush();
     instance.id = entity.id;
     instance.tenancyId = tenancyId;
+    instance.setVersion(entity.version);
     return instance;
   }
 
@@ -96,6 +97,10 @@ class SpringJpaCaseInstanceRepository implements CaseInstanceRepository {
             .setParameter("id", instance.id)
             .setParameter("tid", tenancyId)
             .getSingleResult();
+    if (instance.getVersion() != entity.version) {
+      throw new io.casehub.engine.common.spi.StaleVersionException(
+          instance.getUuid(), instance.getVersion(), entity.version);
+    }
     entity.state = instance.getState();
     entity.parentCaseId = instance.getParentCaseId();
     entity.parentPlanItemId = instance.getParentPlanItemId();
@@ -109,6 +114,8 @@ class SpringJpaCaseInstanceRepository implements CaseInstanceRepository {
     entity.pendingActionGate = PendingActionGateMapper.toJson(instance.getPendingActionGate());
     entity.contextSnapshot = instance.getContextSnapshot();
     entity.propagationContext = instance.getRawPropagationContextJson();
+    em.flush();
+    instance.setVersion(entity.version);
     return instance;
   }
 
@@ -156,6 +163,10 @@ class SpringJpaCaseInstanceRepository implements CaseInstanceRepository {
             .setParameter("id", instance.id)
             .setParameter("tid", tenancyId)
             .getSingleResult();
+    if (instance.getVersion() != entity.version) {
+      throw new io.casehub.engine.common.spi.StaleVersionException(
+          instance.getUuid(), instance.getVersion(), entity.version);
+    }
     entity.state = instance.getState();
     entity.parentCaseId = instance.getParentCaseId();
     entity.parentPlanItemId = instance.getParentPlanItemId();
@@ -180,6 +191,7 @@ class SpringJpaCaseInstanceRepository implements CaseInstanceRepository {
     logEntity.metadata = eventLog.getMetadata();
     em.persist(logEntity);
     em.flush();
+    instance.setVersion(entity.version);
     eventLog.id = logEntity.id;
     eventLog.setSeq(logEntity.seq);
   }

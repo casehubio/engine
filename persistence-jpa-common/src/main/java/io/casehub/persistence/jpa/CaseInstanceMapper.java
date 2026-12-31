@@ -28,6 +28,7 @@ public final class CaseInstanceMapper {
     CaseInstance instance = new CaseInstance();
     instance.id = entity.id;
     instance.tenancyId = entity.tenancyId;
+    instance.setVersion(entity.version);
     instance.setUuid(entity.uuid);
     instance.setState(entity.state);
     instance.setParentCaseId(entity.parentCaseId);

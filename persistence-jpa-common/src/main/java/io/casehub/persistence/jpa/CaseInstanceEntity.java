@@ -53,6 +53,10 @@ public class CaseInstanceEntity {
   @Column(name = "uuid", nullable = false, unique = true, updatable = false)
   public UUID uuid;
 
+  @jakarta.persistence.Version
+  @Column(name = "version")
+  public long version;
+
   @Enumerated(EnumType.STRING)
   @Column(name = "state", nullable = false, length = 50)
   public CaseStatus state;
