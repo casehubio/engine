@@ -17,16 +17,16 @@ package io.casehub.engine.runtime.executor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.api.model.AgentWorkerFunction;
 import io.casehub.api.model.WorkerContext;
 import io.casehub.api.model.ai.WorkerAgentInvoker;
 import io.casehub.engine.common.internal.executor.ExecutionMetadata;
 import io.casehub.engine.common.internal.executor.HandlerResult;
 import io.casehub.engine.common.internal.executor.WorkerFunctionHandler;
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
 import io.casehub.platform.api.governance.ExecutionPolicy;
 import io.casehub.worker.api.Capability;
 import io.casehub.worker.api.Worker;
@@ -132,7 +132,8 @@ class AgentWorkerFunctionHandlerTest {
 
   @Test
   void timeout_produces_expired_outcome() {
-    ChatModel slowModel = new ChatModel() {
+    ChatModel slowModel =
+        new ChatModel() {
           @Override
           public ChatResponse chat(ChatRequest request) {
             try {
@@ -140,7 +141,9 @@ class AgentWorkerFunctionHandlerTest {
             } catch (InterruptedException e) {
               Thread.currentThread().interrupt();
             }
-            return ChatResponse.builder().aiMessage(AiMessage.from("{\"result\": \"late\"}")).build();
+            return ChatResponse.builder()
+                .aiMessage(AiMessage.from("{\"result\": \"late\"}"))
+                .build();
           }
         };
     WorkerAgentInvoker slowInvoker =
@@ -515,6 +518,7 @@ class AgentWorkerFunctionHandlerTest {
       public ChatResponse chat(ChatRequest request) {
         return ChatResponse.builder()
             .aiMessage(AiMessage.from(jsonResponse))
+            .tokenUsage(new dev.langchain4j.model.output.TokenUsage(10, 20))
             .build();
       }
     };
