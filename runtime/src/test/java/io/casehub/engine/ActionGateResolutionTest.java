@@ -103,7 +103,7 @@ class ActionGateResolutionTest {
     // Simulate work-adapter dispatching ActionGateApprovedEvent after human approves
     eventDispatcher.dispatch(
         new ActionGateApprovedEvent(
-            caseId, "test-tenant", gateId, "{\"approverNote\": \"approved\"}", "mlro-user", null));
+            caseId, "test-tenant", gateId, "{\"approverNote\": \"approved\"}", "mlro-user", null, null));
 
     // Case should now complete — approved handler re-fires WorkflowExecutionCompleted
     await()
@@ -179,7 +179,7 @@ class ActionGateResolutionTest {
 
     // Publishing ActionGateApprovedEvent for a completed case — should be a no-op
     eventDispatcher.dispatch(
-        new ActionGateApprovedEvent(caseId, "test-tenant", 999L, null, null, null));
+        new ActionGateApprovedEvent(caseId, "test-tenant", 999L, null, null, null, null));
 
     // Case should remain COMPLETED without errors
     await()

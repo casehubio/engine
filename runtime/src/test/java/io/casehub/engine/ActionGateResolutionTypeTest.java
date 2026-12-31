@@ -78,7 +78,7 @@ class ActionGateResolutionTypeTest {
   void actionGateApprovedEvent_carries_resolutionTypeName() {
     var event =
         new ActionGateApprovedEvent(
-            UUID.randomUUID(), "tenant1", 1L, "{}", "approver", ComplianceSignOff.class.getName());
+            UUID.randomUUID(), "tenant1", 1L, "{}", "approver", null, ComplianceSignOff.class.getName());
     assertThat(event.resolutionTypeName()).isEqualTo(ComplianceSignOff.class.getName());
   }
 }

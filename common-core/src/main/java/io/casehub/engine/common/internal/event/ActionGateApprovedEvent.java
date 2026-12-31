@@ -24,4 +24,5 @@ public record ActionGateApprovedEvent(
     long gateId,
     @Nullable String workItemResolution,
     @Nullable String approvedBy,
+    @Nullable String resolvedCandidateGroup,
     @Nullable String resolutionTypeName) {}

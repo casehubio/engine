@@ -89,7 +89,7 @@ class ActionGateApprovedHandlerTest {
     when(cache.get(caseId)).thenReturn(instance);
 
     handler.handle(
-        new ActionGateApprovedEvent(caseId, "test-tenant", 42L, null, "trader-jane", null));
+        new ActionGateApprovedEvent(caseId, "test-tenant", 42L, null, "trader-jane", null, null));
 
     ArgumentCaptor<EventLog> captor = ArgumentCaptor.forClass(EventLog.class);
     verify(eventLogRepository).append(captor.capture(), eq("test-tenant"));
@@ -105,7 +105,7 @@ class ActionGateApprovedHandlerTest {
     CaseInstance instance = buildInstance(caseId, 42L);
     when(cache.get(caseId)).thenReturn(instance);
 
-    handler.handle(new ActionGateApprovedEvent(caseId, "test-tenant", 42L, null, null, null));
+    handler.handle(new ActionGateApprovedEvent(caseId, "test-tenant", 42L, null, null, null, null));
 
     ArgumentCaptor<EventLog> captor = ArgumentCaptor.forClass(EventLog.class);
     verify(eventLogRepository).append(captor.capture(), eq("test-tenant"));

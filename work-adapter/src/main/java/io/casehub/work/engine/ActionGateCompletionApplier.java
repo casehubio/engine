@@ -74,6 +74,7 @@ public class ActionGateCompletionApplier {
                 gateRef.gateId(),
                 null,
                 approvedBy,
+                null,
                 resolutionTypeName));
         eventDispatcher.dispatch(
             new ActionGateQuorumReachedEvent(
@@ -106,6 +107,7 @@ public class ActionGateCompletionApplier {
             gateRef.gateId(),
             ref != null ? ref.resolution() : null,
             approvedBy,
+            ref != null ? ref.candidateGroups() : null,
             ref != null ? ref.resolutionTypeName() : null));
     LOG.infof(
         "Gate approved: caseId=%s gateId=%d approvedBy=%s",

@@ -44,7 +44,8 @@ public class GateCompletionApplier {
     switch (status) {
       case COMPLETED ->
           eventDispatcher.dispatch(
-              new ActionGateApprovedEvent(caseId, tenancyId, gateId, resolution, actorId, null));
+              new ActionGateApprovedEvent(
+                  caseId, tenancyId, gateId, resolution, actorId, null, null));
       case REJECTED, CANCELLED ->
           eventDispatcher.dispatch(
               new ActionGateRejectedEvent(caseId, tenancyId, gateId, resolution, actorId));
